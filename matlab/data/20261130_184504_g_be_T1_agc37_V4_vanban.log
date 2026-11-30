@@ -1,0 +1,16 @@
+s
+sync frames 265, demap frames 265, I2S drops 0, last CFO +0.23 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 173785  test 0  fec 1  agc 1  nb 1  ltf 0  verbose 0
+> g
+Receiving... (any key = stop)  rmin 173785  gain_shift 4
+FEC ON (rate 1/2, Viterbi)
+(compact display: 'v' in the menu shows text per frame and AGC info)
+[BAD] t 1494 ms seq 205/0 len 0 CFO -3.28 Hz bytes 224  fixed 229
+[BAD] t 1866 ms seq 165/0 len 0 CFO -3.30 Hz bytes 224  fixed 229
+[OK ] t 2358 ms seq 0/1 len 77 CFO +0.18 Hz bytes 224  fixed 0
+------------------------------------------------------------
+>>> message complete (1 frames): Kiem tra vi tri moi: Truyen thong thuy am OFDM 33 kHz tren ZCU104. 0123456789
+------------------------------------------------------------
+stopped: 1 OK, 2 CRC errors | detected 3, demapped 3, I2S drops 0
+level: last peak 200, max 200 of 2048, crest 2.6 | gain_shift 4, rmin 43813, auto on, 0 gain change(s)
+> 

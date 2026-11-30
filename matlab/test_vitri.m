@@ -15,7 +15,7 @@ clear; clc;
 %% ---------------- THIET LAP ----------------
 T.port     = 'COM6';
 T.device   = 'Scarlett';
-T.tag      = 'vitri_moi';       % doi ten neu do nhieu vi tri (vd 'vitri_B')
+T.tag      = 'be_T1_agc37';           % doi ten neu do nhieu vi tri / khoang cach (vd 'be_T4_2m')
 T.note     = 'be';
 T.thr      = 180;
 T.amp_lo   = 0.3;               % giong A5 (de so sanh)
@@ -26,6 +26,11 @@ T.silence_s= 20;
 T.text     = true;
 T.msg      = 'Kiem tra vi tri moi: Truyen thong thuy am OFDM 33 kHz tren ZCU104. 0123456789';
 T.preroll_s= 2.0;
+% Muc thu: true = AGC tu chinh (gain_shift + rmin);
+%           false = co dinh gain/rmin duoi day (dung o be: AGC co the ha rmin xuong duoi muc nhieu -> bat nham)
+T.agc      = false;
+T.gain     = 4;                 % gain_shift co dinh khi T.agc = false
+T.rmin     = 130000;            % rmin co dinh khi T.agc = false (do bang 'n' roi chon giua nhieu va tin hieu)
 
 % Lan do chuan (12/11/2026, A5_doidien: hai dau do doi dien, giua do sau, amp 0,3)
 REF = struct('ok_pct', 100, 'raw_mean', 2.1, 'peak_dbfs', -20.9, 'snr', 17.4, 'excess20', NaN, 'rho', 1.000);
@@ -40,7 +45,11 @@ if ~isnan(st.ltf) && st.ltf ~= 0, rx_log('f', 'value', 0, 'port', T.port); end
 rx_log('t', 'value', T.thr, 'port', T.port);
 ensure(T.port, 'fec',  'e', 1);
 ensure(T.port, 'test', 'k', 1);
-ensure(T.port, 'agc',  'a', 1);
+if T.agc
+    ensure(T.port, 'agc',  'a', 1);
+else
+    set_fixed_level(T.port, T.gain, T.rmin);
+end
 devid = find_device(T.device);
 pl = ofdm_fec_payloads('test', 50, P);
 input('Nuoc YEN, dau do o vi tri moi, khong cham vao xo. Enter de bat dau... ', 's');
@@ -181,6 +190,20 @@ if r.real
     r.ok_pct   = 100 * r.ok / r.expected;
     r.raw_mean = mean(g(:, 7));  r.raw_max = max(g(:, 7));
 end
+end
+
+function set_fixed_level(port, gain, rmin)
+% tat AGC, dat gain_shift va rmin co dinh ('+'/'-' doi rmin theo, nen dat rmin sau cung)
+ensure(port, 'agc', 'a', 0);
+for k = 1:10
+    st = board_status(port);
+    if st.gain == gain, break; end
+    if st.gain < gain, rx_log('+', 'port', port); else, rx_log('-', 'port', port); end
+end
+rx_log('r', 'value', rmin, 'port', port);
+st = board_status(port);
+fprintf('Muc thu CO DINH: gain_shift %d, rmin %d, agc %d\n', st.gain, st.rmin, st.agc);
+if st.gain ~= gain || st.agc ~= 0, error('Khong dat duoc gain_shift %d / tat AGC.', gain); end
 end
 
 function ensure(port, field, key, want)

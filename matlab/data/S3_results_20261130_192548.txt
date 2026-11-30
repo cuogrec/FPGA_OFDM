@@ -1,0 +1,1 @@
+A9 dap ung: dinh 32496 Hz (lech -504 Hz so voi 33 kHz), bang -3 dB 31250-34500 Hz, muc 31 kHz -4.1 dB, 35 kHz -3.5 dB so voi dinh

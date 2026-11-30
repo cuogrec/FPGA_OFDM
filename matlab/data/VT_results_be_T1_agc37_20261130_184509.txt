@@ -1,0 +1,11 @@
+Vi tri: be_T1_agc37   (2026-11-30 18:45)
+V0 im lang 20 s     : 4 bat nham, nhieu nen dinh -68.7 dBFS
+V1 amp 0,3          : 96/96 khung dung (100%, chuan 100%), bat nham 4, bit sua TB 0.0 (chuan 2.1) max 0, ADC -45.1 dBFS (chuan -20.9), gain 5
+V2 kenh (dump)      : SNR 29.5 dB (chuan 17.4), song mang yeu nhat 25.3 dB o 34.88 kHz, gon |H| 5.6 dB, tre -20 dB 0.38 ms (CP 4 ms), rho 0.999
+V3 amp 0,9          : 100/100 khung dung (100%, chuan 100%), bat nham 0, bit sua TB 0.0 (chuan 2.1) max 0, ADC -36.4 dBFS (chuan -11.4), gain 4
+V4 van ban x3       : 1/3 khung OK, 1/3 ban tin ghep xong
+
+CHAN DOAN
+* Co 4 lan bat nham khi IM LANG: co nguon nhieu moi gan vi tri nay (day cap, nguon, may bom) -> doi day/xa nguon nhieu.
+* Tin hieu thu yeu hon lan chuan 24 dB -> dau do lech huong / bi che / xa hon. Dua ve doi dien hoac tang amp.
+* Nhieu lan bat nham khi dang phat -> vang dai lam bo do kich hoat trong khoang nghi: tang S.gap_ms len 150.

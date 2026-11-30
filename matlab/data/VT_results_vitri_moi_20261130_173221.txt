@@ -1,0 +1,10 @@
+Vi tri: vitri_moi   (2026-11-30 17:32)
+V0 im lang 20 s     : 0 bat nham, nhieu nen dinh -78.3 dBFS
+V1 amp 0,3          : 0/0 khung dung (0%, chuan 100%), bat nham 0, bit sua TB NaN (chuan 2.1) max NaN, ADC -78.3 dBFS (chuan -20.9), gain 2
+V2 kenh (dump)      : SNR NaN dB (chuan 17.4), song mang yeu nhat NaN dB o NaN kHz, gon |H| NaN dB, tre -20 dB NaN ms (CP 4 ms), rho NaN
+V3 amp 0,9          : 0/0 khung dung (0%, chuan 100%), bat nham 0, bit sua TB NaN (chuan 2.1) max NaN, ADC -78.3 dBFS (chuan -11.4), gain 2
+V4 van ban x3       : 0/3 khung OK, 0/3 ban tin ghep xong
+
+CHAN DOAN
+* Tin hieu thu yeu hon lan chuan 57 dB -> dau do lech huong / bi che / xa hon. Dua ve doi dien hoac tang amp.
+* Hong ca hai muc bien do -> loi do KENH (da duong / kenh dong), khong phai do yeu: xem tre da duong va rho o tren, doi vi tri.

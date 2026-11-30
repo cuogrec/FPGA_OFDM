@@ -1,0 +1,16 @@
+s
+sync frames 61, demap frames 61, I2S drops 0, last CFO -2.40 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 1500  test 1  fec 1  agc 1  nb 1  ltf 0  verbose 0
+> g
+Receiving... (any key = stop)  rmin 1500  gain_shift 4  TEST MODE
+FEC ON (rate 1/2, Viterbi)
+F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+F,961,248,0,-0.11,436,224,228
+F,1323,81,0,-0.78,429,224,227
+F,1700,81,0,+1.43,434,224,222
+F,2058,5,0,+0.31,461,224,224
+stopped: 0 OK, 4 CRC errors | detected 4, demapped 4, I2S drops 0
+test: 1760 bit errors / 3456 bits, BER 5.09e-01, frames with errors 4 of 4
+fec: 901 channel bit errors corrected / 7168 coded bits, channel BER 1.26e-01
+level: last peak 12, max 15 of 2048, crest 4.3 | gain_shift 4, rmin 1500, auto on, 0 gain change(s)
+> 

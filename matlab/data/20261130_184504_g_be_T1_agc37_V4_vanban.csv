@@ -1,0 +1,4 @@
+t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+1494,205,0,-3.28,NaN,224,NaN
+1866,165,0,-3.30,NaN,224,NaN
+2358,0,1,0.18,NaN,224,NaN

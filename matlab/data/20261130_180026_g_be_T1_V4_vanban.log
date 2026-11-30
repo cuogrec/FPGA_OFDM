@@ -1,0 +1,15 @@
+s
+sync frames 559, demap frames 559, I2S drops 0, last CFO +0.22 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 130000  test 0  fec 1  agc 0  nb 1  ltf 0  verbose 1
+> g
+Receiving... (any key = stop)  rmin 130000  gain_shift 4
+FEC ON (rate 1/2, Viterbi)
+[OK ] t    1949 ms seq   0/1 len  77 CFO  +0.13 Hz  bytes 224  "Kiem tra vi tri moi: Truyen thong thuy am OFDM 33 kHz tren ZCU104. 0123456789"  fixed 0
+>>> message complete (1 frames): Kiem tra vi tri moi: Truyen thong thuy am OFDM 33 kHz tren ZCU104. 0123456789
+[OK ] t    2359 ms seq   0/1 len  77 CFO  +0.21 Hz  bytes 224  "Kiem tra vi tri moi: Truyen thong thuy am OFDM 33 kHz tren ZCU104. 0123456789"  fixed 0
+>>> message complete (1 frames): Kiem tra vi tri moi: Truyen thong thuy am OFDM 33 kHz tren ZCU104. 0123456789
+[OK ] t    2769 ms seq   0/1 len  77 CFO  +0.32 Hz  bytes 224  "Kiem tra vi tri moi: Truyen thong thuy am OFDM 33 kHz tren ZCU104. 0123456789"  fixed 0
+>>> message complete (1 frames): Kiem tra vi tri moi: Truyen thong thuy am OFDM 33 kHz tren ZCU104. 0123456789
+stopped: 3 OK, 0 CRC errors | detected 3, demapped 3, I2S drops 0
+level: last peak 213, max 213 of 2048, crest 2.7 | gain_shift 4, rmin 130000, auto off, 0 gain change(s)
+> 
