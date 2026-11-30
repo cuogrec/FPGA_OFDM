@@ -16,6 +16,15 @@
  *    + / -  gain_shift up / down      t  threshold   o  timing offset
  *    b  bb_shift                      c  ADC channel L/R     r  rmin
  *
+ *  Rev 3.7 (30/11/2026):
+ *    * auto rmin no longer collapses on one misjudged packet (tank test: 160778 ->
+ *      1500 in one packet while the noise was Rn ~3700-4345 -> mass false triggers,
+ *      BAD frames with fixed ~220-230, real frames lost):
+ *        - a packet counts as "frame present" only when Rs >= 8 Rn (was 2 Rn);
+ *        - rmin goes DOWN by at most 4x per packet (going up: unchanged);
+ *        - rmin is never below 4 x the Rn of the latest packet (and never below
+ *          RMIN_FLOOR); this floor is checked on every packet while auto level is on.
+ *
  *  Rev 3.6 (14/11/2026):
  *    * compact display in 'g' (default; 'v' toggles verbose): one short line per
  *      frame without the text, '#' info lines hidden (CLIP warning kept), the
@@ -420,8 +429,11 @@ static void cmd_status(void)
 #define LVL_LO        (0.15 * LVL_FS)       /* ~307 : raise gain below this peak  */
 #define LVL_CREST_MIN 2.2                   /* peak/rms of |bb|: OFDM ~2.7-2.9, clipped lower.
                                                Second clipping test, independent of LVL_FS */
-#define LVL_PRESENT   2.0                   /* Rs / Rn above this = a frame is in the packet
-                                               (noise alone gives ~1.3) */
+#define LVL_PRESENT   8.0                   /* Rs / Rn above this = a frame is in the packet
+                                               (noise alone gives ~1.3; rev 3.7: was 2.0,
+                                               noise bursts were taken for frames) */
+#define RMIN_RN_K     4.0                   /* rev 3.7: rmin >= RMIN_RN_K x Rn of the latest packet */
+#define RMIN_DOWN_MAX 4.0                   /* rev 3.7: rmin falls by at most this factor per packet */
 #define LVL_CREST_HARD 1.6                  /* crest this low = heavily saturated */
 #define LVL_CREST_PK  (0.25 * LVL_FS)       /* crest test only above this peak    */
 #define LVL_NSAMP     8                     /* samples needed above CLIP / HI     */
@@ -482,6 +494,7 @@ static u32 rmin_target(const lvl_t *L)
          * when a strong tone (rs < 2 rn) or a very weak signal makes the packet look silent. */
         t = 1.1 * L->rn;
     }
+    if (t < RMIN_RN_K * L->rn) t = RMIN_RN_K * L->rn;   /* rev 3.7 */
     if (t < RMIN_FLOOR) t = RMIN_FLOOR;
     return rmin_sat(t);
 }
@@ -696,15 +709,27 @@ static void cmd_run(void)
                     if (S.agc) {
                         int dg = agc_step(&L, S.gain, agc_cnt);
                         if (dg) { pend = dg; pend_t = tn; pend_pk = L.pk; pend_cr = L.crest; }
-                        else if (L.present || !ok_t || tn - ok_t > 2000) {
-                            /* "silence" is only believed when no good frame came for 2 s:
-                             * at low SNR a packet with a frame can look like silence */
-                            u32 t = rmin_target(&L);
-                            /* up only on a 2x change, down already on 1.3x: a too high rmin loses frames */
-                            if ((double)t > 2.0 * (double)S.rmin || 1.3 * (double)t < (double)S.rmin) {
-                                if (S.verbose) printf("# rmin %lu to %lu (%s)\r\n", (unsigned long)S.rmin, (unsigned long)t,
-                                       L.present ? "frame" : "silence");
-                                S.rmin = t; cfg_write();
+                        else {
+                            double t = (double)S.rmin, lo;
+                            const char *why = L.present ? "frame" : "silence";
+                            if (L.present || !ok_t || tn - ok_t > 2000) {
+                                /* "silence" is only believed when no good frame came for 2 s:
+                                 * at low SNR a packet with a frame can look like silence */
+                                double tt = (double)rmin_target(&L);
+                                /* up only on a 2x change, down already on 1.3x: a too high rmin loses frames */
+                                if (tt > 2.0 * t || 1.3 * tt < t) t = tt;
+                            }
+                            /* rev 3.7: one misjudged packet must not drop rmin to the floor */
+                            if (t < (double)S.rmin / RMIN_DOWN_MAX) t = (double)S.rmin / RMIN_DOWN_MAX;
+                            /* rev 3.7: never below 4 x the noise of this packet (quietest window) */
+                            lo = RMIN_RN_K * L.rn;
+                            if (lo < RMIN_FLOOR) lo = RMIN_FLOOR;
+                            if (t < lo) { t = lo; why = "noise floor"; }
+                            u32 tu = rmin_sat(t);
+                            if (tu != S.rmin) {
+                                if (S.verbose) printf("# rmin %lu to %lu (%s, Rn %.0f, Rs %.0f)\r\n", (unsigned long)S.rmin,
+                                       (unsigned long)tu, why, L.rn, L.rs);
+                                S.rmin = tu; cfg_write();
                             }
                         }
                     }
@@ -832,7 +857,7 @@ static void agc_manual(const char *cmd)
 int main(void)
 {
     Xil_DCacheEnable();
-    printf("\r\n\r\nOFDM33 RX app rev 3.6 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
+    printf("\r\n\r\nOFDM33 RX app rev 3.7 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
            (unsigned long)I2S_BASE, (unsigned long)DMA_BITS, (unsigned long)DMA_RAW,
            (unsigned long)GPIO_CFG, (unsigned long)GPIO_STAT);
     make_whiten();

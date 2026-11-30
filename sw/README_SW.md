@@ -88,3 +88,11 @@ Mặc định sau khi nạp: `gain_shift 2`, `thr 180`, `fec 1`, `agc 1`. Dòng 
 ## rev 3.6 (14/11/2026)
 - Hiển thị gọn trong `g` (mặc định): mỗi khung một dòng ngắn, không in đoạn chữ; ẩn các dòng `#` (AGC, rmin), vẫn giữ cảnh báo CLIP; bản tin ghép xong in một lần giữa hai đường kẻ; lần phát lặp lại giống hệt chỉ in `>>> message repeated (k), same as above`. Lệnh `v` bật lại hiển thị đầy đủ như cũ. Status thêm `verbose N`.
 - AGC: khi im lặng, gain chỉ được tăng chậm (gain < 2) nếu khung gần nhất sau khi tăng vẫn dưới 0,40 toàn thang. Bản cũ tăng gain trong khoảng nghỉ giữa hai lần phát nên khung đầu của lần phát sau bị gần bão hòa (14/11: đỉnh 1719–1801/2048, sửa 60–68 bit, 1 khung BAD).
+
+## rev 3.7 (30/11/2026)
+- Sửa lỗi tự đặt `rmin` (chỉ phần AGC). Lần đo trong bể: một gói bị nhận nhầm là "có khung" làm `rmin` tụt từ 160778 xuống 1500 (mức sàn) chỉ trong một gói, trong khi nhiễu nền thật khoảng 3700–4345. Kết quả là bắt nhầm hàng loạt (khung BAD, sửa khoảng 220–230 bit) và bắt nhầm chen vào làm mất khung thật.
+  - Chỉ coi gói là **có khung** khi `Rs ≥ 8·Rn` (trước là `2·Rn`). Ngưỡng này cũng dùng cho AGC tăng gain, nên ở tín hiệu rất yếu (Rs < 8·Rn) AGC sẽ không tăng gain nữa.
+  - `rmin` **giảm** tối đa 4 lần mỗi gói (0,512 s). Tăng thì giữ luật cũ (khi mục tiêu lớn gấp 2).
+  - `rmin` không bao giờ dưới **4·Rn** của gói gần nhất (Rn = cửa sổ 128 mẫu yên nhất), ngoài sàn 1500. Mức sàn này được kiểm ở mọi gói khi tự động mức bật, kể cả lúc luật "im lặng" chưa được dùng. Luật im lặng `1,1·Rn` (nb 1) vì thế thực tế thành `4·Rn`.
+- Dòng `# rmin ...` (chế độ `v`) in thêm lý do (`frame` / `silence` / `noise floor`) và Rn, Rs của gói.
+- Dòng chào in `rev 3.7`. Không đổi RTL hay bitstream.
