@@ -4,7 +4,7 @@
 # ---------------------------------------------------------------
 
 # Project Vivado sinh ra boi build.tcl (tao lai: source tcl/build.tcl)
-vivado/
+/vivado/
 .Xil/
 *.cache/
 *.runs/

@@ -1,0 +1,526 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/chain/tb_chain_wave.wdb" id="1">
+         <top_modules>
+            <top_module name="glbl" />
+            <top_module name="tb_chain" />
+            <top_module name="vcomponents" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+   </zoom_setting>
+   <column_width_setting>
+   </column_width_setting>
+   <WVObjectSize size="9" />
+   <wvobject fp_name="group1" type="group">
+      <obj_property name="label">1. Clock / reset</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_chain/clk" type="logic">
+         <obj_property name="ElementShortName">clk</obj_property>
+         <obj_property name="ObjectShortName">clk</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/rstn" type="logic">
+         <obj_property name="ElementShortName">rstn</obj_property>
+         <obj_property name="ObjectShortName">rstn</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group4" type="group">
+      <obj_property name="label">2. ADC input (I2S Receiver AXIS -&gt; i2s_ch_sel)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_chain/aud_v" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">aud_v</obj_property>
+         <obj_property name="ObjectShortName">aud_v</obj_property>
+         <obj_property name="label">s_axis_aud_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/aud_id" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">aud_id[2:0]</obj_property>
+         <obj_property name="ObjectShortName">aud_id[2:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">tid (0 L, 1 R)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/aud_d" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">aud_d[31:0]</obj_property>
+         <obj_property name="ObjectShortName">aud_d[31:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">tdata ([27:4] sample)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/adc_L" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">adc_L[23:0]</obj_property>
+         <obj_property name="ObjectShortName">adc_L[23:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">ADC left 24 bit</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/si" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">si[31:0]</obj_property>
+         <obj_property name="ObjectShortName">si[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">ADC sample index</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/chsel_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">chsel_tvalid</obj_property>
+         <obj_property name="ObjectShortName">chsel_tvalid</obj_property>
+         <obj_property name="label">ch_sel -&gt; cmpy A valid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/i2s_drop_cnt" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">i2s_drop_cnt[15:0]</obj_property>
+         <obj_property name="ObjectShortName">i2s_drop_cnt[15:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">i2s drop_cnt</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group12" type="group">
+      <obj_property name="label">3. DDC: DDS -33 kHz x cmpy</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_chain/dut/lo_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">lo_tvalid</obj_property>
+         <obj_property name="ObjectShortName">lo_tvalid</obj_property>
+         <obj_property name="label">DDS tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/lo_tready" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">lo_tready</obj_property>
+         <obj_property name="ObjectShortName">lo_tready</obj_property>
+         <obj_property name="label">DDS tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/lo_tdata" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">lo_tdata[31:0]</obj_property>
+         <obj_property name="ObjectShortName">lo_tdata[31:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">DDS {sin,cos}</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/mix_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">mix_tvalid</obj_property>
+         <obj_property name="ObjectShortName">mix_tvalid</obj_property>
+         <obj_property name="label">mix tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/mix_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">mix_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">mix_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">mix re</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/mix_im" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">mix_im[15:0]</obj_property>
+         <obj_property name="ObjectShortName">mix_im[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">mix im</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group19" type="group">
+      <obj_property name="label">4. Baseband after FIR /12 (8 kHz)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_chain/dut/bb_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bb_tvalid</obj_property>
+         <obj_property name="ObjectShortName">bb_tvalid</obj_property>
+         <obj_property name="label">FIR m_axis tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/bb_tready" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bb_tready</obj_property>
+         <obj_property name="ObjectShortName">bb_tready</obj_property>
+         <obj_property name="label">FIR m_axis tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/bb_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bb_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">bb_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">bb re</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/bb_im" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bb_im[15:0]</obj_property>
+         <obj_property name="ObjectShortName">bb_im[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">bb im</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/nbb" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">nbb[31:0]</obj_property>
+         <obj_property name="ObjectShortName">nbb[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">bb sample index</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group25" type="group">
+      <obj_property name="label">5. Sync (Schmidl &amp; Cox) + CORDIC translate</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_chain/P_abs" type="other">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">P_abs</obj_property>
+         <obj_property name="ObjectShortName">P_abs</obj_property>
+         <obj_property name="label">|P|</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/R_r" type="other">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">R_r</obj_property>
+         <obj_property name="ObjectShortName">R_r</obj_property>
+         <obj_property name="label">R</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/metric" type="other">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">metric</obj_property>
+         <obj_property name="ObjectShortName">metric</obj_property>
+         <obj_property name="label">2|P|/R (thr 180/256 = 0.70)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/u_sync/above" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">above</obj_property>
+         <obj_property name="ObjectShortName">above</obj_property>
+         <obj_property name="label">above</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/u_sync/dst" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">dst[3:0]</obj_property>
+         <obj_property name="ObjectShortName">dst[3:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">dst</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/u_sync/d1" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">d1[31:0]</obj_property>
+         <obj_property name="ObjectShortName">d1[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">d1</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/u_sync/d2" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">d2[31:0]</obj_property>
+         <obj_property name="ObjectShortName">d2[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">d2</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/u_sync/n0" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">n0[31:0]</obj_property>
+         <obj_property name="ObjectShortName">n0[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">n0</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/cfo_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">cfo_tvalid</obj_property>
+         <obj_property name="ObjectShortName">cfo_tvalid</obj_property>
+         <obj_property name="label">CORDIC transl. in valid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/cfo_tdata" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">cfo_tdata[31:0]</obj_property>
+         <obj_property name="ObjectShortName">cfo_tdata[31:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">CORDIC in {Y,X}</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/phi_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">phi_tvalid</obj_property>
+         <obj_property name="ObjectShortName">phi_tvalid</obj_property>
+         <obj_property name="label">CORDIC transl. out valid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/atan_phase" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">atan_phase[15:0]</obj_property>
+         <obj_property name="ObjectShortName">atan_phase[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">atan phase (2^13 = pi)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/cfo_phase" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">cfo_phase[15:0]</obj_property>
+         <obj_property name="ObjectShortName">cfo_phase[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">cfo_phase</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/sync_frames" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">sync_frames[15:0]</obj_property>
+         <obj_property name="ObjectShortName">sync_frames[15:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">sync frames</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group40" type="group">
+      <obj_property name="label">6. CORDIC rotate (CFO correction)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_chain/dut/cart_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">cart_tvalid</obj_property>
+         <obj_property name="ObjectShortName">cart_tvalid</obj_property>
+         <obj_property name="label">cart tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/cart_tready" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">cart_tready</obj_property>
+         <obj_property name="ObjectShortName">cart_tready</obj_property>
+         <obj_property name="label">cart tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/cart_tlast" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">cart_tlast</obj_property>
+         <obj_property name="ObjectShortName">cart_tlast</obj_property>
+         <obj_property name="label">cart tlast</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/cart_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">cart_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">cart_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">cart re</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/rphase" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rphase[15:0]</obj_property>
+         <obj_property name="ObjectShortName">rphase[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">phase</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/rot_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rot_tvalid</obj_property>
+         <obj_property name="ObjectShortName">rot_tvalid</obj_property>
+         <obj_property name="label">rot tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/rot_tready" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rot_tready</obj_property>
+         <obj_property name="ObjectShortName">rot_tready</obj_property>
+         <obj_property name="label">rot tready (FFT)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/rot_tlast" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rot_tlast</obj_property>
+         <obj_property name="ObjectShortName">rot_tlast</obj_property>
+         <obj_property name="label">rot tlast</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/rot_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rot_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">rot_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">rot re</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/rot_im" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rot_im[15:0]</obj_property>
+         <obj_property name="ObjectShortName">rot_im[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">rot im</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group51" type="group">
+      <obj_property name="label">7. FFT 128 (unscaled, natural order)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_chain/dut/fft_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">fft_tvalid</obj_property>
+         <obj_property name="ObjectShortName">fft_tvalid</obj_property>
+         <obj_property name="label">fft tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/fft_tready" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">fft_tready</obj_property>
+         <obj_property name="ObjectShortName">fft_tready</obj_property>
+         <obj_property name="label">fft tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/fft_tlast" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">fft_tlast</obj_property>
+         <obj_property name="ObjectShortName">fft_tlast</obj_property>
+         <obj_property name="label">fft tlast</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/fft_tuser" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">fft_tuser[7:0]</obj_property>
+         <obj_property name="ObjectShortName">fft_tuser[7:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">xk_index</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/fft_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">fft_re[23:0]</obj_property>
+         <obj_property name="ObjectShortName">fft_re[23:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">Y re</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/fft_im" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">fft_im[23:0]</obj_property>
+         <obj_property name="ObjectShortName">fft_im[23:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">Y im</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/fft_events" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">fft_events[5:0]</obj_property>
+         <obj_property name="ObjectShortName">fft_events[5:0]</obj_property>
+         <obj_property name="Radix">BINARYRADIX</obj_property>
+         <obj_property name="label">events {..,tlast_missing,tlast_unexp,frame_started}</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group59" type="group">
+      <obj_property name="label">8. Equaliser (H from LTF, Y*conj(H))</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_chain/dut/u_eq/is_ltf" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">is_ltf</obj_property>
+         <obj_property name="ObjectShortName">is_ltf</obj_property>
+         <obj_property name="label">is_ltf</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/eq_shift" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">eq_shift[4:0]</obj_property>
+         <obj_property name="ObjectShortName">eq_shift[4:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">sh</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/u_eq/dcnt" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">dcnt[7:0]</obj_property>
+         <obj_property name="ObjectShortName">dcnt[7:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">data symbol</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/a_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">a_tvalid</obj_property>
+         <obj_property name="ObjectShortName">a_tvalid</obj_property>
+         <obj_property name="label">A valid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/eqa_re" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">eqa_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">eqa_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">A re (Y&gt;&gt;sh)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/eqb_re" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">eqb_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">eqb_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">B re (conj H)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/z_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">z_tvalid</obj_property>
+         <obj_property name="ObjectShortName">z_tvalid</obj_property>
+         <obj_property name="label">Z valid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/z_tuser" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">z_tuser[7:0]</obj_property>
+         <obj_property name="ObjectShortName">z_tuser[7:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">Z tuser</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/z_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">z_re[23:0]</obj_property>
+         <obj_property name="ObjectShortName">z_re[23:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">Z re</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/z_im" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">z_im[23:0]</obj_property>
+         <obj_property name="ObjectShortName">z_im[23:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">Z im</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group70" type="group">
+      <obj_property name="label">9. Bits out (ofdm_qpsk_demap)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_chain/dut/u_demap/st" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">st[2:0]</obj_property>
+         <obj_property name="ObjectShortName">st[2:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">demap st</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/u_demap/psh" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">psh[4:0]</obj_property>
+         <obj_property name="ObjectShortName">psh[4:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">psh</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/w_v" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">w_v</obj_property>
+         <obj_property name="ObjectShortName">w_v</obj_property>
+         <obj_property name="label">m_axis tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/w_l" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">w_l</obj_property>
+         <obj_property name="ObjectShortName">w_l</obj_property>
+         <obj_property name="label">m_axis tlast</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/w_d" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">w_d[31:0]</obj_property>
+         <obj_property name="ObjectShortName">w_d[31:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">m_axis tdata (32 bit)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/dut/demap_frames" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">demap_frames[15:0]</obj_property>
+         <obj_property name="ObjectShortName">demap_frames[15:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">demap frames</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_chain/nw" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">nw[31:0]</obj_property>
+         <obj_property name="ObjectShortName">nw[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">words</obj_property>
+      </wvobject>
+   </wvobject>
+</wave_config>

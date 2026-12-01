@@ -1,0 +1,99 @@
+XSim unit testbenches  (2026-12-01 13:19:09, Vivado 2024.2)
+python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
+
+== vectors: seed 1, SNR 30 dB, 40 ppm, 2 frames (sim/gen_vectors.py) ==
+   sync: 2 frames
+     frame 0: d1=749 d2=843 n0=804 P=(3599914,271924) cfo_in=(7031,531) phi=196 n_last=3651
+     frame 1: d1=4029 d2=4123 n0=4084 P=(3554950,275748) cfo_in=(6943,538) phi=201 n_last=6931
+   eq: 2 LTF, sh=[0, 0], 2048 A/B words
+   demap model frame 0: bit errors vs TX frames [0, 909]
+   demap model frame 1: bit errors vs TX frames [909, 0]
+
+== tb_i2s_ch_sel ==
+   t=64145000  ch=L gain=0 done (outputs 160, saturated 0, errors 0)
+   t=128145000  ch=L gain=1 done (outputs 320, saturated 75, errors 0)
+   t=192145000  ch=L gain=2 done (outputs 480, saturated 200, errors 0)
+   t=256145000  ch=L gain=3 done (outputs 640, saturated 345, errors 0)
+   t=320145000  ch=L gain=4 done (outputs 800, saturated 500, errors 0)
+   t=384145000  ch=L gain=5 done (outputs 960, saturated 655, errors 0)
+   t=448145000  ch=L gain=6 done (outputs 1120, saturated 810, errors 0)
+   t=512145000  ch=R gain=0 done (outputs 1280, saturated 810, errors 0)
+   t=576145000  ch=R gain=1 done (outputs 1440, saturated 810, errors 0)
+   t=640145000  ch=R gain=2 done (outputs 1600, saturated 810, errors 0)
+   t=704145000  ch=R gain=3 done (outputs 1760, saturated 904, errors 0)
+   t=768145000  ch=R gain=4 done (outputs 1920, saturated 1028, errors 0)
+   t=832145000  ch=R gain=5 done (outputs 2080, saturated 1173, errors 0)
+   t=896145000  ch=R gain=6 done (outputs 2240, saturated 1325, errors 0)
+   frames 2253, outputs 2248, saturated outputs 1325, drop_cnt 4 (exp 4), tready=1
+   WAVE_CFG: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_i2s_ch_sel.wcfg (20 signals, 0 missing, 4 analog)
+   RESULT tb_i2s_ch_sel: PASS
+   wdb : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_i2s_ch_sel.wdb
+   wcfg: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_i2s_ch_sel.wcfg
+   vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_i2s_ch_sel_sat.vcd  (372 kB)
+   time: 0 min 06 s
+
+== tb_sync_sc ==
+   VCD on  at t=652995000 (sample 544)
+   t=1183825000 frame 0: d1=749 (ref 749) d2=843 (ref 843) n0=804 (ref 804) cfo_phase=196 (ref 196)
+   VCD off at t=1468995000 (sample 1224)
+   t=5119825000 frame 1: d1=4029 (ref 4029) d2=4123 (ref 4123) n0=4084 (ref 4084) cfo_phase=201 (ref 201)
+   frames detected 2 (ref 2), frame_cnt=2
+   cart words 4352 (ref 4352) mismatches 0, tlast mismatches 0
+   phase words 4352 (ref 4352) mismatches 0
+   WAVE_CFG: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_sync_sc.wcfg (53 signals, 0 missing, 8 analog)
+   RESULT tb_sync_sc: PASS
+   wdb : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_sync_sc.wdb
+   wcfg: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_sync_sc.wcfg
+   vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_sync_sc_preamble.vcd  (5336 kB)
+   time: 0 min 09 s
+
+== tb_eq_ctrl ==
+   t=1606000 LTF of frame 0: H checked (64 bins), sh = 0 (exp 0), H[0]=(590,2659) H[63]=(-526,1489)
+   t=43906000 LTF of frame 1: H checked (64 bins), sh = 0 (exp 0), H[0]=(1314,-2259) H[63]=(1529,-1008)
+   A words 2048 (exp 2048) mismatches 0
+   B words 2048 (exp 2048) mismatches 0
+   H mismatches 0
+   WAVE_CFG: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_eq_ctrl.wcfg (33 signals, 0 missing, 4 analog)
+   RESULT tb_eq_ctrl: PASS
+   wdb : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_eq_ctrl.wdb
+   wcfg: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_eq_ctrl.wcfg
+   vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_eq_ctrl_ltf.vcd  (113 kB)
+   time: 0 min 06 s
+
+== tb_qpsk_demap ==
+   t=33485000 frame 0 done: 56 words, bit errors vs TX = 0 / 1792
+   t=67025000 frame 1 done: 56 words, bit errors vs TX = 0 / 1792
+   words 112 (exp 112) mismatches 0, frame_cnt 2
+   bit errors vs transmitted frames: 0
+   WAVE_CFG: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_qpsk_demap.wcfg (30 signals, 0 missing, 4 analog)
+   RESULT tb_qpsk_demap: PASS
+   wdb : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_qpsk_demap.wdb
+   wcfg: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_qpsk_demap.wcfg
+   vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_qpsk_demap_sym.vcd  (124 kB)
+   time: 0 min 05 s
+
+== tb_axis_tap_pkt ==
+   t=112065000 packet 1 complete (TLAST), drop_cnt=0
+   t=194825000 packet 2 complete (TLAST), drop_cnt=0
+   t=277345000 packet 3 complete (TLAST), drop_cnt=0
+   t=573345000 packet 4 complete (TLAST), drop_cnt=656
+   t=667655000 packet 5 complete (TLAST), drop_cnt=1312
+   input 33307, output 20520 words, 5 packets, drop_cnt 1320
+   WAVE_CFG: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_axis_tap_pkt.wcfg (16 signals, 0 missing, 1 analog)
+   RESULT tb_axis_tap_pkt: PASS
+   wdb : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_axis_tap_pkt.wdb
+   wcfg: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_axis_tap_pkt.wcfg
+   vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_axis_tap_pkt_tlast.vcd  (32 kB)
+   time: 0 min 06 s
+
+== SUMMARY ==
+   tb_i2s_ch_sel      PASS 
+   tb_sync_sc         PASS 
+   tb_eq_ctrl         PASS 
+   tb_qpsk_demap      PASS 
+   tb_axis_tap_pkt    PASS 
+   total time 0 min 34 s
+
+Open a waveform (from C:\Users\npcuo\Documents\ofdm33\sim\vivado\build\unit):
+   xsim <tb> -gui -view ../../wcfg/<tb>.wcfg     (re-simulates the snapshot)
+   xsim -gui <tb>.wdb -view ../../wcfg/<tb>.wcfg  (opens the saved database)

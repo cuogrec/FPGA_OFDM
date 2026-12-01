@@ -1,0 +1,103 @@
+Integrated XSim simulation with the real Xilinx IP -- results
+====================================================================================================
+
+### c1_60dB_m500ppm : SNR 60 dB, -500 ppm (df = -16.500 Hz), 2 frames, seed 1
+  sim: SAMPLE_PERIOD 6, 88088 ADC samples, 7340 baseband samples, wall time 648 s
+  status: sync frames 2, demap frames 2, words 112, i2s drop_cnt 0, FFT events tlast_unexpected 0 / tlast_missing 0 / halt cycles 6548
+  frame 0 -> TX frame 0: 0 bit errors / 1792 (BER 0.00e+00), TLAST ok
+  frame 1 -> TX frame 1: 0 bit errors / 1792 (BER 0.00e+00), TLAST ok
+  sync 0: d1=748 d2=844 n0=804  cfo_phase=-2153 (theory -2162.7, diff +9.7 = +0.074 Hz) | model on IP bb: n0=804 (+0) phi=-2152 (CORDIC IP -1)
+  sync 1: d1=4030 d2=4126 n0=4086  cfo_phase=-2154 (theory -2162.7, diff +8.7 = +0.066 Hz) | model on IP bb: n0=4086 (+0) phi=-2153 (CORDIC IP -1)
+  DDC (DDS+cmpy+FIR) vs IP-quantised model (DDS LUT, mif coeffs, acc>>19, first DDS phase 1*PINC, output m after input 12m+11): 0 / 7340 samples differ (max |diff| 0 LSB)
+  DDC vs sim/gen_vectors.py model (same DDS/decimation phase): IP = 1.3083 x model (+2.33 dB, angle +0.01 deg), residual 53.1 dB below signal
+      (gen_vectors.py: coefficients scaled to max 32767 + shift 20 -> DC gain 0.384; IP: round(h*2^18), acc>>19 -> DC gain 0.502; gen_vectors.py also starts the DDS at phase 0 and keeps input 12m)
+  CORDIC rotate vs float rotation: 4352 samples, error mean -0.51, rms 0.59, max 1.30 LSB (of +-8191), TLAST passed ok
+  FFT vs numpy FFT of its input: 34 symbols, worst error -57.5 dB below signal, xk_index natural order ok, TLAST ok
+  eq_ctrl+cmpy (Z) vs bit-exact model: 0 / 2048 differ (sh = [0, 0]); demap words vs model: 0 / 112 differ
+  Python reference chain on the gen_vectors.py baseband: 2 frames, bit errors [0, 0], cfo_phase [-2152, -2152]
+  latency frame 0: last window sample n=3651 entered sync at 2.631 ms -> TLAST word at 2.644 ms: 1301 clk = 13.01 us (from its ADC sample: 1303 clk = 13.03 us)
+  latency frame 1: last window sample n=6933 entered sync at 4.995 ms -> TLAST word at 5.008 ms: 1301 clk = 13.01 us (from its ADC sample: 1303 clk = 13.03 us)
+
+### c2_30dB_p300ppm : SNR 30 dB, +300 ppm (df = +9.900 Hz), 2 frames, seed 1
+  sim: SAMPLE_PERIOD 6, 88018 ADC samples, 7334 baseband samples, wall time 665 s
+  status: sync frames 2, demap frames 2, words 112, i2s drop_cnt 0, FFT events tlast_unexpected 0 / tlast_missing 0 / halt cycles 6548
+  frame 0 -> TX frame 0: 0 bit errors / 1792 (BER 0.00e+00), TLAST ok
+  frame 1 -> TX frame 1: 0 bit errors / 1792 (BER 0.00e+00), TLAST ok
+  sync 0: d1=747 d2=844 n0=803  cfo_phase=1268 (theory 1297.6, diff -29.6 = -0.226 Hz) | model on IP bb: n0=803 (+0) phi=1267 (CORDIC IP +1)
+  sync 1: d1=4026 d2=4123 n0=4082  cfo_phase=1254 (theory 1297.6, diff -43.6 = -0.333 Hz) | model on IP bb: n0=4082 (+0) phi=1254 (CORDIC IP +0)
+  DDC (DDS+cmpy+FIR) vs IP-quantised model (DDS LUT, mif coeffs, acc>>19, first DDS phase 1*PINC, output m after input 12m+11): 0 / 7334 samples differ (max |diff| 0 LSB)
+  DDC vs sim/gen_vectors.py model (same DDS/decimation phase): IP = 1.3083 x model (+2.33 dB, angle +0.01 deg), residual 52.3 dB below signal
+      (gen_vectors.py: coefficients scaled to max 32767 + shift 20 -> DC gain 0.384; IP: round(h*2^18), acc>>19 -> DC gain 0.502; gen_vectors.py also starts the DDS at phase 0 and keeps input 12m)
+  CORDIC rotate vs float rotation: 4352 samples, error mean -0.50, rms 0.59, max 1.24 LSB (of +-8191), TLAST passed ok
+  FFT vs numpy FFT of its input: 34 symbols, worst error -57.2 dB below signal, xk_index natural order ok, TLAST ok
+  eq_ctrl+cmpy (Z) vs bit-exact model: 0 / 2048 differ (sh = [0, 0]); demap words vs model: 0 / 112 differ
+  Python reference chain on the gen_vectors.py baseband: 2 frames, bit errors [0, 0], cfo_phase [1267, 1253]
+  latency frame 0: last window sample n=3650 entered sync at 2.631 ms -> TLAST word at 2.644 ms: 1301 clk = 13.01 us (from its ADC sample: 1303 clk = 13.03 us)
+  latency frame 1: last window sample n=6929 entered sync at 4.992 ms -> TLAST word at 5.005 ms: 1301 clk = 13.01 us (from its ADC sample: 1303 clk = 13.03 us)
+
+### c3_25dB_p40ppm : SNR 25 dB, +40 ppm (df = +1.320 Hz), 2 frames, seed 1
+  sim: SAMPLE_PERIOD 6, 88040 ADC samples, 7336 baseband samples, wall time 665 s
+  status: sync frames 2, demap frames 2, words 112, i2s drop_cnt 0, FFT events tlast_unexpected 0 / tlast_missing 0 / halt cycles 6548
+  frame 0 -> TX frame 0: 0 bit errors / 1792 (BER 0.00e+00), TLAST ok
+  frame 1 -> TX frame 1: 0 bit errors / 1792 (BER 0.00e+00), TLAST ok
+  sync 0: d1=748 d2=842 n0=803  cfo_phase=249 (theory 173.0, diff +76.0 = +0.580 Hz) | model on IP bb: n0=803 (+0) phi=249 (CORDIC IP +0)
+  sync 1: d1=4029 d2=4122 n0=4083  cfo_phase=198 (theory 173.0, diff +25.0 = +0.191 Hz) | model on IP bb: n0=4083 (+0) phi=198 (CORDIC IP +0)
+  DDC (DDS+cmpy+FIR) vs IP-quantised model (DDS LUT, mif coeffs, acc>>19, first DDS phase 1*PINC, output m after input 12m+11): 0 / 7336 samples differ (max |diff| 0 LSB)
+  DDC vs sim/gen_vectors.py model (same DDS/decimation phase): IP = 1.3083 x model (+2.33 dB, angle +0.01 deg), residual 51.5 dB below signal
+      (gen_vectors.py: coefficients scaled to max 32767 + shift 20 -> DC gain 0.384; IP: round(h*2^18), acc>>19 -> DC gain 0.502; gen_vectors.py also starts the DDS at phase 0 and keeps input 12m)
+  CORDIC rotate vs float rotation: 4352 samples, error mean -0.50, rms 0.58, max 1.27 LSB (of +-8191), TLAST passed ok
+  FFT vs numpy FFT of its input: 34 symbols, worst error -56.4 dB below signal, xk_index natural order ok, TLAST ok
+  eq_ctrl+cmpy (Z) vs bit-exact model: 0 / 2048 differ (sh = [0, 0]); demap words vs model: 0 / 112 differ
+  Python reference chain on the gen_vectors.py baseband: 2 frames, bit errors [0, 0], cfo_phase [248, 197]
+  latency frame 0: last window sample n=3650 entered sync at 2.631 ms -> TLAST word at 2.644 ms: 1301 clk = 13.01 us (from its ADC sample: 1303 clk = 13.03 us)
+  latency frame 1: last window sample n=6930 entered sync at 4.992 ms -> TLAST word at 5.005 ms: 1301 clk = 13.01 us (from its ADC sample: 1303 clk = 13.03 us)
+
+### c4_20dB_p100ppm : SNR 20 dB, +100 ppm (df = +3.300 Hz), 2 frames, seed 1
+  sim: SAMPLE_PERIOD 6, 88035 ADC samples, 7336 baseband samples, wall time 659 s
+  status: sync frames 2, demap frames 2, words 112, i2s drop_cnt 0, FFT events tlast_unexpected 0 / tlast_missing 0 / halt cycles 6548
+  frame 0 -> TX frame 0: 7 bit errors / 1792 (BER 3.91e-03), TLAST ok
+  frame 1 -> TX frame 1: 2 bit errors / 1792 (BER 1.12e-03), TLAST ok
+  sync 0: d1=748 d2=844 n0=804  cfo_phase=455 (theory 432.5, diff +22.5 = +0.171 Hz) | model on IP bb: n0=804 (+0) phi=455 (CORDIC IP +0)
+  sync 1: d1=4029 d2=4122 n0=4083  cfo_phase=449 (theory 432.5, diff +16.5 = +0.126 Hz) | model on IP bb: n0=4083 (+0) phi=449 (CORDIC IP +0)
+  DDC (DDS+cmpy+FIR) vs IP-quantised model (DDS LUT, mif coeffs, acc>>19, first DDS phase 1*PINC, output m after input 12m+11): 0 / 7336 samples differ (max |diff| 0 LSB)
+  DDC vs sim/gen_vectors.py model (same DDS/decimation phase): IP = 1.3083 x model (+2.33 dB, angle +0.01 deg), residual 52.2 dB below signal
+      (gen_vectors.py: coefficients scaled to max 32767 + shift 20 -> DC gain 0.384; IP: round(h*2^18), acc>>19 -> DC gain 0.502; gen_vectors.py also starts the DDS at phase 0 and keeps input 12m)
+  CORDIC rotate vs float rotation: 4352 samples, error mean -0.50, rms 0.59, max 1.28 LSB (of +-8191), TLAST passed ok
+  FFT vs numpy FFT of its input: 34 symbols, worst error -57.1 dB below signal, xk_index natural order ok, TLAST ok
+  eq_ctrl+cmpy (Z) vs bit-exact model: 0 / 2048 differ (sh = [0, 0]); demap words vs model: 0 / 112 differ
+  Python reference chain on the gen_vectors.py baseband: 2 frames, bit errors [7, 2], cfo_phase [451, 447]
+  latency frame 0: last window sample n=3651 entered sync at 2.631 ms -> TLAST word at 2.644 ms: 1301 clk = 13.01 us (from its ADC sample: 1303 clk = 13.03 us)
+  latency frame 1: last window sample n=6930 entered sync at 4.992 ms -> TLAST word at 5.005 ms: 1301 clk = 13.01 us (from its ADC sample: 1303 clk = 13.03 us)
+
+### c5_15dB_p40ppm : SNR 15 dB, +40 ppm (df = +1.320 Hz), 2 frames, seed 1
+  sim: SAMPLE_PERIOD 6, 88040 ADC samples, 7336 baseband samples, wall time 665 s
+  status: sync frames 2, demap frames 2, words 112, i2s drop_cnt 0, FFT events tlast_unexpected 0 / tlast_missing 0 / halt cycles 6548
+  frame 0 -> TX frame 0: 52 bit errors / 1792 (BER 2.90e-02), TLAST ok
+  frame 1 -> TX frame 1: 34 bit errors / 1792 (BER 1.90e-02), TLAST ok
+  sync 0: d1=757 d2=839 n0=806  cfo_phase=343 (theory 173.0, diff +170.0 = +1.297 Hz) | model on IP bb: n0=806 (+0) phi=343 (CORDIC IP +0)
+  sync 1: d1=4042 d2=4118 n0=4088  cfo_phase=214 (theory 173.0, diff +41.0 = +0.313 Hz) | model on IP bb: n0=4088 (+0) phi=214 (CORDIC IP +0)
+  DDC (DDS+cmpy+FIR) vs IP-quantised model (DDS LUT, mif coeffs, acc>>19, first DDS phase 1*PINC, output m after input 12m+11): 0 / 7336 samples differ (max |diff| 0 LSB)
+  DDC vs sim/gen_vectors.py model (same DDS/decimation phase): IP = 1.3083 x model (+2.33 dB, angle +0.00 deg), residual 50.1 dB below signal
+      (gen_vectors.py: coefficients scaled to max 32767 + shift 20 -> DC gain 0.384; IP: round(h*2^18), acc>>19 -> DC gain 0.502; gen_vectors.py also starts the DDS at phase 0 and keeps input 12m)
+  CORDIC rotate vs float rotation: 4352 samples, error mean -0.50, rms 0.59, max 1.31 LSB (of +-8191), TLAST passed ok
+  FFT vs numpy FFT of its input: 34 symbols, worst error -54.6 dB below signal, xk_index natural order ok, TLAST ok
+  eq_ctrl+cmpy (Z) vs bit-exact model: 0 / 2048 differ (sh = [0, 0]); demap words vs model: 0 / 112 differ
+  Python reference chain on the gen_vectors.py baseband: 2 frames, bit errors [53, 34], cfo_phase [344, 215]
+  latency frame 0: last window sample n=3653 entered sync at 2.633 ms -> TLAST word at 2.646 ms: 1301 clk = 13.01 us (from its ADC sample: 1303 clk = 13.03 us)
+  latency frame 1: last window sample n=6935 entered sync at 4.996 ms -> TLAST word at 5.009 ms: 1301 clk = 13.01 us (from its ADC sample: 1303 clk = 13.03 us)
+
+====================================================================================================
+SUMMARY (thr 180, rmin 4000, toffs 0, bb_shift 2, nb_off 0, ltf_rep 0, gain_shift 0)
+case                SNR    ppm  sync   out bit errors/frame        BER  cfo_phase meas    theory  latency clk (us)
+c1_60dB_m500ppm      60   -500   2/2   2/2 0,0                0.00e+00  -2153,-2154      -2162.7  1301 (13.0),1301 (13.0)
+c2_30dB_p300ppm      30   +300   2/2   2/2 0,0                0.00e+00  1268,1254         1297.6  1301 (13.0),1301 (13.0)
+c3_25dB_p40ppm       25    +40   2/2   2/2 0,0                0.00e+00  249,198            173.0  1301 (13.0),1301 (13.0)
+c4_20dB_p100ppm      20   +100   2/2   2/2 7,2                2.51e-03  455,449            432.5  1301 (13.0),1301 (13.0)
+c5_15dB_p40ppm       15    +40   2/2   2/2 52,34              2.40e-02  343,214            173.0  1301 (13.0),1301 (13.0)
+
+cfo_phase unit: 2^13 = pi (angle of P over L = 64 samples at 8 kHz); theory = 2*df*64/8000*8192, df = 33 kHz * ppm.
+latency: from the last sample of the last data-symbol FFT window (n0 + 17*160 + 127) entering ofdm_sync_sc to the
+TLAST word leaving ofdm_qpsk_demap (100 MHz clocks). After that sample the chain is clock-bound, so the value is the
+same at real time (SAMPLE_PERIOD 1042); add the FIR group delay (35.5 ADC samples = 0.37 ms real time) for ADC->bits.
+'from its ADC sample' = from the last ADC sample accepted before that baseband sample; valid only when SAMPLE_PERIOD
+exceeds the FIR computation time (~26 clk): at SP=100 it is 1327 clk, at SP<=26 later ADC samples arrive first.

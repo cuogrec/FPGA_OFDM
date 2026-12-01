@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="tb_eq_ctrl.wdb" id="1">
+         <top_modules>
+            <top_module name="tb_eq_ctrl" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+   </zoom_setting>
+   <column_width_setting>
+   </column_width_setting>
+   <WVObjectSize size="5" />
+   <wvobject fp_name="group1" type="group">
+      <obj_property name="label">1. Clock / reset</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_eq_ctrl/clk" type="logic">
+         <obj_property name="ElementShortName">clk</obj_property>
+         <obj_property name="ObjectShortName">clk</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/rstn" type="logic">
+         <obj_property name="ElementShortName">rstn</obj_property>
+         <obj_property name="ObjectShortName">rstn</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group4" type="group">
+      <obj_property name="label">2. FFT output (input)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_eq_ctrl/s_v" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">s_v</obj_property>
+         <obj_property name="ObjectShortName">s_v</obj_property>
+         <obj_property name="label">s_axis_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/s_r" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">s_r</obj_property>
+         <obj_property name="ObjectShortName">s_r</obj_property>
+         <obj_property name="label">s_axis_tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/s_l" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">s_l</obj_property>
+         <obj_property name="ObjectShortName">s_l</obj_property>
+         <obj_property name="label">s_axis_tlast</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/s_u" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">s_u[7:0]</obj_property>
+         <obj_property name="ObjectShortName">s_u[7:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">tuser = xk_index</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/y_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">y_re[23:0]</obj_property>
+         <obj_property name="ObjectShortName">y_re[23:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">Y re</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/y_im" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">y_im[23:0]</obj_property>
+         <obj_property name="ObjectShortName">y_im[23:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">Y im</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/sym" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">sym[31:0]</obj_property>
+         <obj_property name="ObjectShortName">sym[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">symbol</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/is_ltf_sym" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">is_ltf_sym</obj_property>
+         <obj_property name="ObjectShortName">is_ltf_sym</obj_property>
+         <obj_property name="label">LTF symbol</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group13" type="group">
+      <obj_property name="label">3. Channel estimate</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_eq_ctrl/u_eq/is_ltf" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">is_ltf</obj_property>
+         <obj_property name="ObjectShortName">is_ltf</obj_property>
+         <obj_property name="label">is_ltf</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/u_eq/act" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">act</obj_property>
+         <obj_property name="ObjectShortName">act</obj_property>
+         <obj_property name="label">active bin</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/u_eq/ai" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">ai[6:0]</obj_property>
+         <obj_property name="ObjectShortName">ai[6:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">active index i</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/u_eq/neg" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">neg</obj_property>
+         <obj_property name="ObjectShortName">neg</obj_property>
+         <obj_property name="label">LTF bit = -1</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/u_eq/maxabs" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">maxabs[23:0]</obj_property>
+         <obj_property name="ObjectShortName">maxabs[23:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">max|H|</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/u_eq/sh" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">sh[4:0]</obj_property>
+         <obj_property name="ObjectShortName">sh[4:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">sh</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/u_eq/dbg_shift" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">dbg_shift[4:0]</obj_property>
+         <obj_property name="ObjectShortName">dbg_shift[4:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">dbg_shift</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/u_eq/dcnt" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">dcnt[7:0]</obj_property>
+         <obj_property name="ObjectShortName">dcnt[7:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">data symbol</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/u_eq/st" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">st[1:0]</obj_property>
+         <obj_property name="ObjectShortName">st[1:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">st (0 IN, 1 OUT)</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group23" type="group">
+      <obj_property name="label">4. Operands to cmpy</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_eq_ctrl/a_v" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">a_v</obj_property>
+         <obj_property name="ObjectShortName">a_v</obj_property>
+         <obj_property name="label">A tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/a_r" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">a_r</obj_property>
+         <obj_property name="ObjectShortName">a_r</obj_property>
+         <obj_property name="label">A tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/a_l" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">a_l</obj_property>
+         <obj_property name="ObjectShortName">a_l</obj_property>
+         <obj_property name="label">A tlast</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/a_u" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">a_u[7:0]</obj_property>
+         <obj_property name="ObjectShortName">a_u[7:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">A tuser</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/a_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">a_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">a_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">A re (Y&gt;&gt;sh)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/a_im" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">a_im[15:0]</obj_property>
+         <obj_property name="ObjectShortName">a_im[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">A im</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/b_v" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">b_v</obj_property>
+         <obj_property name="ObjectShortName">b_v</obj_property>
+         <obj_property name="label">B tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/b_r" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">b_r</obj_property>
+         <obj_property name="ObjectShortName">b_r</obj_property>
+         <obj_property name="label">B tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/b_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">b_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">b_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">B re (conj H)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/b_im" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">b_im[15:0]</obj_property>
+         <obj_property name="ObjectShortName">b_im[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">B im</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group34" type="group">
+      <obj_property name="label">5. Check</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_eq_ctrl/na" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">na[31:0]</obj_property>
+         <obj_property name="ObjectShortName">na[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">A words</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/amis" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">amis[31:0]</obj_property>
+         <obj_property name="ObjectShortName">amis[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">A mismatches</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/bmis" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bmis[31:0]</obj_property>
+         <obj_property name="ObjectShortName">bmis[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">B mismatches</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_eq_ctrl/hmis" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">hmis[31:0]</obj_property>
+         <obj_property name="ObjectShortName">hmis[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">H mismatches</obj_property>
+      </wvobject>
+   </wvobject>
+</wave_config>

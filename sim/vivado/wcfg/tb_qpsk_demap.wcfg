@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="tb_qpsk_demap.wdb" id="1">
+         <top_modules>
+            <top_module name="tb_qpsk_demap" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+   </zoom_setting>
+   <column_width_setting>
+   </column_width_setting>
+   <WVObjectSize size="5" />
+   <wvobject fp_name="group1" type="group">
+      <obj_property name="label">1. Clock / reset</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_qpsk_demap/clk" type="logic">
+         <obj_property name="ElementShortName">clk</obj_property>
+         <obj_property name="ObjectShortName">clk</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/rstn" type="logic">
+         <obj_property name="ElementShortName">rstn</obj_property>
+         <obj_property name="ObjectShortName">rstn</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group4" type="group">
+      <obj_property name="label">2. Equalised input Z = Y conj(H)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_qpsk_demap/s_v" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">s_v</obj_property>
+         <obj_property name="ObjectShortName">s_v</obj_property>
+         <obj_property name="label">s_axis_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/s_r" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">s_r</obj_property>
+         <obj_property name="ObjectShortName">s_r</obj_property>
+         <obj_property name="label">s_axis_tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/s_l" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">s_l</obj_property>
+         <obj_property name="ObjectShortName">s_l</obj_property>
+         <obj_property name="label">s_axis_tlast</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/s_u" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">s_u[7:0]</obj_property>
+         <obj_property name="ObjectShortName">s_u[7:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">tuser {last,0,i}</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/z_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">z_re[23:0]</obj_property>
+         <obj_property name="ObjectShortName">z_re[23:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">Z re</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/z_im" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">z_im[23:0]</obj_property>
+         <obj_property name="ObjectShortName">z_im[23:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">Z im</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/sym" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">sym[31:0]</obj_property>
+         <obj_property name="ObjectShortName">sym[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">symbol</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group12" type="group">
+      <obj_property name="label">3. Pilot reference</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_qpsk_demap/u_dem/st" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">st[2:0]</obj_property>
+         <obj_property name="ObjectShortName">st[2:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">st (0 IN 1 PMAX 2 C 3 D 4 PUSH 5 FLUSH 6 NEXT)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/u_dem/pc" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">pc[3:0]</obj_property>
+         <obj_property name="ObjectShortName">pc[3:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">pilot cnt</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/u_dem/pmax" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">pmax[23:0]</obj_property>
+         <obj_property name="ObjectShortName">pmax[23:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">pilot max</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/u_dem/psh" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">psh[4:0]</obj_property>
+         <obj_property name="ObjectShortName">psh[4:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">psh</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/u_dem/f" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">f[6:0]</obj_property>
+         <obj_property name="ObjectShortName">f[6:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">f (subcarrier)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/u_dem/fa" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">fa[6:0]</obj_property>
+         <obj_property name="ObjectShortName">fa[6:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">pilot A</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/u_dem/wb" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">wb[6:0]</obj_property>
+         <obj_property name="ObjectShortName">wb[6:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">weight b</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/c_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">c_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">c_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">C re</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/c_im" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">c_im[15:0]</obj_property>
+         <obj_property name="ObjectShortName">c_im[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">C im</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group22" type="group">
+      <obj_property name="label">4. Decision / packing</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_qpsk_demap/bit_i" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bit_i</obj_property>
+         <obj_property name="ObjectShortName">bit_i</obj_property>
+         <obj_property name="label">b0 = Re(Z C*) &lt; 0</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/bit_q" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bit_q</obj_property>
+         <obj_property name="ObjectShortName">bit_q</obj_property>
+         <obj_property name="label">b1 = Im(Z C*) &lt; 0</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/u_dem/bcnt" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bcnt[5:0]</obj_property>
+         <obj_property name="ObjectShortName">bcnt[5:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">bcnt</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/u_dem/word" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">word[31:0]</obj_property>
+         <obj_property name="ObjectShortName">word[31:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">word (partial)</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group27" type="group">
+      <obj_property name="label">5. Output words</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_qpsk_demap/w_v" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">w_v</obj_property>
+         <obj_property name="ObjectShortName">w_v</obj_property>
+         <obj_property name="label">m_axis_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/w_r" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">w_r</obj_property>
+         <obj_property name="ObjectShortName">w_r</obj_property>
+         <obj_property name="label">m_axis_tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/w_l" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">w_l</obj_property>
+         <obj_property name="ObjectShortName">w_l</obj_property>
+         <obj_property name="label">m_axis_tlast</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/w_d" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">w_d[31:0]</obj_property>
+         <obj_property name="ObjectShortName">w_d[31:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">m_axis_tdata</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/fcnt" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">fcnt[15:0]</obj_property>
+         <obj_property name="ObjectShortName">fcnt[15:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">frame_cnt</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/nw" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">nw[31:0]</obj_property>
+         <obj_property name="ObjectShortName">nw[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">words</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/wmis" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">wmis[31:0]</obj_property>
+         <obj_property name="ObjectShortName">wmis[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">mismatches</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_qpsk_demap/txerr" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">txerr[31:0]</obj_property>
+         <obj_property name="ObjectShortName">txerr[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">bit errors vs TX</obj_property>
+      </wvobject>
+   </wvobject>
+</wave_config>

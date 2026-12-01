@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="tb_axis_tap_pkt.wdb" id="1">
+         <top_modules>
+            <top_module name="tb_axis_tap_pkt" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+   </zoom_setting>
+   <column_width_setting>
+   </column_width_setting>
+   <WVObjectSize size="5" />
+   <wvobject fp_name="group1" type="group">
+      <obj_property name="label">1. Clock / reset</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_axis_tap_pkt/clk" type="logic">
+         <obj_property name="ElementShortName">clk</obj_property>
+         <obj_property name="ObjectShortName">clk</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/rstn" type="logic">
+         <obj_property name="ElementShortName">rstn</obj_property>
+         <obj_property name="ObjectShortName">rstn</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group4" type="group">
+      <obj_property name="label">2. Input</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_axis_tap_pkt/s_v" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">s_v</obj_property>
+         <obj_property name="ObjectShortName">s_v</obj_property>
+         <obj_property name="label">s_axis_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/s_d" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">s_d[31:0]</obj_property>
+         <obj_property name="ObjectShortName">s_d[31:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">s_axis_tdata</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/en" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">en</obj_property>
+         <obj_property name="ObjectShortName">en</obj_property>
+         <obj_property name="label">enable</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group8" type="group">
+      <obj_property name="label">3. Packetiser state</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_axis_tap_pkt/u_tap/inpkt" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">inpkt</obj_property>
+         <obj_property name="ObjectShortName">inpkt</obj_property>
+         <obj_property name="label">inpkt</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/u_tap/cnt" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">110</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">cnt[15:0]</obj_property>
+         <obj_property name="ObjectShortName">cnt[15:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">cnt (0..4095)</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group11" type="group">
+      <obj_property name="label">4. Output (to DMA)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_axis_tap_pkt/m_v" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">m_v</obj_property>
+         <obj_property name="ObjectShortName">m_v</obj_property>
+         <obj_property name="label">m_axis_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/m_r" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">m_r</obj_property>
+         <obj_property name="ObjectShortName">m_r</obj_property>
+         <obj_property name="label">m_axis_tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/m_l" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">m_l</obj_property>
+         <obj_property name="ObjectShortName">m_l</obj_property>
+         <obj_property name="label">m_axis_tlast</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/m_d" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">m_d[31:0]</obj_property>
+         <obj_property name="ObjectShortName">m_d[31:0]</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+         <obj_property name="label">m_axis_tdata</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/drop" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">drop[15:0]</obj_property>
+         <obj_property name="ObjectShortName">drop[15:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">drop_cnt</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group17" type="group">
+      <obj_property name="label">5. Check</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_axis_tap_pkt/npkt" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">npkt[31:0]</obj_property>
+         <obj_property name="ObjectShortName">npkt[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">packets</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/inpkt_cnt" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">inpkt_cnt[31:0]</obj_property>
+         <obj_property name="ObjectShortName">inpkt_cnt[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">word in packet</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/phase" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">phase[31:0]</obj_property>
+         <obj_property name="ObjectShortName">phase[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">test phase</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_axis_tap_pkt/nerr" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">nerr[31:0]</obj_property>
+         <obj_property name="ObjectShortName">nerr[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">errors</obj_property>
+      </wvobject>
+   </wvobject>
+</wave_config>
