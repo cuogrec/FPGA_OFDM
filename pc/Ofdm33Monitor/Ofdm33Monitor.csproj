@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Ofdm33Monitor: nhận dữ liệu từ ZCU104 qua Ethernet (giao thức OF33, bản 1).
+    Không dùng gói NuGet nào: chỉ cần .NET 8 SDK (hoặc Visual Studio 2022).
+    Build:  dotnet build -c Release
+    Chạy:   dotnet run
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Ofdm33Monitor</AssemblyName>
+    <RootNamespace>Ofdm33Monitor</RootNamespace>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+</Project>
