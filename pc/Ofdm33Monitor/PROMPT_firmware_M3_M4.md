@@ -1,17 +1,19 @@
 # Prompt cho Claude Code: firmware ZCU104 gửi dữ liệu qua Ethernet (M3 rồi M4)
 
-Dán phần dưới đây cho Claude Code, chạy trong thư mục `C:\Users\npcuo\Documents\ofdm33`. Làm **M3 trước**, chạy thử trên bo đạt tiêu chí rồi mới làm M4 (phần cuối prompt). Trước khi làm, phải xong M1 (template lwIP Echo Server chạy được, `ping 192.168.1.10` có trả lời).
+Dán phần dưới đây cho Claude Code, chạy trong thư mục `C:\Users\npcuo\Documents\ofdm33`. Làm **M3 trước**, chạy thử trên bo đạt tiêu chí rồi mới làm M4 (phần cuối prompt). M1 đã xong: template lwIP Echo Server chạy được trên bo, `ping 192.168.1.10` có trả lời.
 
 ---
 
 ## Prompt M3
 
-Bối cảnh: repo `ofdm33` là bộ thu OFDM thủy âm trên ZCU104 (bare-metal A53, Vitis 2024.2). App hiện tại là `sw/ofdm33_app.c` (rev 3.7), menu qua UART. Lộ trình chi tiết nằm trong `ofdm33_ethernet_lwip.md` (mình sẽ dán kèm hoặc đặt ở `docs/`), đọc mục M3 và Phụ lục A trước khi sửa. Phía PC đã có app `pc/Ofdm33Monitor` (C#) và bo giả `pc/Ofdm33Monitor/tools/fake_board.py`: định dạng gói phải khớp byte-đúng-byte với bo giả.
+Bối cảnh: repo `ofdm33` là bộ thu OFDM thủy âm trên ZCU104 (bare-metal A53, Vitis 2024.2). App hiện tại là `sw/ofdm33_app.c` (rev 3.7), menu qua UART. Lộ trình chi tiết nằm trong `eth/ofdm33_ethernet_lwip.md`, đọc mục M3 và Phụ lục A trước khi sửa. Phía PC đã có app `pc/Ofdm33Monitor` (C#) và bo giả `pc/Ofdm33Monitor/tools/fake_board.py`: định dạng gói phải khớp byte-đúng-byte với bo giả.
 
 Ràng buộc:
 - Làm trên nhánh git mới `eth-lwip`. Không sửa gì trên nhánh chính; app rev 3.7 và bitstream hiện tại phải tái lập được.
 - Không sửa PL. Chỉ dùng GEM3 có sẵn trong PS (kiểm tra `xparameters.h` có `XEMACPS`; nếu không có thì DỪNG và báo mình cần bật GEM3/MDIO3 trong Vivado).
-- lwIP raw API (`lwip220`, `NO_SYS = 1`, DHCP tắt, IP tĩnh 192.168.1.10/24). Ghi rõ các thay đổi BSP mình phải bấm trong Vitis (thư viện, tham số), vì mình tự làm phần đó.
+- lwIP raw API (`lwip220`, `NO_SYS = 1`, DHCP tắt, IP tĩnh 192.168.1.10/24).
+- Đã có sẵn workspace Vitis `C:\Users\npcuo\Documents\ofdm33_eth_ws` với platform `zcu104_eth_plat` (XSA hiện tại, BSP đã có `lwip220`, `lwip220_dhcp=false`, `XILTIMER_en_interval_timer=true`) và app mẫu `echo_test` đã chạy được trên bo. Dùng lại platform này: tạo app component mới `ofdm33_eth` bằng Vitis Python API, theo cách của `eth/vitis/create_eth_ws.py` (chạy bằng `C:\Xilinx2\Vitis\2024.2\bin\vitis.bat -s ...`; thông báo in ra phải là ASCII vì stdout là cp1252). Phần khởi tạo GEM/PHY/timer lấy từ `echo_test/src` (`main.c`, `platform_zynqmp.c`) làm mẫu.
+- Nếu cần đổi thêm tham số BSP thì làm bằng script và ghi rõ vào báo cáo.
 
 Việc cần làm:
 1. **Rà `ofdm33_app.c` tìm mọi chỗ chặn** trong đường chạy lệnh `g`: chờ DMA bằng vòng `while`, `inbyte()`/`scanf` (đặc biệt dấu nhắc nhập `rmin`), `usleep`, `xil_printf` dài trong vòng lặp. Liệt kê ra trước (file:dòng, vì sao chặn, sửa thế nào) rồi mới sửa.
@@ -20,8 +22,9 @@ Việc cần làm:
 4. **Viết `sw/net.c` + `sw/net.h`** với giao diện `net_init()`, `net_send(type, ptr, len)`, `net_pump()`; TCP server cổng 5000, chỉ 1 client; bộ đệm vòng 64 KB, đẩy cả gói hoặc bỏ cả gói (đếm `net_dropped`), không bao giờ chờ. Không gọi hàm lwIP trong ngắt; `err_cb` chỉ đặt `g_client = NULL`; gọi `tcp_output()` sau mỗi đợt `tcp_write`; chia nhỏ độ dài > 65535.
 5. **Header 24 byte** đúng Phụ lục A: `"OF33"`, version 1, type, flags 0, `seq` (mọi loại chung một bộ đếm, tăng cả khi gói bị bỏ), `length`, `sample_counter` (u64). Little-endian, không cần `packed` nhưng thêm `_Static_assert(sizeof(pkt_hdr_t) == 24)`.
 6. **Mỗi khung gửi 1 gói trạng thái** (type 3, `status_t` 24 byte đúng như mục M3: `frame_no`, `i2s_dropped`, `net_dropped`, `cfo_phase`, `crc_ok`, `gain_shift`, `viterbi_fixed`, `reserved`, `rmin`), thêm `_Static_assert(sizeof(status_t) == 24)`. Trường nào app chưa tính được thì gửi 0 và ghi chú lại. Khung CRC đúng thì gửi thêm type 2 là các byte payload sau Viterbi.
-7. **Đo thời gian vòng lặp lớn nhất** bằng `XTime_GetTime()`, in ra khi dừng lệnh `g` cùng các bộ đếm cũ.
-8. UART giữ menu như cũ, mỗi khung chỉ 1 dòng ngắn.
+7. **Gói log mỗi giây** (type 4, ví dụ `alive uptime=12s frames=34 loop_max_us=850`) để app PC thấy bo còn sống cả khi chưa có tín hiệu.
+8. **Đo thời gian vòng lặp lớn nhất** bằng `XTime_GetTime()`, in ra khi dừng lệnh `g` cùng các bộ đếm cũ.
+9. UART giữ menu như cũ, mỗi khung chỉ 1 dòng ngắn.
 
 Kiểm tra (mình chạy trên bo, bạn soạn sẵn checklist):
 - Không mở app PC: phát 100 khung, chạy `g` → 100/100 khung, `i2s_dropped = 0`, như rev 3.7.
