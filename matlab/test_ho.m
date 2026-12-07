@@ -24,9 +24,10 @@ T.dir = fullfile('data', ['ho_' datestr(now, 'yyyymmdd')]);
 T.tx_local = true;       % true: laptop này phát qua Focusrite; false: hiện lời nhắc cho bên phát, chờ Enter
 T.steps = {'H0', 'H1', 'H2', 'H3'};
 T.gain = 4;                      % AGC tắt, mức cố định
-T.rmin = 'auto';                 % 'auto': sau lệnh n (H0) đặt rmin = T.rmin_k x R_noise (dòng "Noise: ... R_noise <R>");
-                                 % hoặc một số cố định, ví dụ 300000
-T.rmin_k = 1.4;  T.rmin_fallback = 300000;   % rmin trước H0 / khi bỏ H0 hoặc không đọc được R_noise
+T.rmin = 'auto';                 % 'auto' (rmin_rule.m): sau lệnh n (H0) rmin = 8 x R_noise; sau tone H1
+                                 % rmin = sqrt(R_noise x R_signal), R_signal = 128 x rms² OFDM ước từ |bb| tone − 8 dB
+                                 % (x T.amp_ofdm / T.amp_tone); hoặc một số cố định, ví dụ 300000
+T.rmin_fallback = 300000;        % rmin trước H0 / khi bỏ H0 hoặc không đọc được R_noise
 T.amp_tone = 0.9;  T.amp_probe = 0.9;  T.amp_ofdm = 0.9;  T.clip_db = 7;
 T.tone_s = 30;  T.npkt = 16;  T.ndump = 2;  T.use_xsct = false;
 T.frames = 60;  T.silence_s = 10;
@@ -39,16 +40,21 @@ PER = (P.N + P.CP) * P.frame_syms / P.fsb + 0.150;     % chu ky khung H3 (khoang
 CP_MS = 1000 * P.CP / P.fsb;                           % 4 ms
 here = fileparts(mfilename('fullpath'));
 if isempty(regexp(T.dir, '^([A-Za-z]:|[\\/])', 'once')), T.dir = fullfile(here, T.dir); end
+guard_datadir(T.dir);                                  % board / audioplayer gia -> T.dir phai la thu muc tam
 if ~exist(T.dir, 'dir'), mkdir(T.dir); end
 LSB_FS = @(g) 4096 * 2.^g * 0.5;                       % |bb| (LSB) ung voi 0 dBFS ADC (FIR_GAIN 0,5)
 note = strtrim(sprintf('%s mount=%s', T.note, T.mount));
 rxo  = {'port', T.port, 'dir', T.dir, 'dist_m', T.dist_m, 'depth_m', T.depth_rx_m, 'note', note};
 lko  = struct('dist_m', T.dist_m, 'depth_tx_m', T.depth_tx_m, 'depth_rx_m', T.depth_rx_m, ...
               'water_m', T.water_m, 'temp_c', T.temp_c);
+if guard_datadir()                                     % kiem thu voi board gia: lake_summary vao T.dir (da kiem la tam)
+    lko.summary_csv = fullfile(T.dir, 'lake_summary.csv');
+end
 E = {};  W = {};                                       % loi, canh bao
 RMIN_AUTO = ischar(T.rmin) && strcmpi(T.rmin, 'auto');
 if RMIN_AUTO, RMIN = T.rmin_fallback; else, RMIN = T.rmin; end   % rmin dang dung (so)
 RMIN_SRC = ifs(RMIN_AUTO, 'auto: chua do', 'co dinh');
+RN = NaN;                                              % R_noise tu lenh n (H0)
 if RMIN_AUTO && ~want(T, 'H0')
     W{end + 1} = sprintf('T.rmin = auto nhung bo H0 (khong co lenh n) -> dung rmin %d.', RMIN);
 end
@@ -94,14 +100,13 @@ if want(T, 'H0')
             H0.noise_lsb_n  = str2double(tk{1});
             H0.noise_dbfs_n = 20 * log10(max(H0.noise_lsb_n, 0.1) / LSB_FS(T.gain));
         end
-        if RMIN_AUTO                                  % rmin = T.rmin_k x R_noise (dong Noise cua lenh n)
-            Rn = NaN;
-            for j = 1:numel(on.lines)
-                [kd, vv] = app_parse_line(on.lines{j});
-                if strcmp(kd, 'noise'), Rn = vv.Rn; end
-            end
-            if ~isnan(Rn) && Rn > 0
-                RMIN = round(T.rmin_k * Rn);  RMIN_SRC = sprintf('auto %.1f x R_noise %.0f', T.rmin_k, Rn);
+        for j = 1:numel(on.lines)
+            [kd, vv] = app_parse_line(on.lines{j});
+            if strcmp(kd, 'noise'), RN = vv.Rn; end
+        end
+        if RMIN_AUTO                                  % chua co muc tin hieu: rmin = 8 x R_noise (rmin_rule)
+            if ~isnan(RN) && RN > 0
+                [RMIN, how] = rmin_rule(RN);  RMIN_SRC = ['auto H0: ' how];
             else
                 RMIN_SRC = 'auto: khong doc duoc R_noise';
                 W{end + 1} = sprintf('H0: khong doc duoc R_noise tu lenh n -> giu rmin %d.', RMIN);
@@ -154,6 +159,15 @@ if want(T, 'H1')
             H1.clip      = max(rows(:, 5)) >= 32000;
             fprintf('-> tone %.1f dBFS (dinh %.1f dBFS), CFO %+.2f Hz (do lech %.2f), coh %.2f, %d khoi\n', ...
                     H1.tone_dbfs, H1.peak_dbfs, H1.cfo_mean, H1.cfo_std, H1.coh, H1.n);
+            if RMIN_AUTO && ~isnan(RN) && RN > 0
+                % co muc tin hieu: rmin = sqrt(R_noise x R_signal); |bb| tone (cung gain voi n) -> rms OFDM - 8 dB,
+                % quy theo bien do phat OFDM / tone
+                bb = median(rows(:, 4)) * T.amp_ofdm / T.amp_tone;
+                [RMIN, how] = rmin_rule(RN, 'tone', bb);
+                RMIN_SRC = sprintf('auto H1: %s, tone |bb| %.0f LSB', how, median(rows(:, 4)));
+                fprintf('rmin = %d (%s)\n', RMIN, RMIN_SRC);
+                rx_log('r', 'value', RMIN, rxo{:});
+            end
             if H1.peak_dbfs > -6 || H1.clip
                 W{end + 1} = sprintf('H1: dinh ADC %.1f dBFS > -6 dBFS%s -> giam T.amp_* (0,3 -> 0,1) hoac T.gain.', ...
                                      H1.peak_dbfs, repmat(' (BAO HOA bang goc)', 1, H1.clip));

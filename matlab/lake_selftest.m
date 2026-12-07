@@ -15,6 +15,7 @@ if ~isfield(opt, 'seed'), opt.seed = 1; end
 if ~isfield(opt, 'dir'), opt.dir = fullfile(tempdir, 'lake_selftest'); end
 if ~isfield(opt, 'plot'), opt.plot = false; end
 if ~isfield(opt, 'keep'), opt.keep = false; end
+guard_datadir(opt.dir, 'lake_selftest (dữ liệu tổng hợp)');   % khong ghi du lieu gia vao matlab/data
 if exist(opt.dir, 'dir') ~= 7, mkdir(opt.dir); end
 
 P = ofdm_params();  fsb = P.fsb;
@@ -166,11 +167,59 @@ v = lake_collect([Rall, {Rold}], 'ofdm_snr_db');
 c = numel(v) == numel(Rall) + 1 && isnan(v(end)) && isequal(numel(lake_collect([Rall, {Rold}], 'chirp_mode')), numel(Rall) + 1);
 row('(them) lake_collect gom ket qua khac truong', c, sprintf('ofdm_snr_db %s', mat2str(round(v * 10) / 10)));
 allok = allok && c;
+% (them) chan ghi nham du lieu gia vao matlab/data (guard_datadir): board gia / XSCT gia / phat lai
+[c, detail] = check_guard(f0, meta);
+row('(them) Chạy giả không ghi được vào matlab\data', c, detail);
+allok = allok && c;
 fprintf('Doc file chu (gia dump UART) va .bin: %s\n', pf(all([T.readers_same])));
 fprintf('==> %s\n', ternary(allok, 'TAT CA PASS', 'CO MUC FAIL'));
 if ~opt.keep
     delete(fullfile(opt.dir, 'selftest_*'));
 end
+end
+
+function [ok, detail] = check_guard(f0, meta)
+% guard_datadir phai: chan matlab/data va thu muc con (ca duong dan tuong doi / co '..'), cho qua thu muc tam
+% va thu muc anh em ten bat dau bang "data"; tu nhan ra board gia (serialport.m ngoai MATLAB tren path);
+% ofdm33_gui phat lai / rx_log / lake_channel voi board gia phai bao loi truoc khi ghi.
+here = fileparts(mfilename('fullpath'));  data = fullfile(here, 'data');
+blocked = @(fn) is_err(fn);
+r = struct();
+r.data    = blocked(@() guard_datadir(data, 'thử'));
+r.sub     = blocked(@() guard_datadir(fullfile(data, 'gui_x', 'uart.log'), 'thử'));
+r.dotdot  = blocked(@() guard_datadir(fullfile(here, 'sw_x', '..', 'data', 'ho_y'), 'thử'));
+old = pwd;  cd(here);
+r.rel     = blocked(@() guard_datadir(fullfile('data', 'z'), 'thử'));
+cd(old);
+r.tmp     = ~blocked(@() guard_datadir(fullfile(tempdir, 'ofdm33_test'), 'thử'));
+r.sibling = ~blocked(@() guard_datadir(fullfile(here, 'data_cu'), 'thử'));
+r.real    = ~blocked(@() guard_datadir(data));                         % chay that, khong board gia: cho qua
+r.gui     = blocked(@() ofdm33_gui('replay', f0, 'datadir', data));    % loi truoc khi mo cua so
+% board gia: thu muc tam co serialport.m dat len dau path
+md = fullfile(tempdir, 'lake_selftest_mock');  if exist(md, 'dir') ~= 7, mkdir(md); end
+fid = fopen(fullfile(md, 'serialport.m'), 'w');  fprintf(fid, 'function s = serialport(varargin)\ns = [];\nend\n');  fclose(fid);
+addpath(md);  rehash;
+try
+    r.mock_det = guard_datadir();
+    r.mock     = blocked(@() guard_datadir(data));
+    r.rxlog    = blocked(@() rx_log('s', 'dir', data));
+    r.lake     = blocked(@() lake_channel(f0, struct('meta', meta, 'gain', 4, 'plot', false, 'save', false, ...
+                                    'summary_csv', fullfile(data, 'lake_summary.csv'), 'verbose', false)));
+    r.mock_tmp = ~blocked(@() guard_datadir(fullfile(tempdir, 'ofdm33_test')));
+catch err
+    r.mock_err = false;  fprintf(2, 'check_guard: %s\n', err.message);
+end
+rmpath(md);  rehash;
+r.unmock = ~guard_datadir();
+f = fieldnames(r);  v = cellfun(@(k) r.(k), f);
+ok = all(v);
+detail = sprintf('%d/%d ca', nnz(v), numel(v));
+if ~ok, detail = [detail ', sai: ' strjoin(f(~v).', ' ')]; end
+end
+
+function y = is_err(fn)
+y = false;
+try, fn(); catch err, y = strcmp(err.identifier, 'ofdm33:fakeIntoData'); end
 end
 
 function seed_rng(s)

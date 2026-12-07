@@ -2,6 +2,7 @@ function runs_csv_append(dir_, cmd, o, st, n, nok, sm, ber, cfo, file)
 % RUNS_CSV_APPEND  Them 1 dong vao <dir_>/runs.csv (dinh dang cua rx_log; dung chung rx_log + ofdm33_gui).
 %   o : .tag .dist_m .depth_m .note       st : .gain_shift .rmin .test
 %   sm: .detected .demapped .drops ([] -> o trong)
+guard_datadir(dir_);                                 % board gia tren path -> khong ghi vao matlab/data
 f = fullfile(dir_, 'runs.csv');
 newf = ~exist(f, 'file');
 [fid, msg] = fopen(f, 'a');

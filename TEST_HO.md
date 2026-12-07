@@ -7,7 +7,12 @@
 **Nguyên tắc:**
 
 - Dùng tín hiệu biên độ không đổi (tone, chirp): ở cùng biên độ đỉnh, công suất trung bình lớn hơn OFDM 7–9 dB, chirp còn có độ lợi xử lý 26 dB. OFDM chỉ để thử giải mã ở cự ly ngắn.
-- **AGC tắt, mức cố định** (`gain_shift`, `rmin`), như cấu hình đã chứng minh ở bể. Mặc định `T.rmin = 'auto'`: sau lệnh `n` ở H0, `test_ho` đặt `rmin = T.rmin_k x R_noise` (1,4 x, đọc từ dòng `Noise:`); muốn cố định thì gán một số, ví dụ `T.rmin = 300000`.
+- **AGC tắt, mức cố định** (`gain_shift`, `rmin`), như cấu hình đã chứng minh ở bể. Mặc định `T.rmin = 'auto'` (luật trong `matlab/rmin_rule.m`, dùng chung với `ofdm33_gui`):
+  - sau lệnh `n` ở H0, **chưa có mức tín hiệu**: `rmin = 8 x R_noise` (như app tự đặt; `R_noise` đọc từ dòng `Noise:`);
+  - sau tone H1, **có mức tín hiệu**: `rmin = sqrt(R_noise x R_signal)`, với `R_signal = 128 x rms²` của tín hiệu OFDM, ước từ `|bb|` của tone trừ 8 dB (nhân thêm `T.amp_ofdm / T.amp_tone`). `test_ho` gửi lại `r` trước H2/H3.
+  - `R = 128 x rms²` là tổng `|bb|²` trên cửa sổ 128 mẫu của bộ phát hiện khung, cùng định nghĩa với `R_noise` của app.
+  - Muốn cố định thì gán một số, ví dụ `T.rmin = 300000`.
+  - Luật cũ `1,4 x R_noise` gây bắt nhầm ở bể (07/12/2026: khung `[BAD]` seq 81/205, sửa ~225 bit khi không phát) nên đã bỏ; `T.rmin_k` không còn.
 - Ghi đủ metadata. Dữ liệu không có cự ly và độ sâu đi kèm thì gần như vô dụng.
 
 Công cụ (do Claude Code làm theo `docs/CLAUDE_TASK_HO.md`): `make_probe.m`, `run_tx.m` chế độ `'probe'`, `test_ho.m`, `lake_channel.m`, `lake_summary.m`, `lake_selftest.m`, lệnh `D` + XSCT.
@@ -97,7 +102,7 @@ Một điểm mất khoảng 7–9 phút chạy kịch bản (dump qua UART) c�
 |---|---|
 | Đỉnh ADC > −6 dBFS (thường ở 1–5 m) | giảm `T.amp_*` (0,3 → 0,1) hoặc giảm `T.gain`; ghi lại giá trị đã dùng |
 | Nhiễu nền ở H0 dưới khoảng 1 LSB rms (ở bể với `gain` 4 đo được khoảng 1,9 LSB) | tăng `T.gain` thêm 1 bước; khuếch đại số không tăng SNR nhưng tránh để sai số cắt về 16 bit lấn nhiễu thật. Kiểm tra lại bão hòa ở H1 |
-| H0 có bắt nhầm khung | tăng `T.rmin_k` (hoặc đặt `T.rmin` cố định lớn hơn); H3 chỉ là thử, không ảnh hưởng phép đo kênh |
+| H0 có bắt nhầm khung | đặt `T.rmin` cố định lớn hơn (H0 dùng 8 x R_noise); H3 chỉ là thử, không ảnh hưởng phép đo kênh |
 | OFDM mất khung dù tone còn mạnh | giảm `T.rmin` về khoảng 4 lần mức nhiễu `n`, chừa ít nhất 10 dB dưới tín hiệu |
 
 ### 5.4 Dự phòng: không chạy được MATLAB điều khiển UART

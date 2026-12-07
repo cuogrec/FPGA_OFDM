@@ -407,6 +407,11 @@ if opt.plot
     end
 end
 R = full_fields(R);                  % sau plot_all (dung isfield): moi lan goi tra CUNG bo truong, thieu -> NaN
+if opt.save || ~isempty(opt.summary_csv)
+    % board gia tren path (kiem thu) -> khong ghi .mat / lake_summary vao matlab/data
+    if opt.save, guard_datadir(fileparts(base)); end
+    if ~isempty(opt.summary_csv), guard_datadir(opt.summary_csv); end
+end
 if opt.save
     save([base '_lake.mat'], '-v7', 'R');
     if K > 0

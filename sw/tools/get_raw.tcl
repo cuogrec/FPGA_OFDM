@@ -81,6 +81,8 @@ if {!$done} {
     }
 }
 if {!$done} { fail [join $errs " | "] 4 }
-puts "GET_RAW_OK bytes=$expected ms=$ms target=\"$used\" method=$method file=$out"
+# target: chi ten (vd APU*), bo "name =~" va dau nhay kep cua bo loc (dau nhay long nhau lam MATLAB khong doc duoc dong nay)
+set tname [string map [list "name =~ " "" "\"" ""] $used]
+puts "GET_RAW_OK bytes=$expected ms=$ms target=\"$tname\" method=$method file=$out"
 catch {disconnect}
 exit 0

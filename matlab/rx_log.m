@@ -31,6 +31,7 @@ assert(ischar(cmd) && numel(cmd) == 1, 'cmd la 1 ky tu lenh cua app, vd ''g''');
 if isempty(o.dir)                                   % mac dinh: thu muc data canh rx_log.m
     o.dir = fullfile(fileparts(mfilename('fullpath')), 'data');
 end
+guard_datadir(o.dir);                               % board gia tren path -> khong ghi vao matlab/data
 if ~exist(o.dir, 'dir')
     [okd, msg] = mkdir(o.dir);
     if ~okd, error('Khong tao duoc thu muc %s: %s', o.dir, msg); end
