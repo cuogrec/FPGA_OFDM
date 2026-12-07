@@ -49,3 +49,7 @@ desktop.ini
 # Ket qua do: giu CSV va log trong matlab/data (log nho, can de doc lai)
 !matlab/data/**/*.log
 matlab/data/Claude outputs/
+
+# Ket qua build cua app PC (dotnet build)
+pc/**/bin/
+pc/**/obj/

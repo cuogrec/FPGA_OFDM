@@ -1,0 +1,2 @@
+tag,ok,expected,ok_pct,missed,junk,raw_mean,raw_max,cfo_std_hz,peak_dbfs,gain,rho,amp_fluct_db,phase_jit_deg,snr_db,ripple_db,excess20_ms
+A6_dichuyen,150,150,100.0,0,0,0.25,13,3.132,-49.6,4,0.9687,1.21,10.22,12.8,2.9,0.38
