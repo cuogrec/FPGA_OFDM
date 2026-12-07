@@ -9,6 +9,8 @@ P = ofdm_params();
 
 %% ---------------- THIET LAP (sua o day) ----------------
 S.mode        = 'text';        % 'text' van ban | 'test' khung thu (dem bit loi) | 'tone' | 'sweep'
+                               % | 'probe' vong tham do kenh 4 s (make_probe: tone + 6 chirp + 1 khung OFDM)
+                               %   -> phan tich bang lake_channel; phat lap S.loop vong LIEN TUC (Inf = mai)
 S.fec         = true;         % true = ma chap 1/2 + xen ke (board: lenh e). Van ban 106 byte/khung
 S.test_frames = 50;            % so khung moi lan phat o che do 'test' (seq 0..49, toi da 256)
 S.text        = 'Hello ZCU104! Thu nghiem OFDM thuy am 33khz, WICOMLAB E715 NGAY 18/11/2026. Có những mối quan hệ kết thúc không phải vì hết yêu, mà vì yêu đến đâu cũng không thể có 1 cái kết. Đau nhất là lúc phải tự tay buông người mình vẫn còn thương trong khi trái tim mình van xin được ở lại. Mình biết chấm dứt là đúng nhưng trong lòng chẳng có gì là nhẹ nhõm cả. Chỉ là từ hôm đó mỗi ngày đều phải học cách sống tiếp với 1 người mình vẫn còn yêu';
@@ -55,8 +57,13 @@ switch S.mode
     case {'tone', 'sweep'}
         y = ofdm_tone(P, S);
         fprintf('%s, %.1f s, bien do %.2f\n', S.mode, S.tone_s, S.amp);
+    case 'probe'
+        % mot vong 4 s; make_probe ghi probe.wav + probe_meta.mat (lake_channel can file meta nay)
+        [y, pmeta] = make_probe(P, struct('amp', S.amp, 'clip_db', S.papr_clip_db));
+        fprintf('Vong tham do %.1f s, bien do %.2f, OFDM PAPR %.1f dB (board: k, e roi d / D)\n', ...
+            numel(y) / P.fs, S.amp, pmeta.ofdm_papr_db);
     otherwise
-        error('S.mode = text | test | tone | sweep');
+        error('S.mode = text | test | tone | sweep | probe');
 end
 
 if S.save_wav
@@ -99,7 +106,13 @@ elseif S.selftest && strcmp(S.mode, 'text')
 end
 
 %% ---------------- PHAT ----------------
-if S.play
+if S.play && strcmp(S.mode, 'probe')
+    % Phat lap KHONG ho (play_probe_loop.m): co Audio Toolbox thi mo thiet bi mot lan va day lien tuc
+    % tung khoi 4096 mau voi con tro vong tron tren y (vong sau noi lien vong truoc, Inf = den khi
+    % Ctrl+C); khong co thi noi S.loop vong thanh mot buffer roi phat bang audioplayer. Khong dung
+    % vong lap ofdm_play ben duoi cho probe vi moi lan goi mo/dong thiet bi -> ho ~1 s giua cac vong.
+    play_probe_loop(y, P, S);
+elseif S.play
     k = 0;
     while k < S.loop
         k = k + 1;

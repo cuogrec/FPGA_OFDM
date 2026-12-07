@@ -5,6 +5,9 @@ function out = rx_log(cmd, varargin)
 %   rx_log('g', 'N', 200, 'tag', '2m', 'dist_m', 2)  chay g, dung sau 200 khung -> CSV tung khung
 %   rx_log('d', 'npkt', 16, 'tag', '2m')              chup bang goc 16 x 0,51 s -> file dump
 %                                                     + ofdm_channel_report (phan tich kenh)
+%   rx_log('d', 'npkt', 64, 'xsct', true)             lenh D (app rev 3.8): chup vao DDR, tai qua JTAG
+%                                                     (XSCT, sw/tools/get_raw.tcl) -> <base>_raw.bin
+%   rx_log('d', ..., 'analyze_lake', true)            phan tich bang lake_channel (vong tham do make_probe)
 %   rx_log('m', 'secs', 120, 'tag', 'quet')           giam sat tone (dung voi tone_forever.m)
 %   rx_log('k')  rx_log('n')  rx_log('l')  rx_log('s')  rx_log('+')  ...   gui 1 lenh, in phan hoi
 %   rx_log('t', 'value', 120)                          lenh can nhap so (t, o, b, r)
@@ -12,11 +15,14 @@ function out = rx_log(cmd, varargin)
 %   Tuy chon: 'port' ('COM6')  'baud' (115200)  'dir' (thu muc data canh rx_log.m)  'tag' ('')  'dist_m'  'depth_m'
 %     'note'  'N' (200 khung)  'secs' (Inf; 60 cho 'm')  'idle' (15 s khong co du lieu thi dung)
 %     'npkt' (16)  'analyze' (true)  'value' ([])
+%     'xsct' (false)  'xsct_opt' (struct: .xsct .tcl .url cho xsct_get_raw)
+%     'analyze_lake' (false)  'lake_opt' (struct them cho lake_channel; gain lay tu lenh s)
 %   Moi lan chay g / d / m them 1 dong vao <dir>/runs.csv (kem gain_shift, rmin doc bang lenh s).
 %   Che do khung thu (dem bit loi): tren board bat lenh k, MATLAB phat run_tx.m voi S.mode = 'test'.
 o = struct('port', 'COM6', 'baud', 115200, 'dir', '', 'tag', '', 'dist_m', NaN, ...
            'depth_m', NaN, 'note', '', 'N', 200, 'secs', Inf, 'idle', 15, 'npkt', 16, ...
-           'analyze', true, 'value', []);
+           'analyze', true, 'value', [], 'xsct', false, 'xsct_opt', struct(), ...
+           'analyze_lake', false, 'lake_opt', struct());
 for i = 1:2:numel(varargin)
     assert(isfield(o, varargin{i}), 'Khong co tuy chon "%s"', varargin{i});
     o.(varargin{i}) = varargin{i + 1};
@@ -97,6 +103,34 @@ switch cmd
 
     %% ------------------------------------------------------------------ d
     case 'd'
+      if o.xsct
+        % lenh D (app rev 3.8): chup vao DDR, khong in mau; tai qua JTAG bang XSCT
+        t0 = tic;  iD = numel(io.raw);
+        io = send(io, 'D');
+        io = wait_text(io, 'packets', 3);
+        if isempty(strfind(io.raw(iD + 1:end), 'packets'))
+            error('Board khong hoi so goi sau lenh D: app tren board chua phai rev 3.8?');
+        end
+        io = send(io, sprintf('%d\r', o.npkt));
+        fprintf('Dang chup %d goi (%.1f s) vao DDR (lenh D) ...\n', o.npkt, 0.512 * o.npkt);
+        [io, ln] = wait_line(io, 'RAWMEM', 0.512 * o.npkt + 10);
+        tk = regexp(ln, 'RAWMEM (0x[0-9a-fA-F]+) (\d+)', 'tokens', 'once');
+        if isempty(tk)
+            save_text([base '_D.log'], io.raw);
+            error('Khong nhan duoc dong RAWMEM (DMA loi? xem %s_D.log)', base);
+        end
+        [io, ~] = wait_prompt(io, 3);
+        logf = [base '_D.log'];
+        save_text(logf, io.raw);
+        % dong cong COM truoc khi dung JTAG: UART va JTAG la hai kenh rieng cua FTDI nen khong bat
+        % buoc, nhung khong giu tai nguyen nao trong luc XSCT chay (sau day khong dung UART nua)
+        close_port(s);
+        dumpf = [base '_raw.bin'];
+        nw = str2double(tk{2});
+        [~, xs, xi] = xsct_get_raw(tk{1}, nw, dumpf, o.xsct_opt);
+        out.xsct = xi;  out.xsct_secs = xs;  out.files = {dumpf, logf};
+        fprintf('Da luu %s (%d mau), tong %.1f s (chup + XSCT)\n', dumpf, nw, toc(t0));
+      else
         io = send(io, 'd');
         io = wait_text(io, 'packets', 3);
         io = send(io, sprintf('%d\r', o.npkt));
@@ -116,11 +150,31 @@ switch cmd
         save_text(dumpf, io.raw);
         out.files = {dumpf};
         fprintf('Da luu %s\n', dumpf);
+      end
         nfr = NaN; nok = NaN; ber = NaN; cfo = NaN;
         if o.analyze
-            R = ofdm_channel_report(dumpf, struct('tag', o.tag));
-            out.report = R;
-            nfr = R.n_frames; nok = R.crc_ok; ber = R.ber; cfo = R.cfo_mean_hz;
+            if o.analyze_lake || o.xsct
+                % vong tham do khong nhat thiet co khung OFDM -> loi o day khong lam hong phan sau
+                try
+                    R = ofdm_channel_report(dumpf, struct('tag', o.tag));
+                    out.report = R;
+                    nfr = R.n_frames; nok = R.crc_ok; ber = R.ber; cfo = R.cfo_mean_hz;
+                catch err
+                    fprintf('ofdm_channel_report: %s\n', err.message);
+                end
+            else
+                R = ofdm_channel_report(dumpf, struct('tag', o.tag));
+                out.report = R;
+                nfr = R.n_frames; nok = R.crc_ok; ber = R.ber; cfo = R.cfo_mean_hz;
+            end
+        end
+        if o.analyze_lake
+            lo = o.lake_opt;
+            lo.gain = st.gain_shift;
+            if ~isfield(lo, 'tag'), lo.tag = o.tag; end
+            if ~isfield(lo, 'dist_m'), lo.dist_m = o.dist_m; end
+            if ~isfield(lo, 'note'), lo.note = o.note; end
+            out.lake = lake_channel(dumpf, lo);
         end
         add_run(o, cmd, st, nfr, nok, parse_summary({}), ber, cfo, dumpf);
 
@@ -212,6 +266,18 @@ while toc(t) < tmax
 end
 end
 
+function [io, ln] = wait_line(io, key, tmax)
+% doc den khi co mot dong (da xuong dong) chua key; ln = dong do ('' neu het gio)
+ln = '';  t = tic;
+while toc(t) < tmax
+    [io, L] = getlines(io);
+    for i = 1:numel(L)
+        if ~isempty(strfind(L{i}, key)), ln = L{i}; return; end
+    end
+    pause(0.05);
+end
+end
+
 function io = wait_text(io, txt, tmax)
 t = tic;
 while toc(t) < tmax
@@ -237,18 +303,9 @@ end
 end
 
 function v = parse_frame(ln)
-% tra ve [t_ms seq crc_ok cfo_hz bit_err bytes] hoac []
-v = [];
-if strncmp(ln, 'F,', 2)
-    x = sscanf(ln(3:end), '%f,%f,%f,%f,%f,%f,%f');
-    if numel(x) == 6, v = [x.', x(5)]; elseif numel(x) == 7, v = x.'; end
-    return;
-end
-t = regexp(ln, '^\[(OK |BAD)\] t\s+(\d+) ms seq\s+(\d+)/\d+ len\s+\d+ CFO\s+([-+.\d]+) Hz\s+bytes (\d+)', ...
-           'tokens', 'once');
-if ~isempty(t)
-    v = [str2double(t{2}), str2double(t{3}), strcmp(t{1}, 'OK '), str2double(t{4}), NaN, str2double(t{5}), NaN];
-end
+% tra ve [t_ms seq crc_ok cfo_hz bit_err bytes raw_err] hoac []  (app_parse_line.m, dung chung voi ofdm33_gui)
+[k, x] = app_parse_line(ln);
+if strcmp(k, 'frame'), v = x.row; else, v = []; end
 end
 
 function print_frame(n, v)
@@ -259,18 +316,16 @@ fprintf('%4d  seq %3d  %s  CFO %+6.2f Hz%s\n', n, v(2), ok, v(4), e);
 end
 
 function sm = parse_summary(L)
+% bo dem in khi dung g (app_parse_line.m)
 sm = struct('ok', [], 'bad', [], 'detected', [], 'demapped', [], 'drops', [], 'ber', NaN, 'chber', NaN);
 for i = 1:numel(L)
-    t = regexp(L{i}, '(\d+) OK, (\d+) CRC errors \| detected (\d+), demapped (\d+), I2S drops (\d+)', ...
-               'tokens', 'once');
-    if ~isempty(t)
-        x = str2double(t);
-        sm.ok = x(1); sm.bad = x(2); sm.detected = x(3); sm.demapped = x(4); sm.drops = x(5);
+    [k, x] = app_parse_line(L{i});
+    switch k
+        case 'stopped'
+            sm.ok = x.ok; sm.bad = x.bad; sm.detected = x.detected; sm.demapped = x.demapped; sm.drops = x.drops;
+        case 'test', sm.ber = x.ber;
+        case 'fec',  sm.chber = x.chber;
     end
-    t = regexp(L{i}, 'test: (\d+) bit errors / (\d+) bits', 'tokens', 'once');
-    if ~isempty(t), sm.ber = str2double(t{1}) / str2double(t{2}); end
-    t = regexp(L{i}, 'fec: (\d+) channel bit errors corrected / (\d+) coded bits', 'tokens', 'once');
-    if ~isempty(t), sm.chber = str2double(t{1}) / str2double(t{2}); end
 end
 end
 
@@ -292,18 +347,7 @@ if isempty(rows), m = NaN; else, m = mean(rows(:, c)); end
 end
 
 function add_run(o, cmd, st, n, nok, sm, ber, cfo, file)
-f = fullfile(o.dir, 'runs.csv');
-newf = ~exist(f, 'file');
-fid = fopen_chk(f, 'a');
-if newf
-    fprintf(fid, ['time,cmd,tag,dist_m,depth_m,gain_shift,rmin,test,n_frames,crc_ok,' ...
-                  'detected,demapped,i2s_drops,ber,cfo_mean_hz,file,note\n']);
-end
-fprintf(fid, '%s,%s,%s,%g,%g,%g,%g,%g,%g,%g,%s,%s,%s,%.3g,%.3g,%s,"%s"\n', ...
-    datestr(now, 'yyyy-mm-dd HH:MM:SS'), cmd, o.tag, o.dist_m, o.depth_m, st.gain_shift, ...
-    st.rmin, st.test, n, nok, num2s(sm.detected), num2s(sm.demapped), num2s(sm.drops), ...
-    ber, cfo, file, o.note);
-fclose(fid);
+runs_csv_append(o.dir, cmd, o, st, n, nok, sm, ber, cfo, file);     % dung chung voi ofdm33_gui
 end
 
 function s = num2s(x)

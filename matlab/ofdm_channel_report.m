@@ -153,6 +153,11 @@ R = struct('tag', tag, 'files', {files}, 'n_frames', nf, 'crc_ok', sum(crc), ...
     'phase_jitter_deg', mean(ph_jit), 'resid_cfo_hz', mean(ph_slope));
 R.frames = struct('seq', seq, 'crc_ok', crc, 'cfo_hz', cfo, 'snr_db', snr, 'bit_err', berr, 'raw_err', raw);
 R.f_hz = fk;  R.H_db = Hdb;  R.fd_hz = fd;  R.snr_sc_db = snr_sc;  R.tau_ms = tau;  R.pdp_db = pdb;
+% chom sao (da can bang, chuan hoa) cua toi da 8 khung dau, cho ofdm33_gui
+R.const = [];
+for k = 1:min(nf, 8)
+    z = res(k).zd;  R.const = [R.const; z(:) / sqrt(mean(abs(z(:)).^2))]; %#ok<AGROW>
+end
 
 fprintf('\n===== Phan tich kenh %s (%d khung) =====\n', tag, nf);
 fprintf('Khung dung CRC      : %d / %d (FER %.1f%%)\n', sum(crc), nf, 100*R.fer);
@@ -208,14 +213,8 @@ end
 
 %% ======================================================================
 function r = load_dump(file)
-t  = fileread(file);
-i0 = strfind(t, 'RAW_BEGIN');  i1 = strfind(t, 'RAW_END');
-assert(~isempty(i0) && ~isempty(i1), 'Khong thay RAW_BEGIN / RAW_END trong %s', file);
-body = t(i0(end):i1(end) - 1);
-body = body(find(body == newline, 1) + 1:end);
-v = sscanf(strrep(body, ',', ' '), '%d');
-v = v(1:2*floor(numel(v)/2));
-r = complex(v(1:2:end), v(2:2:end));
+% .txt (RAW_BEGIN..RAW_END) hoac .bin (XSCT, lenh D): ham doc dung chung
+r = read_dump_samples(file);
 end
 
 function b = de2bits(bytes)
