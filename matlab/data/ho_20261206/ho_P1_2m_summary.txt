@@ -1,0 +1,19 @@
+Diem ho_P1_2m  2026-12-06 16:39  cu ly 2 m, sau TX NaN m, RX NaN m, nuoc NaN m, NaN C, gan coc
+Muc thu co dinh gain_shift 4, rmin 300000; amp tone/probe/ofdm 0.90/0.90/0.90; phat tai cho
+Muc tone (H1)          -59.7 dBFS (dinh -47.2 dBFS), coh 0.94
+Nhieu (H0)             -74.2 dBFS trong bang (8.3 LSB rms); lenh n 9.2 LSB; bat nham 0
+SNR                    tone-nhieu 14.6 dB (H1-H0); trong bang 13.7 dB, tuong quan 39.1 dB (H2)
+Chirp (H2)             24 chirp dung, che do cao/cao
+Tre da duong (H2)      tau_rms 0.81 ms, excess20 3.38 ms (CP 4 ms), Bc50 891 Hz
+Bien doi theo t.gian   CFO -4.19 Hz, do lech 2.54 Hz (H1) / 0.16 Hz (H2); rho 4 s 0.930
+OFDM (H3)              0/0 khung dung (0%), mat 0, bat nham 0, bit sua TB NaN; trong probe 0/4 CRC dung
+Thoi gian: 4.0 phut
+
+CANH BAO
+* 
+LOI
+* 
+FILE
+C:\Users\npcuo\Documents\ofdm33\matlab\data\ho_20261206\20261206_163615_d_ho_P1_2m_H0_nhieu_dump.txt
+C:\Users\npcuo\Documents\ofdm33\matlab\data\ho_20261206\20261206_163708_d_ho_P1_2m_H2_1_dump.txt
+C:\Users\npcuo\Documents\ofdm33\matlab\data\ho_20261206\20261206_163805_d_ho_P1_2m_H2_2_dump.txt
