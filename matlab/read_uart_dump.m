@@ -3,19 +3,7 @@ function [r, res] = read_uart_dump(file)
 %   file : log UART (.txt, co RAW_BEGIN ... RAW_END)  hoac  raw.bin (XSCT mrd -bin)
 %   Ve pho baseband 8 kHz va chay bo thu tham chieu.
 P = ofdm_params();
-[~, ~, ext] = fileparts(file);
-if strcmpi(ext, '.bin')
-    fid = fopen(file, 'rb'); v = fread(fid, inf, 'int16'); fclose(fid);
-    r = complex(v(1:2:end), v(2:2:end));
-else
-    t  = fileread(file);
-    i0 = strfind(t, 'RAW_BEGIN'); i1 = strfind(t, 'RAW_END');
-    assert(~isempty(i0) && ~isempty(i1), 'Khong thay RAW_BEGIN / RAW_END trong log');
-    body = t(i0(end):i1(end)-1);
-    body = body(find(body == newline, 1)+1:end);           % bo dong RAW_BEGIN
-    v = sscanf(strrep(body, ',', ' '), '%d');
-    r = complex(v(1:2:end), v(2:2:end));
-end
+r = read_dump_samples(file);                   % doc chung voi lake_channel / ofdm_channel_report
 fprintf('%d mau (%.2f s), rms %.1f, peak %.0f LSB\n', numel(r), numel(r)/P.fsb, rms_(r), max(abs(r)));
 
 figure('Name', 'FPGA baseband');
