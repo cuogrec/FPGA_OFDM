@@ -65,6 +65,11 @@ namespace Ofdm33Monitor
         private bool _haveStatus;
         private FrameStatus _last;
         private bool _haveBb;
+        // i2s_dropped / net_dropped trên bo là bộ đếm tích lũy từ lúc bo khởi động:
+        // hiển thị phần tăng thêm kể từ lúc kết nối (hoặc bấm Xóa bộ đếm).
+        private bool _haveBase;
+        private uint _i2sBase, _netBase;
+        private LinkState _prevState = LinkState.Idle;
         private readonly Stopwatch _quitTimer = new Stopwatch();
         private bool _dirtyWave, _dirtySpec, _dirtyCfo;
 
@@ -357,6 +362,10 @@ namespace Ofdm33Monitor
                 _lastBytes = b;
                 _rateTimer.Restart();
             }
+            LinkState now = _rx.State;
+            if (now == LinkState.Connected && _prevState != LinkState.Connected) _haveBase = false;
+            _prevState = now;
+
             UpdateButtons();
             _lblStats.Text = StatsText();
         }
@@ -379,6 +388,10 @@ namespace Ofdm33Monitor
                     if (!FrameStatus.TryParse(p.Payload, out st)) { AppendLog("Gói trạng thái sai độ dài: " + p.Payload.Length); break; }
                     _haveStatus = true;
                     _last = st;
+                    if (!_haveBase || st.I2sDropped < _i2sBase || st.NetDropped < _netBase)
+                    {
+                        _haveBase = true; _i2sBase = st.I2sDropped; _netBase = st.NetDropped;
+                    }
                     _frames++;
                     if (st.CrcOk != 0) _framesOk++;
                     PushCfo(st);
@@ -443,6 +456,7 @@ namespace Ofdm33Monitor
             _rx.ResetCounters();
             _lastBytes = 0;
             _frames = _framesOk = 0;
+            _haveBase = false;
             _cfoN = 0;
             _plotCfo.Series[0].Count = 0;
             _spec.Reset();
@@ -477,8 +491,9 @@ namespace Ofdm33Monitor
                 b.AppendLine("  CFO         " + _last.CfoHz.ToString("+0.00;-0.00", ci) + " Hz (" + _last.CfoPhase + ")");
                 b.AppendLine("  Viterbi sửa " + _last.ViterbiFixed + " bit");
                 b.AppendLine("  gain / rmin " + _last.GainShift + " / " + _last.Rmin);
-                b.AppendLine("  I2S rơi     " + _last.I2sDropped + (_last.I2sDropped > 0 ? "  <-- !" : ""));
-                b.AppendLine("  bo bỏ gói   " + _last.NetDropped + (_last.NetDropped > 0 ? "  <-- !" : ""));
+                uint di = _last.I2sDropped - _i2sBase, dn = _last.NetDropped - _netBase;
+                b.AppendLine("  I2S rơi     " + di + (di > 0 ? " <-- !" : "") + "  (tổng " + _last.I2sDropped + ")");
+                b.AppendLine("  bo bỏ gói   " + dn + (dn > 0 ? " <-- !" : "") + "  (tổng " + _last.NetDropped + ")");
             }
             else b.AppendLine("  (chưa có gói trạng thái)");
             b.AppendLine();

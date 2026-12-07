@@ -57,7 +57,7 @@ Mới làm xong M3 (chưa có baseband) thì app vẫn chạy: chỉ đồ thị
 | Bảng bên phải | tất cả | tốc độ, chỗ hở `seq`/`sample_counter`, tỉ lệ khung OK, `i2s_dropped`, `net_dropped` |
 | Log bên dưới | gói loại 2, 4 + sự kiện | văn bản giải được của từng khung, log từ bo, chỗ hở, kết nối |
 
-Hai số quan trọng nhất trong bảng: **I2S rơi** và **bo bỏ gói** phải luôn bằng 0. Khác 0 nghĩa là firmware có chỗ chặn hoặc PC đọc không kịp.
+Hai số quan trọng nhất trong bảng: **I2S rơi** và **bo bỏ gói** phải luôn bằng 0. Trên bo đây là bộ đếm tích lũy từ lúc khởi động; app hiện phần tăng thêm kể từ lúc kết nối (hoặc bấm *Xóa bộ đếm*), kèm tổng trong ngoặc. Khác 0 nghĩa là firmware có chỗ chặn hoặc PC đọc không kịp.
 
 **Tự kết nối lại:** khi mất kết nối (rút cáp, reset bo), app thử lại mỗi 2 s. Nếu đang ghi thì vẫn ghi tiếp vào cùng phiên, chỗ hở được ghi vào `gaps.log`.
 

@@ -9,14 +9,14 @@ Dán phần dưới đây cho Claude Code, chạy trong thư mục `C:\Users\npc
 Bối cảnh: repo `ofdm33` là bộ thu OFDM thủy âm trên ZCU104 (bare-metal A53, Vitis 2024.2). App hiện tại là `sw/ofdm33_app.c` (rev 3.7), menu qua UART. Lộ trình chi tiết nằm trong `eth/ofdm33_ethernet_lwip.md`, đọc mục M3 và Phụ lục A trước khi sửa. Phía PC đã có app `pc/Ofdm33Monitor` (C#) và bo giả `pc/Ofdm33Monitor/tools/fake_board.py`: định dạng gói phải khớp byte-đúng-byte với bo giả.
 
 Ràng buộc:
-- Làm trên nhánh git mới `eth-lwip`. Không sửa gì trên nhánh chính; app rev 3.7 và bitstream hiện tại phải tái lập được.
+- Làm trên nhánh git `eth-lwip` (tạo nếu chưa có). Không sửa gì trên nhánh chính; app rev 3.7 và bitstream hiện tại phải tái lập được.
 - Không sửa PL. Chỉ dùng GEM3 có sẵn trong PS (kiểm tra `xparameters.h` có `XEMACPS`; nếu không có thì DỪNG và báo mình cần bật GEM3/MDIO3 trong Vivado).
 - lwIP raw API (`lwip220`, `NO_SYS = 1`, DHCP tắt, IP tĩnh 192.168.1.10/24).
 - Đã có sẵn workspace Vitis `C:\Users\npcuo\Documents\ofdm33_eth_ws` với platform `zcu104_eth_plat` (XSA hiện tại, BSP đã có `lwip220`, `lwip220_dhcp=false`, `XILTIMER_en_interval_timer=true`) và app mẫu `echo_test` đã chạy được trên bo. Dùng lại platform này: tạo app component mới `ofdm33_eth` bằng Vitis Python API, theo cách của `eth/vitis/create_eth_ws.py` (chạy bằng `C:\Xilinx2\Vitis\2024.2\bin\vitis.bat -s ...`; thông báo in ra phải là ASCII vì stdout là cp1252). Phần khởi tạo GEM/PHY/timer lấy từ `echo_test/src` (`main.c`, `platform_zynqmp.c`) làm mẫu.
 - Nếu cần đổi thêm tham số BSP thì làm bằng script và ghi rõ vào báo cáo.
 
 Việc cần làm:
-1. **Rà `ofdm33_app.c` tìm mọi chỗ chặn** trong đường chạy lệnh `g`: chờ DMA bằng vòng `while`, `inbyte()`/`scanf` (đặc biệt dấu nhắc nhập `rmin`), `usleep`, `xil_printf` dài trong vòng lặp. Liệt kê ra trước (file:dòng, vì sao chặn, sửa thế nào) rồi mới sửa.
+1. **Rà `ofdm33_app.c` tìm mọi chỗ chặn** trong đường chạy lệnh `g`: chờ DMA bằng vòng `while`, `inbyte()`/`scanf` (đặc biệt dấu nhắc nhập `rmin`), `usleep`, `xil_printf` dài trong vòng lặp. Liệt kê ra trước (file:dòng, vì sao chặn, sửa thế nào) rồi DỪNG, chờ mình duyệt danh sách rồi mới sửa.
 2. **Chuyển sang superloop không chặn** như khung trong mục M3: mỗi vòng gọi nhịp lwIP (`tcp_fasttmr`/`tcp_slowtmr` theo cờ), `xemacif_input()`, kiểm tra DMA `dma_bits` xong chưa (xong thì invalidate cache, nạp lại, xử lý khung), đọc phím UART không chặn (bộ đệm dòng, Enter mới xử lý), rồi `net_pump()`. Kết quả giải khung phải giống hệt rev 3.7.
 3. **Gộp khởi tạo**: GIC chỉ khởi tạo MỘT lần, đăng ký cả ngắt DMA của app lẫn ngắt GEM và bộ định thời của lwIP. Tăng heap/stack trong linker script nếu cần.
 4. **Viết `sw/net.c` + `sw/net.h`** với giao diện `net_init()`, `net_send(type, ptr, len)`, `net_pump()`; TCP server cổng 5000, chỉ 1 client; bộ đệm vòng 64 KB, đẩy cả gói hoặc bỏ cả gói (đếm `net_dropped`), không bao giờ chờ. Không gọi hàm lwIP trong ngắt; `err_cb` chỉ đặt `g_client = NULL`; gọi `tcp_output()` sau mỗi đợt `tcp_write`; chia nhỏ độ dài > 65535.
@@ -32,7 +32,7 @@ Kiểm tra (mình chạy trên bo, bạn soạn sẵn checklist):
 - Đóng/mở lại app PC, rút/cắm cáp giữa chừng → bộ thu không ảnh hưởng, app tự kết nối lại.
 - Gõ lệnh UART khi đang chạy → phản hồi ngay. Thời gian vòng lặp lớn nhất ở mức vài ms.
 
-Cuối cùng: tóm tắt thay đổi theo file, các bước BSP mình phải làm trong Vitis, và những chỗ bạn chưa chắc.
+Cuối cùng: tóm tắt thay đổi theo file, các thay đổi BSP đã làm (nếu có), cách build và chạy app `ofdm33_eth`, và những chỗ bạn chưa chắc.
 
 ---
 

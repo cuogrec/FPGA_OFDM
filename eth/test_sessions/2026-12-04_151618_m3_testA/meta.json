@@ -1,0 +1,28 @@
+{
+  "session": "2026-12-04_151618_m3_testA",
+  "start_utc": "2026-12-04T08:16:18Z",
+  "stop_utc": "2026-12-04T08:17:02Z",
+  "app": "Ofdm33Monitor 0.1.0",
+  "protocol_version": 1,
+  "board_addr": "192.168.1.10:5000",
+  "board": {
+    "note": "chưa nhận gói trạng thái nào"
+  },
+  "baseband": {
+    "file": "baseband.bin",
+    "format": "int16 IQ interleaved LE",
+    "fs_hz": 8000,
+    "first_sample_counter": null,
+    "samples": 0,
+    "seconds": 0.000
+  },
+  "counts": {
+    "packets": 44,
+    "frames": 0,
+    "frames_crc_ok": 0,
+    "gaps": 0
+  },
+  "tx": {},
+  "setup": {},
+  "notes": ""
+}
