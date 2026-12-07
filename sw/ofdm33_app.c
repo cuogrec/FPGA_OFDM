@@ -11,10 +11,20 @@
  *    k  test mode on/off: known payload from run_tx.m S.mode='test', count bit errors
  *    m  monitor a test tone (tone_forever.m): CSV line per 0.5 s, any key stops
  *    d  capture raw baseband, dump over UART (for MATLAB read_uart_dump.m)
+ *    D  capture raw baseband into DDR only, print "RAWMEM <addr> <words>" (read with XSCT)
  *    g  run receiver: print every decoded frame (any key stops)
  *    a  auto level on/off: AGC picks gain_shift and rmin from the measured level
  *    + / -  gain_shift up / down      t  threshold   o  timing offset
  *    b  bb_shift                      c  ADC channel L/R     r  rmin
+ *
+ *  Rev 3.8 (05/12/2026):
+ *    * raw buffer 16 -> 64 packets of 4096 samples (1 MB in .bss, 32.8 s of baseband).
+ *    * new command 'D': same question and capture as 'd' (default 16 packets), but
+ *      the samples are NOT printed; one machine-readable line
+ *          RAWMEM 0x<address> <number of 32-bit words>
+ *      followed by the XSCT command line (sw/tools/get_raw.tcl) to read them over
+ *      JTAG while the app keeps running (MATLAB: rx_log('d', ..., 'xsct', true)).
+ *      'd' is unchanged (same prompt, same RAW_BEGIN/RAW_END output).
  *
  *  Rev 3.7 (30/11/2026):
  *    * auto rmin no longer collapses on one misjudged packet (tank test: 160778 ->
@@ -127,7 +137,7 @@
 #define FRAME_BYTES   224
 #define FRAME_BITS    1792
 #define RAW_PKT       4096            /* samples per tap packet (axis_tap_pkt) */
-#define RAW_NPKT_MAX  16
+#define RAW_NPKT_MAX  64              /* rev 3.8: 16 -> 64 (1 MB, 32.8 s)       */
 #define FSB           8000.0
 #define DF            62.5            /* subcarrier spacing Hz                 */
 #define FIR_GAIN      0.50            /* DC gain of FIR Compiler (approx.)     */
@@ -406,6 +416,19 @@ static void cmd_dump(void)
     for (int k = 0; k < n; k++)
         printf("%d,%d\r\n", (s16)(raw_buf[k] & 0xFFFF), (s16)(raw_buf[k] >> 16));
     printf("RAW_END\r\n");
+}
+
+/* rev 3.8: capture only, the samples stay in raw_buf for XSCT (mrd -bin). The next
+ * n / l / m / g / d / D overwrites the start of raw_buf, so read it first. */
+static void cmd_dump_mem(void)
+{
+    int np = read_int("packets of 4096 samples (0.512 s each)", 16);
+    if (np < 1) np = 1;
+    if (np > RAW_NPKT_MAX) np = RAW_NPKT_MAX;
+    int n = raw_capture(np); if (!n) return;
+    printf("RAWMEM 0x%08lx %d\r\n", (unsigned long)(UINTPTR)raw_buf, n);
+    printf("XSCT: xsct sw/tools/get_raw.tcl 0x%08lx %d raw.bin   (int16 I,Q per word; read before the next n/l/m/g/d/D)\r\n",
+           (unsigned long)(UINTPTR)raw_buf, n);
 }
 
 static void cmd_status(void)
@@ -836,6 +859,7 @@ static void help(void)
 {
     printf("\r\n--- OFDM 33 kHz RX (ZCU104) ---\r\n"
            " h help   s status   n noise->rmin   l level (33 kHz tone)   d raw dump\r\n"
+           " D raw capture to DDR only (up to 64 packets), prints RAWMEM <addr> <words> for XSCT get_raw.tcl\r\n"
            " m monitor tone (level + frequency, one CSV line per 0.5 s)\r\n"
            " k test mode (known payload, bit-error count in 'g')   e FEC on/off\r\n"
            " a auto level (AGC: gain_shift + rmin follow the signal; '+' '-' 'r' 'n' switch it off)\r\n"
@@ -857,7 +881,7 @@ static void agc_manual(const char *cmd)
 int main(void)
 {
     Xil_DCacheEnable();
-    printf("\r\n\r\nOFDM33 RX app rev 3.7 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
+    printf("\r\n\r\nOFDM33 RX app rev 3.8 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
            (unsigned long)I2S_BASE, (unsigned long)DMA_BITS, (unsigned long)DMA_RAW,
            (unsigned long)GPIO_CFG, (unsigned long)GPIO_STAT);
     make_whiten();
@@ -877,6 +901,7 @@ int main(void)
             case 'n': cmd_noise(); agc_manual("n"); break;
             case 'l': cmd_level(); break;
             case 'd': cmd_dump(); break;
+            case 'D': cmd_dump_mem(); break;
             case 'm': cmd_monitor(); break;
             case 'g': cmd_run(); break;
             case '+': if (S.gain < 15) { S.gain++; S.rmin = rmin_sat(4.0 * S.rmin); }
