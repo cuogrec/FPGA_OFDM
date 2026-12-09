@@ -1,0 +1,2 @@
+time,tag,n_frames,crc_ok,fer,ber,snr_mean_db,snr_min_db,cfo_mean_hz,cfo_std_hz,edge_drop_db,ripple_db,snr_sc_worst_db,snr_sc_worst_hz,tau_rms_ms,excess20_ms,sir_cp_db,rho_mean,amp_fluct_db,phase_jitter_deg,resid_cfo_hz,files
+2026-12-07 18:58:55,,19,19,0,0,24.53,21.46,0.09544,0.06716,-2.36,13.24,15.95,3.244e+04,0.2308,0.75,32.32,0.9954,0.2147,2.3,-0.07806,C:\Users\npcuo\Documents\ofdm33\matlab\data\gui_20261207_185044\20261207_185854_d__dump.txt

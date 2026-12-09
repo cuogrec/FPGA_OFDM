@@ -1,0 +1,48 @@
+Zynq MP First Stage Boot Loader 
+Release 2024.2   Dec  6 2026  -  14:56:52
+PMU-FW is not running, certain applications may not be supported.
+
+
+OFDM33 RX app rev 3.8 (Dec  6 2026 14:56:58)  (I2S 0xa0040000, DMA bits 0xa0000000 raw 0xa0010000, GPIO 0xa0020000/0xa0030000)
+I2S RX: ver 0x00010000 cfg 0x00010201 ctrl 0x00000009 (bit3 32-bit LRCLK = 1) tim 2
+
+--- OFDM 33 kHz RX (ZCU104) ---
+ h help   s status   n noise->rmin   l level (33 kHz tone)   d raw dump
+ D raw capture to DDR only (up to 64 packets), prints RAWMEM <addr> <words> for XSCT get_raw.tcl
+ m monitor tone (level + frequency, one CSV line per 0.5 s)
+ k test mode (known payload, bit-error count in 'g')   e FEC on/off
+ a auto level (AGC: gain_shift + rmin follow the signal; '+' '-' 'r' 'n' switch it off)
+ p narrow-band rejection on/off (needs bitstream rev 2: tone / DC in the gap no longer triggers)
+ f LTF repeat: extra LTF every N data symbols (0 = off, 4 or 8; needs bitstream rev 3, TX must match)
+ v display in 'g': compact (default) / verbose (text per frame, AGC info)
+ g receive frames    +/- gain_shift   t thr   r rmin   o toffs   b bb_shift   c L/R
+ (frame detector runs only inside 'g'; counters are printed when 'g' stops)
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 2  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 4000  test 0  fec 1  agc 1  nb 1  ltf 0  verbose 0
+> a
+auto level off (AGC + rmin from the measured level while 'g' runs)
+> +
+gain_shift 3  (rmin -> 16000)
+> +
+gain_shift 4  (rmin -> 64000)
+> k
+test mode ON (MATLAB run_tx.m: S.mode = 'test')
+> r
+rmin [64000]: 50000
+> s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 50000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0
+> n
+Noise: rms 2.0 LSB, peak 5, R_noise 509 -> rmin = 4069 (8x)
+> 
+> r
+rmin [4069]: 713
+> s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 713  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0
+> l
+Tone: |bb| 2 LSB (peak 8), ADC ~ -86.2 dBFS (+/-3 dB), offset -295.89 Hz (-8966 ppm)
+  MATLAB scales the OFDM peak to S.amp exactly like the tone: the OFDM peak will
+  sit at this level. Use the SAME S.amp for 'text'. Aim: -10 .. -2 dBFS.
+  -> weak: raise Focusrite level / S.amp or '+' gain_shift
+  !! offset > 30 Hz: tone not at 33 kHz or sample-rate mismatch (Focusrite at 96 kHz?)

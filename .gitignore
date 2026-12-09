@@ -53,3 +53,6 @@ matlab/data/Claude outputs/
 # Ket qua build cua app PC (dotnet build)
 pc/**/bin/
 pc/**/obj/
+
+# log phien rx_log tren may (khong theo doi)
+matlab/data/session.log

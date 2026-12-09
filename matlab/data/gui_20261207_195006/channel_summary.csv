@@ -1,0 +1,4 @@
+time,tag,n_frames,crc_ok,fer,ber,snr_mean_db,snr_min_db,cfo_mean_hz,cfo_std_hz,edge_drop_db,ripple_db,snr_sc_worst_db,snr_sc_worst_hz,tau_rms_ms,excess20_ms,sir_cp_db,rho_mean,amp_fluct_db,phase_jitter_deg,resid_cfo_hz,files
+2026-12-07 19:56:42,,8,8,0,0,17.23,14.55,0.104,0.09759,-11.13,16.07,6.154,3.331e+04,0.2495,1,28.79,0.9767,0.5829,0.8691,-0.01256,C:\Users\npcuo\Documents\ofdm33\matlab\data\gui_20261207_195006\20261207_195641_d__dump.txt
+2026-12-07 19:58:52,,13,13,0,0,22.47,18.96,0.1224,0.07667,-13.65,19.71,13.39,3.319e+04,0.268,1,28.47,0.9968,0.2992,0.6903,-0.03118,C:\Users\npcuo\Documents\ofdm33\matlab\data\gui_20261207_195006\20261207_195852_d__dump.txt
+2026-12-07 20:00:51,,10,10,0,0,20.56,18.12,0.1251,0.06469,-13.35,18.65,10.9,3.306e+04,0.2562,1,29.66,0.9936,0.3665,0.8423,-0.03641,C:\Users\npcuo\Documents\ofdm33\matlab\data\gui_20261207_195006\20261207_200050_d__dump.txt

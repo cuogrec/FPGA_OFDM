@@ -1,0 +1,77 @@
+h
+
+--- OFDM 33 kHz RX (ZCU104) ---
+ h help   s status   n noise->rmin   l level (33 kHz tone)   d raw dump
+ D raw capture to DDR only (up to 64 packets), prints RAWMEM <addr> <words> for XSCT get_raw.tcl
+ m monitor tone (level + frequency, one CSV line per 0.5 s)
+ k test mode (known payload, bit-error count in 'g')   e frame type tried first: off -> FEC -> REP2
+ a auto level (AGC: gain_shift + rmin follow the signal; '+' '-' 'r' 'n' switch it off)
+ p narrow-band rejection on/off (needs bitstream rev 2: tone / DC in the gap no longer triggers)
+ f LTF repeat: extra LTF every N data symbols (0 = off, 4 or 8; needs bitstream rev 3, TX must match)
+ v display in 'g': compact (default) / verbose (text per frame, AGC info)
+ g receive frames    +/- gain_shift   t thr   r rmin   o toffs   b bb_shift   c L/R
+ (frame detector runs only inside 'g'; counters are printed when 'g' stops)
+> s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 10000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0
+> e
+FEC off (MATLAB run_tx.m: S.fec = true)
+> e
+FEC ON (MATLAB run_tx.m: S.fec = true)
+> r
+rmin [10000]: 50000
+> s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 50000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0
+> r
+rmin [50000]: 10000
+> s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 10000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0
+> e
+FEC REP2 (MATLAB run_tx.m: S.fec = 'rep2')
+> s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 10000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0
+> g
+Receiving... (any key = stop)  rmin 10000  gain_shift 4  TEST MODE
+FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)
+F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+stopped: 0 OK, 0 CRC errors | detected 0, demapped 0, I2S drops 0
+level: last peak 3, max 4 of 2048, crest 0.0 | gain_shift 4, rmin 10000, auto off, 0 gain change(s)
+> g
+Receiving... (any key = stop)  rmin 10000  gain_shift 4  TEST MODE
+FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)
+F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+h
+
+--- OFDM 33 kHz RX (ZCU104) ---
+ h help   s status   n noise->rmin   l level (33 kHz tone)   d raw dump
+ D raw capture to DDR only (up to 64 packets), prints RAWMEM <addr> <words> for XSCT get_raw.tcl
+ m monitor tone (level + frequency, one CSV line per 0.5 s)
+ k test mode (known payload, bit-error count in 'g')   e frame type tried first: off -> FEC -> REP2
+ a auto level (AGC: gain_shift + rmin follow the signal; '+' '-' 'r' 'n' switch it off)
+ p narrow-band rejection on/off (needs bitstream rev 2: tone / DC in the gap no longer triggers)
+ f LTF repeat: extra LTF every N data symbols (0 = off, 4 or 8; needs bitstream rev 3, TX must match)
+ v display in 'g': compact (default) / verbose (text per frame, AGC info)
+ g receive frames    +/- gain_shift   t thr   r rmin   o toffs   b bb_shift   c L/R
+ (frame detector runs only inside 'g'; counters are printed when 'g' stops)
+> s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 10000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0
+> x
+> x
+> x
+> g
+Receiving... (any key = stop)  rmin 10000  gain_shift 4  TEST MODE
+FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)
+F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+stopped: 0 OK, 0 CRC errors | detected 0, demapped 0, I2S drops 0
+> g
+Receiving... (any key = stop)  rmin 10000  gain_shift 4  TEST MODE
+FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)
+F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+stopped: 0 OK, 0 CRC errors | detected 0, demapped 0, I2S drops 0
+level: last peak 4, max 5 of 2048, crest 0.0 | gain_shift 4, rmin 10000, auto off, 0 gain change(s)
+> 
+> 
