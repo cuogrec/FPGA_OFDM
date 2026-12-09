@@ -11,7 +11,7 @@
 %    H3  OFDM   : moi che do trong T.h3_modes (mac dinh {'rep2','fec'}): dat loai khung tren board (gui e, doc lai s
 %                 den khi fec 2 / fec 1), phat T.frames khung thu, dem phat hien / dung / BER kenh / bit xoa (REP2)
 %  Cuoi moi diem: <T.dir>/<tag>_summary.txt, them 1 dong / che do vao <T.dir>/ho_points.csv (cot mode).
-%  Cuoi buoi: bang tom tat moi diem x che do (in man hinh + <T.dir>/lake_summary.csv; bang kenh cua lake_channel van
+%  Cuoi buoi: bang tom tat moi diem x che do (in man hinh + <T.dir>/h3_summary.csv; bang kenh cua lake_channel van
 %  vao data/lake_summary.csv nhu cu).
 %  Moi buoc trong try/catch: loi o mot buoc duoc ghi vao tom tat, cac buoc sau van chay.
 %
@@ -91,8 +91,8 @@ note = strtrim(sprintf('%s mount=%s amp=%g%s', M.note, M.mount, M.amp, repmat(' 
 B.rxo = {'dist_m', M.dist_m, 'depth_m', M.depth_rx_m, 'note', note};
 lko  = struct('dist_m', M.dist_m, 'depth_tx_m', M.depth_tx_m, 'depth_rx_m', M.depth_rx_m, ...
               'water_m', M.water_m, 'temp_c', M.temp_c);
-% lake_channel: board gia / chay kho -> bang kenh vao T.dir (ten rieng, vi <T.dir>/lake_summary.csv la bang H3 cuoi buoi)
-if guard_datadir() || T.dry_run, lko.summary_csv = fullfile(T.dir, 'lake_channel_summary.csv'); end
+% lake_channel: board gia / chay kho -> bang kenh vao T.dir (khong vao data/lake_summary.csv)
+if guard_datadir() || T.dry_run, lko.summary_csv = fullfile(T.dir, 'lake_summary.csv'); end
 CLIP = ifs(M.amp_used, Inf, T.clip_db);                % cat dinh ca hai che do (Inf = tat)
 E = {};  W = {};
 RMIN_AUTO = ischar(M.rmin) && strcmpi(M.rmin, 'auto');
@@ -402,7 +402,7 @@ if ~isempty(SUM)
                 s.detected, T.frames, s.ok, T.frames, s.chber, ifs(strcmp(s.mode, 'rep2'), sprintf('%.0f', s.erased), '-'), ...
                 s.rmin, s.silent_F, s.amp, ifs(s.amp_used, 'co', 'khong'));
     end
-    fs = fullfile(T.dir, 'lake_summary.csv');
+    fs = fullfile(T.dir, 'h3_summary.csv');
     newf = ~exist(fs, 'file');
     fid = fopen(fs, 'a');
     if fid > 0
