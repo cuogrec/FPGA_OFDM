@@ -24,7 +24,9 @@ function h = ofdm33_gui(varargin)
 %   rmin sau lenh n: rmin_rule.m (sqrt(R_noise x R_signal) neu da co muc tin hieu, khong thi 8 x R_noise).
 
 %% ---------------- PRESET BE (sua o day) ----------------
-PRESET = struct('gain', 4, 'rmin', 50000, 'agc', 0, 'fec', 1, 'test', 1, 'ltf', 0, 'ch', 'L');
+% 09/12/2026: preset KHONG doi loai khung (dropdown FEC off / FEC / REP2 giu nguyen); rmin 1000 cho be khong ampli
+% (do 09/12: rmin 800 an toan khi im lang, 1200-2000 dung tot; 50000 chan het khung). Luon kiem g im lang tai cho.
+PRESET = struct('gain', 4, 'rmin', 1000, 'agc', 0, 'test', 1, 'ltf', 0, 'ch', 'L');
 
 %% ---------------- tuy chon ----------------
 here = fileparts(mfilename('fullpath'));
@@ -62,7 +64,7 @@ S = struct('gain', NaN, 'ch', '', 'sync_en', NaN, 'thr', NaN, 'toffs', NaN, 'bb_
            'sync', NaN, 'demap', NaN, 'drops', NaN, 'cfo', NaN);
 sp = [];  rxbuf = '';  rxpend = uint8([]);  idle = false;  t_idle = tic;  q = {};  pend_val = [];  busy = '';  t_rx = tic;
 uart = cell(0, 1);  uart_dirty = false;
-helpkeys = '';  rev_exact = false;                % nhan dang rev tu bang help (lenh h)
+revst = app_rev_detect();                         % nhan dang rev: banner > dau hieu REP2 > bang help
 run = new_run();  nrun = 0;
 tone = struct('rows', zeros(0, 6), 'g', NaN, 'active', false);
 dmp = struct('active', false, 'n', 0, 'k', 0, 'x', zeros(0, 2, 'int16'), 'kind', 'd');
@@ -131,7 +133,8 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         end
         U.mode = uilabel(top, 'Text', '', 'FontWeight', 'bold');  U.mode.Layout.Row = 2;  U.mode.Layout.Column = [1 4];
         U.preset = uibutton(top, 'Text', 'Preset bể', 'FontWeight', 'bold', 'ButtonPushedFcn', @(~, ~) on_preset(), ...
-                            'Tooltip', sprintf('gain %d, rmin %d, AGC tắt, FEC bật, test bật, ltf %d, kênh %s', ...
+                            'Tooltip', sprintf(['gain %d, rmin %d, AGC tắt, test bật, ltf %d, kênh %s. ' ...
+                                                'KHÔNG đổi loại khung (dropdown FEC giữ nguyên). Luôn kiểm g im lặng tại chỗ.'], ...
                                                PRESET.gain, PRESET.rmin, PRESET.ltf, PRESET.ch));
         U.preset.Layout.Row = 2;  U.preset.Layout.Column = 12;
 
@@ -153,9 +156,10 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         % nen vang = da sua tay nhung chua bam Dat (hoac board chua xac nhan)
         U.e_rmin = uieditfield(c, 'numeric', 'Value', PRESET.rmin, 'Limits', [0 Inf], 'RoundFractionalValues', 'on', ...
                              'ValueDisplayFormat', '%.0f', 'FontColor', [0.6 0.6 0.6], ...
-                             'ValueChangedFcn', @(e, ~) mark_edit(e, 'rmin'));
+                             'ValueChangedFcn', @(e, ~) mark_edit(e, 'rmin'), ...
+                             'Tooltip', 'Sau mỗi lần +/- (gain ×4/÷4) phải đặt lại rmin. Luôn kiểm g im lặng tại chỗ.');
         U.e_rmin.Layout.Row = 4;  U.e_rmin.Layout.Column = 2;
-        U.b_rmin = cbtn(c, 4, 3, 'Đặt', @() cmd_num('r', U.e_rmin.Value), 'lệnh r');
+        U.b_rmin = cbtn(c, 4, 3, 'Đặt', @() cmd_num('r', U.e_rmin.Value), 'lệnh r — sau mỗi lần +/- (gain ×4/÷4) phải đặt lại rmin');
         lb = uilabel(c, 'Text', 'thr');  lb.Layout.Row = 5;  lb.Layout.Column = 1;
         U.e_thr = uieditfield(c, 'numeric', 'Value', 180, 'Limits', [1 255], 'RoundFractionalValues', 'on', ...
                               'FontColor', [0.6 0.6 0.6], 'ValueChangedFcn', @(e, ~) mark_edit(e, 'thr'));
@@ -178,7 +182,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         lb = uilabel(c, 'Text', 'dump (gói)');  lb.Layout.Row = 10;  lb.Layout.Column = [1 2];
         U.e_npkt = uispinner(c, 'Value', 16, 'Limits', [1 64], 'Step', 1);  U.e_npkt.Layout.Row = 10;  U.e_npkt.Layout.Column = 3;
         U.b_d  = cbtn(c, 11, [1 2], 'd UART', @() cmd_num('d', U.e_npkt.Value), 'chụp và nhận qua UART (~4,5 s/gói)');
-        U.b_D  = cbtn(c, 11, 3, 'D XSCT', @() cmd_num('D', U.e_npkt.Value), 'chụp vào DDR, tải qua JTAG (app rev 3.8)');
+        U.b_D  = cbtn(c, 11, 3, 'D XSCT', @() cmd_num('D', U.e_npkt.Value), 'chụp vào DDR, tải qua JTAG (app rev >= 3.8)');
         lb = uilabel(c, 'Text', 'tag');  lb.Layout.Row = 12;  lb.Layout.Column = 1;
         U.e_tag = uieditfield(c, 'text', 'Value', o.tag);  U.e_tag.Layout.Row = 12;  U.e_tag.Layout.Column = [2 3];
         lb = uilabel(c, 'Text', 'chu kỳ khung ms (0 = tự)');  lb.Layout.Row = 13;  lb.Layout.Column = [1 2];
@@ -412,7 +416,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         try, flush(sp); catch, end
         rxbuf = '';  rxpend = uint8([]);  idle = true;  q = {};  pend_val = [];  busy = '';
         U.conn.Text = 'Ngắt';  U.lamp.Color = [0 0.75 0];  U.lampLbl.Text = sprintf('đã kết nối %s', port);
-        rev_exact = false;  S.rev = '';
+        revst = app_rev_detect();  S.rev = '';
         enqueue('h');  enqueue('s');                 % h: bang help -> suy rev (xem case 'help'), s: trang thai
     end
 
@@ -494,18 +498,14 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
 
     function on_preset()
         % logic cua set_fixed_level / board_ensure, nhung qua hang doi (khong chan):
-        % AGC tat -> gain bang +/- -> FEC/test/ltf/kenh -> rmin sau cung ('+'/'-' doi rmin) -> s
+        % AGC tat -> gain bang +/- -> test/ltf/kenh -> rmin sau cung ('+'/'-' doi rmin) -> s (gui_preset_keys.m).
+        % Loai khung (fec) KHONG doi: do dropdown FEC quyet dinh.
         if ~can_send(), return; end
         if isnan(S.gain), enqueue('s'); ulog('[GUI] chưa có trạng thái: đã gửi s, bấm lại Preset bể'); return; end
-        if S.agc == 1, enqueue('a'); end
-        dg = PRESET.gain - S.gain;
-        for k = 1:abs(dg), if dg > 0, enqueue('+'); else, enqueue('-'); end, end
-        for k = 1:mod(PRESET.fec - S.fec, 3), enqueue('e'); end       % rev 3.9: e quay vong 0 -> 1 -> 2
-        if S.test ~= PRESET.test, enqueue('k'); end
-        if S.ltf ~= PRESET.ltf, enqueue('f', PRESET.ltf); end
-        if ~strcmp(S.ch, PRESET.ch), enqueue('c'); end
-        enqueue('r', PRESET.rmin);
-        enqueue('s');
+        K = gui_preset_keys(S, PRESET);
+        for k = 1:size(K, 1)
+            if isempty(K{k, 2}), enqueue(K{k, 1}); else, enqueue(K{k, 1}, K{k, 2}); end
+        end
         U.note.Text = 'Preset bể đang gửi...';
     end
 
@@ -647,6 +647,9 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         end
         ulog(ln);
         [k, v] = app_parse_line(ln);
+        % rev: banner "app rev x.y" neu co; khong thi dau hieu REP2 (help / fec 2 / FEC REP2) -> 3.9; khong thi bang help
+        revst = app_rev_detect(revst, ln);
+        if ~strcmp(S.rev, revst.rev), S.rev = revst.rev;  dirty.status = true; end
         if run.pending && ~any(strcmp(k, {'test', 'fec', 'level', 'empty', 'msg', 'msg_rep'}))
             finalize_run();
         end
@@ -687,20 +690,6 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
                 if strcmp(U.note.Text, 'Preset bể đang gửi...'), check_preset(); end
             case 'gain_cmd', S.gain = v.gain;  S.rmin = v.rmin;  dirty.status = true;
             case 'set',      S.(v.field) = v.value;  dirty.status = true;
-            case 'banner',   S.rev = v.rev;  rev_exact = true;  dirty.status = true;
-            case 'help_hdr', helpkeys = '';
-            case 'help'
-                % lenh h khong in so rev (chi banner luc khoi dong in) -> suy tu cac lenh co trong bang help
-                helpkeys(end + 1) = v.key;
-                if ~rev_exact
-                    if any(helpkeys == 'D'),     S.rev = '3.8';
-                    elseif any(helpkeys == 'v'), S.rev = '3.6-3.7';
-                    elseif any(helpkeys == 'f'), S.rev = '3.5';
-                    elseif any(helpkeys == 'a'), S.rev = '3.2-3.4';
-                    else,                        S.rev = '<3.2';
-                    end
-                    dirty.status = true;
-                end
             case 'noise'
                 S.rmin = v.rmin;  S.agc = 0;  dirty.status = true;
                 U.note.Text = sprintf('nhiễu %.1f LSB rms -> app đặt rmin = %d', v.rms, v.rmin);
@@ -765,7 +754,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
     end
 
     function check_preset()
-        ok = S.gain == PRESET.gain && S.rmin == PRESET.rmin && S.agc == PRESET.agc && S.fec == PRESET.fec && ...
+        ok = S.gain == PRESET.gain && S.rmin == PRESET.rmin && S.agc == PRESET.agc && ...
              S.test == PRESET.test && S.ltf == PRESET.ltf && strcmp(S.ch, PRESET.ch);
         if isempty(q)
             if ok, U.note.Text = 'Preset bể: OK';  else, U.note.Text = 'Preset bể: CHƯA ĐẠT (xem trạng thái)'; end
@@ -1004,8 +993,8 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         if ~isempty(busy) || ~isempty(q) || ~isempty(xs)
             b.Value = false;  uialert(U.fig, sprintf('Board đang bận (%s). Dừng / chờ xong rồi bật lại.', busy), 'Luân phiên');  return;
         end
-        if strcmp(U.alt_kind.Value, 'D') && ~isempty(S.rev) && ~strcmp(S.rev, '3.8')
-            ulog(sprintf('[GUI] cảnh báo: D cần app rev 3.8 (board báo rev %s)', S.rev));
+        if strcmp(U.alt_kind.Value, 'D') && ~isempty(S.rev) && ~any(strcmp(S.rev, {'3.8', '3.9'}))
+            ulog(sprintf('[GUI] cảnh báo: D cần app rev >= 3.8 (board báo rev %s)', S.rev));
         end
         acc = new_acc();  acc.on = true;  altr(:) = [];  redraw_rounds();
         alt = struct('on', true, 'phase', 'g_wait', 'k', 0, 't_g', tic, 't_ph', tic, 't0', tic, 'n0', 0);
