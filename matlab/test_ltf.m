@@ -1,4 +1,5 @@
 %% ======================================================================
+%  CANH BAO app rev 3.9: e quay vong off -> FEC -> REP2, kiem s sau khi chuyen (script nay viet cho e bat/tat 0/1).
 %  test_ltf.m -- CHANG 3, VIEC 2: lap LTF trong khung (bitstream rev 3, app rev 3.5)
 %  So sanh 3 kieu khung:  ltf 0 (khung cu, 360 ms) | ltf 8 (380 ms) | ltf 4 (420 ms)
 %  trong 2 dieu kien:     nuoc YEN  va  KHUAY nuoc lien tuc.

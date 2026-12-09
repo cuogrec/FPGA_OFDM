@@ -1,4 +1,5 @@
 %% ======================================================================
+%  CANH BAO app rev 3.9: e quay vong off -> FEC -> REP2, kiem s sau khi chuyen (script nay viet cho e bat/tat 0/1).
 %  test_a1b.m -- PHEP THU A1b (bo sung cho A1)
 %  Phan 1 "gain": o bien do lon (0.9, 0.5) giam gain_shift 4 -> 1.
 %     - Neu so bit kenh sai GIAM manh khi giam gain_shift  -> bao hoa SO o phia thu

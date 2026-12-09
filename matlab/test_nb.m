@@ -1,4 +1,5 @@
 %% ======================================================================
+%  CANH BAO app rev 3.9: e quay vong off -> FEC -> REP2, kiem s sau khi chuyen (script nay viet cho e bat/tat 0/1).
 %  test_nb.m -- CHANG 3, VIEC 1: KIEM TRA CHONG NHIEU BANG HEP (bitstream rev 2 + app rev 3.4)
 %    Phan A (kiem bitstream): tu dong muc TAT, gain 2, rmin RAT THAP (1500), khong tone.
 %           Khoang nghi co thanh phan hep (DC/u) nen: chong nhieu TAT -> bat nham lien tuc,

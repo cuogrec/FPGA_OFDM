@@ -1,4 +1,5 @@
 %% ======================================================================
+%  CANH BAO app rev 3.9: e quay vong off -> FEC -> REP2, kiem s sau khi chuyen (script nay viet cho e bat/tat 0/1).
 %  test_agc.m -- KIEM TRA TU DONG MUC (app rev 3: lenh a)
 %  Quet bien do phat ma KHONG gui lenh gain_shift hay rmin nao: app phai tu chon.
 %  Dat khi: moi muc tu 0,9 xuong 0,005 co >= 97 % khung dung (FEC), tinh ca luc

@@ -1,4 +1,5 @@
 %% ======================================================================
+%  CANH BAO app rev 3.9: e quay vong off -> FEC -> REP2, kiem s sau khi chuyen (script nay viet cho e bat/tat 0/1).
 %  test_wire.m -- CHANG 2, THU TREN DAY (khong can nuoc), ~10 phut
 %    C1  hoi quy : 200 khung FEC qua day noi -> phai dung 100 %
 %    C3  do nhay : giam bien do den khi FEC hong -> moc so sanh voi day A1b/AGC trong xo

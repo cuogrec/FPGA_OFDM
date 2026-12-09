@@ -1,4 +1,5 @@
 %% ======================================================================
+%  CANH BAO app rev 3.9: e quay vong off -> FEC -> REP2, kiem s sau khi chuyen (script nay viet cho e bat/tat 0/1).
 %  test_s2.m -- BUOI DO 2 (mot cua so MATLAB, khong can sua file nao khac)
 %    A2  bao dong gia : khong phat, 5 phut            -> dat khi 0 khung
 %    A3  chay dai     : 1000 khung FEC, amp 0,5       -> dat khi >= 999 khung dung

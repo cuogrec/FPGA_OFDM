@@ -1,4 +1,5 @@
 %% ======================================================================
+%  CANH BAO app rev 3.9: e quay vong off -> FEC -> REP2, kiem s sau khi chuyen (script nay viet cho e bat/tat 0/1).
 %  test_be_bientd.m -- T3: DU TRU CONG SUAT TRONG BE (~10-15 phut)
 %    Giam bien do phat tung buoc; moi buoc 100 khung thu (che do test, FEC).
 %    Moi buoc tu chon gain_shift va rmin (AGC TAT) de khong bi:

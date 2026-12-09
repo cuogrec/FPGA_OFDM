@@ -1,4 +1,5 @@
 %% ======================================================================
+%  CANH BAO app rev 3.9: e quay vong off -> FEC -> REP2, kiem s sau khi chuyen (script nay viet cho e bat/tat 0/1).
 %  test_vitri.m -- DANH GIA LAI SAU KHI DOI VI TRI DAU DO (~6 phut)
 %    V0  im lang 20 s       : nhieu nen, bat nham (khong phat gi)
 %    V1  100 khung, amp 0,3 : cung muc voi lan do chuan A5_doidien (12/11) -> so sanh truc tiep

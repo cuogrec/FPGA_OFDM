@@ -1,4 +1,5 @@
 %% ======================================================================
+%  CANH BAO app rev 3.9: e quay vong off -> FEC -> REP2, kiem s sau khi chuyen (script nay viet cho e bat/tat 0/1).
 %  test_a1.m -- PHEP THU A1: DU TRU CONG SUAT (CO FEC VA KHONG FEC)
 %  Chay trong MOT cua so MATLAB: phat bang audioplayer (chay nen) va thu bang
 %  rx_log, lan luot qua tung muc bien do. Ket qua: data/A1_results.csv + do thi.
