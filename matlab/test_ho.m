@@ -45,7 +45,7 @@ T.frames = 150;                  % khung thử mỗi chế độ H3
 T.preroll_s = 2.0;               % im lặng đầu file phát H3
 T.dry_run = false;               % true: chạy khô (không board / âm thanh)
 T.dry_points = struct('tag', {'dry_P1', 'dry_P2'}, 'dist_m', {2, 10}, 'amp_used', {false, false}, 'gain', {4, 5});
-T.dry_junk = [3 1 0, 0];         % chạy khô: số dòng F của các lần g im lặng lần lượt (để thử nhánh x1,5)
+T.dry_junk = [3 1 0, 2 2 2 2 2]; % chạy khô: số dòng F các lần g im lặng (điểm 1: x1,5 hai lần; điểm 2: hết 5 mức -> hỏi)
 
 %% ---------------- CHUAN BI CHUNG ----------------
 P   = ofdm_params();
@@ -98,7 +98,8 @@ E = {};  W = {};
 RMIN_AUTO = ischar(M.rmin) && strcmpi(M.rmin, 'auto');
 if RMIN_AUTO, RMIN = T.rmin_start; else, RMIN = M.rmin; end
 RMIN_SRC = ifs(RMIN_AUTO, 'auto: chua kiem', 'co dinh');
-SIL = struct('F', NaN, 'hist', zeros(0, 2));            % kiem g im lang: so dong F cuoi, lich su [rmin nF]
+SIL = struct('F', NaN, 'hist', zeros(0, 2), 'choice', '');   % kiem g im lang: so dong F cuoi, lich su [rmin nF], lua chon
+SKIP = false;                                          % 's' khi hoi rmin -> bo cac buoc con lai cua diem
 H0 = struct('noise_lsb_n', NaN, 'noise_dbfs_n', NaN, 'noise_dbfs', NaN, 'noise_lsb', NaN, 'file', '');
 H1 = struct('n', 0, 'tone_dbfs', NaN, 'peak_dbfs', NaN, 'cfo_mean', NaN, 'cfo_std', NaN, 'coh', NaN, 'clip', false);
 H2 = struct('R', {{}}, 'files', {{}}, 'snr_inband', NaN, 'snr_corr', NaN, 'tone_dbfs', NaN, 'n_chirp', NaN, ...
@@ -140,14 +141,20 @@ try
     [B, RMIN, SIL] = silent_check(T, B, M.tag, RMIN, RMIN_AUTO);
     RMIN_SRC = ifs(RMIN_AUTO, sprintf('auto: g im lang %s', hist_str(SIL.hist)), ...
                    sprintf('co dinh, g im lang %d dong F', SIL.F));
+    if RMIN_AUTO && SIL.F > 0                         % het 5 muc van con dong F -> hoi
+        [B, RMIN, SIL] = silent_ask(T, B, RMIN, SIL);
+        RMIN_SRC = sprintf('%s; %s', RMIN_SRC, SIL.choice);
+        if strcmp(SIL.choice, 'bo qua diem'), SKIP = true; end
+    end
     fprintf('rmin = %d (%s)\n', RMIN, RMIN_SRC);
     if SIL.F > 0
-        W{end + 1} = sprintf('g im lang van bat nham %d dong F o rmin %d -> tang rmin / kiem nguon nhieu.', SIL.F, RMIN);
+        W{end + 1} = sprintf('g im lang van bat nham %d dong F o rmin %d (%s) -> kiem nguon nhieu.', SIL.F, RMIN, SIL.choice);
     end
 catch err
     E{end + 1} = sprintf('Kiem g im lang: %s', err.message);  fprintf(2, '%s\n', E{end});
 end
-if want(T, 'H0')
+TP = T;  if SKIP, TP.steps = {};  W{end + 1} = 'Bo qua diem (g im lang van bat nham) -> khong chay H0 dump / H1 / H2 / H3.'; end
+if want(TP, 'H0')
     try
         [B, od] = bcmd(B, 'd', 'npkt', 4, 'analyze', false, 'tag', [M.tag '_H0_nhieu']);
         if ~T.dry_run
@@ -167,7 +174,7 @@ nlsb = H0.noise_lsb;  if isnan(nlsb), nlsb = H0.noise_lsb_n; end
 ndb  = H0.noise_dbfs; if isnan(ndb), ndb = H0.noise_dbfs_n; end
 
 %% ---------------- H1: tone ----------------
-if want(T, 'H1')
+if want(TP, 'H1')
     fprintf('\n===== H1: tone 33 kHz, A %.2f, %d s =====\n', M.amp, T.tone_s);
     po = [];
     try
@@ -207,7 +214,7 @@ if want(T, 'H1')
 end
 
 %% ---------------- H2: probe ----------------
-if want(T, 'H2')
+if want(TP, 'H2')
     fprintf('\n===== H2: vong tham do, A %.2f, %d x dump %d goi (%s) =====\n', M.amp, T.ndump, T.npkt, ...
             ifs(T.use_xsct, 'XSCT', 'UART'));
     po = [];
@@ -263,7 +270,7 @@ if want(T, 'H2')
 end
 
 %% ---------------- H3: OFDM, moi che do ----------------
-if want(T, 'H3')
+if want(TP, 'H3')
     for im = 1:numel(T.h3_modes)
         md = lower(T.h3_modes{im});
         assert(any(strcmp(md, {'rep2', 'fec'})), 'T.h3_modes: ''rep2'' | ''fec''');
@@ -316,7 +323,8 @@ L{end + 1} = sprintf('Diem %s  %s  cu ly %g m, sau TX %g m, RX %g m, nuoc %g m, 
                      datestr(now, 'yyyy-mm-dd HH:MM'), M.dist_m, M.depth_tx_m, M.depth_rx_m, M.water_m, M.temp_c, M.mount);
 L{end + 1} = sprintf('Phat: A %.2f, %s, cat dinh %s; %s', M.amp, ifs(M.amp_used, 'CO ampli', 'khong ampli'), ...
                      clip_str(CLIP), ifs(T.tx_local, 'phat tai cho', 'hai noi'));
-L{end + 1} = sprintf('Muc thu co dinh gain_shift %d, rmin %d (%s); g im lang %g dong F', M.gain, RMIN, RMIN_SRC, SIL.F);
+L{end + 1} = sprintf('Muc thu co dinh gain_shift %d, rmin %d (%s); g im lang %g dong F%s', M.gain, RMIN, RMIN_SRC, SIL.F, ...
+                     repmat(' -- DIEM BO QUA', 1, SKIP));
 L{end + 1} = sprintf('%-22s %s', 'Muc tone (H1)', sprintf('%.1f dBFS (dinh %.1f dBFS), coh %.2f', H1.tone_dbfs, H1.peak_dbfs, H1.coh));
 L{end + 1} = sprintf('%-22s %s', 'Nhieu (H0)', sprintf('%.1f dBFS trong bang (%.1f LSB rms); lenh n %.1f LSB', ...
                      ndb, nlsb, H0.noise_lsb_n));
@@ -561,7 +569,7 @@ end
 function [B, rmin, SIL] = silent_check(T, B, tag, rmin, auto)
 % g im lang T.silent_s s, dem dong F. auto: bat dau rmin (800), co dong F -> rmin x1,5, toi da T.rmin_tries lan tang.
 % Co dinh: mot lan g de dem (khong doi rmin). Luon dat r truoc (lenh n / +/- da doi rmin).
-SIL = struct('F', NaN, 'hist', zeros(0, 2));
+SIL = struct('F', NaN, 'hist', zeros(0, 2), 'choice', '');
 ntry = ifs(auto, T.rmin_tries, 0);
 for k = 0:ntry
     B = bcmd(B, 'r', 'value', rmin);
@@ -573,6 +581,28 @@ for k = 0:ntry
     SIL.hist(end + 1, :) = [rmin nF];  SIL.F = nF;
     if nF == 0 || k == ntry, return; end
     rmin = round(rmin * T.rmin_step);
+end
+end
+
+function [B, rmin, SIL] = silent_ask(T, B, rmin, SIL)
+% het T.rmin_tries + 1 muc ma g im lang van co dong F: [Enter] dung muc cao nhat / so = rmin do / 's' bo qua diem.
+% Chay kho: mac dinh muc cao nhat.
+fprintf(2, '\ng im lang: %s -> van bat nham o muc cao nhat %d.\n', hist_str(SIL.hist), rmin);
+if T.dry_run
+    a = '';  fprintf('  [chay kho] -> dung muc cao nhat\n');
+else
+    a = strtrim(input(sprintf('[Enter] dung rmin %d / nhap so rmin / s = bo qua diem nay: ', rmin), 's'));
+end
+v = str2double(strrep(a, ',', '.'));
+if isempty(a)
+    SIL.choice = sprintf('chon muc cao nhat %d', rmin);
+elseif strcmpi(a, 's')
+    SIL.choice = 'bo qua diem';
+elseif ~isnan(v) && v > 0
+    rmin = round(v);  B = bcmd(B, 'r', 'value', rmin);
+    SIL.choice = sprintf('nhap tay rmin %d (chua kiem im lang)', rmin);
+else
+    SIL.choice = sprintf('nhap "%s" khong hop le -> muc cao nhat %d', a, rmin);
 end
 end
 
