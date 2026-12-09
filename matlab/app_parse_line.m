@@ -1,16 +1,23 @@
 function [kind, v] = app_parse_line(ln)
-% APP_PARSE_LINE  Nhan dang MOT dong UART cua app ZCU104 (sw/ofdm33_app.c rev 3.8) -> loai + truong.
+% APP_PARSE_LINE  Nhan dang MOT dong UART cua app ZCU104 (sw/ofdm33_app.c rev 3.9) -> loai + truong.
 %   [kind, v] = app_parse_line(ln)        (ln: mot dong, da bo CR/LF)
 %   Dung chung cho rx_log.m (parse_frame, parse_summary), board_status.m va ofdm33_gui.m.
-%   Dinh dang lay tu printf trong ofdm33_app.c rev 3.8:
-%     'frame'     F,<t_ms>,<seq>,<crc_ok>,<cfo_hz>,<bit_err>,<bytes>,<raw_err>        (lenh g, che do test k)
-%                 [OK ] t <t> ms seq <s>/<n> len <len> CFO <cfo> Hz bytes <b>[  "<text>"][  fixed <n>][  (FEC frame)]
+%   Dinh dang lay tu printf trong ofdm33_app.c rev 3.9:
+%     'frame'     F,<t_ms>,<seq>,<crc_ok>,<cfo_hz>,<bit_err>,<bytes>,<raw_err>[,<erased>]   (lenh g, che do test k;
+%                   truong 9 <erased> chi co o khung REP2, rev 3.9)
+%                 [OK ] t <t> ms seq <s>/<n> len <len> CFO <cfo> Hz bytes <b>[  "<text>"][  fixed <n>][  erased <n>]
+%                   [  (FEC frame) | (uncoded frame) | (REP2 frame)]   (erased: khung REP2, rev 3.9)
 %                   (gon: khong co text, seq/len = 0 khi CRC sai; verbose 'v': co "text", so can le)
-%                 v.row = [t_ms seq crc_ok cfo bit_err bytes raw_err] dung nhu rx_log cu (NaN neu khong co),
-%                 v.fixed (bit kenh da sua, FEC; NaN), v.text, v.len, v.nfr, v.ftype ('' / 'FEC' / 'uncoded')
+%                 v.row = [t_ms seq crc_ok cfo bit_err bytes raw_err] dung nhu rx_log cu (NaN neu khong co);
+%                   raw_err = so bit KENH sai uoc luong: khong ma = bit_err, FEC = bit da sua, REP2 = erased + 2 x fixed
+%                   (moi bit xoa = 1 ban sao sai, moi bit sua = ca 2 ban sai) -> classify_frames (> 200 = bat nham),
+%                   build_dataset.py (ch_ber = raw_err / 1792), test_a1 ... dung chung mot nghia,
+%                 v.fixed (bit kenh da sua, FEC / REP2; NaN), v.erased (bit ma bi xoa, REP2; NaN), v.text, v.len,
+%                 v.nfr, v.ftype ('' / 'FEC' / 'uncoded' / 'REP2'; '' = dung loai dang chon tren board,
+%                 rieng dong co "erased" luon la 'REP2')
 %     'fhdr'      F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
 %     'recv'      Receiving... (any key = stop)  rmin <r>  gain_shift <g>[  TEST MODE]   -> .rmin .gain .test
-%     'fec_on'    FEC ON (rate 1/2, Viterbi)
+%     'fec_on'    FEC ON (rate 1/2, Viterbi)  -> .mode = 1  |  FEC REP2 (rate 1/2 + x2 ...) -> .mode = 2 (rev 3.9)
 %     'msg'       >>> message complete (<n> frames): <text>        -> .n .text
 %     'msg_rep'   >>> message repeated (<k>), same as above        -> .k
 %     'stopped'   stopped: <ok> OK, <bad> CRC errors | detected <d>, demapped <m>, I2S drops <i>
@@ -31,6 +38,7 @@ function [kind, v] = app_parse_line(ln)
 %     'rawmem'    RAWMEM 0x<addr> <n>   -> .addr (chuoi) .n          (lenh D, rev 3.8)
 %     'gain_cmd'  gain_shift <g>  (rmin -> <r>)                       (lenh + / -)
 %     'set'       ket qua lenh bat/tat: .field = 'agc'|'fec'|'test'|'nb'|'ltf'|'verbose'|'ch', .value
+%                 (fec: 0 off / 1 ON / 2 REP2 -- rev 3.9 'e' quay vong 0 -> 1 -> 2)
 %     'banner'    OFDM33 RX app rev <x> (...)   -> .rev   (chi in luc khoi dong board, lenh h KHONG in rev)
 %     'help_hdr'  --- OFDM 33 kHz RX (ZCU104) ---   (dau bang help cua lenh h)
 %     'help'      dong help " <phim> <mo ta>"  -> .key   (D: rev 3.8, v: >= 3.6, f: >= 3.5, a: >= 3.2)
@@ -46,12 +54,15 @@ c1 = ln(1);
 % ---------------- dong khung (nhieu nhat) ----------------
 if c1 == 'F' && numel(ln) > 2 && ln(2) == ','
     if strncmp(ln, 'F,t_ms', 6), kind = 'fhdr'; return; end
-    x = sscanf(ln(3:end), '%f,%f,%f,%f,%f,%f,%f');
+    x = sscanf(ln(3:end), '%f,%f,%f,%f,%f,%f,%f,%f');
     kind = 'other';
-    if numel(x) == 6 || numel(x) == 7
+    if numel(x) >= 6 && numel(x) <= 8
         if numel(x) == 6, x = [x; x(5)]; end
+        er = NaN;  ft = '';
+        fx = x(7);
+        if numel(x) == 8, er = x(8);  x = x(1:7);  x(7) = er + 2 * fx;  ft = 'REP2'; end
         kind = 'frame';
-        v = struct('row', x.', 'fixed', x(7), 'text', '', 'len', NaN, 'nfr', NaN, 'ftype', '');
+        v = struct('row', x.', 'fixed', fx, 'text', '', 'len', NaN, 'nfr', NaN, 'ftype', ft, 'erased', er);
     end
     return;
 end
@@ -60,16 +71,18 @@ if c1 == '['
                'tokens', 'once');
     if isempty(t), kind = 'other'; return; end
     kind = 'frame';
-    rest = t{8};  fx = NaN;  ft = '';  txt = '';
-    tf = regexp(rest, '\s+\((FEC|uncoded) frame\)\s*$', 'tokens', 'once');
-    if ~isempty(tf), ft = tf{1};  rest = regexprep(rest, '\s+\((FEC|uncoded) frame\)\s*$', ''); end
+    rest = t{8};  fx = NaN;  er = NaN;  ft = '';  txt = '';
+    tf = regexp(rest, '\s+\((FEC|uncoded|REP2) frame\)\s*$', 'tokens', 'once');
+    if ~isempty(tf), ft = tf{1};  rest = regexprep(rest, '\s+\((FEC|uncoded|REP2) frame\)\s*$', ''); end
+    te = regexp(rest, '\s+erased (\d+)\s*$', 'tokens', 'once');
+    if ~isempty(te), er = str2double(te{1});  ft = 'REP2';  rest = regexprep(rest, '\s+erased \d+\s*$', ''); end
     tx = regexp(rest, '\s+fixed (\d+)\s*$', 'tokens', 'once');
     if ~isempty(tx), fx = str2double(tx{1});  rest = regexprep(rest, '\s+fixed \d+\s*$', ''); end
     tq = regexp(rest, '^\s+"(.*)"\s*$', 'tokens', 'once');
     if ~isempty(tq), txt = tq{1}; end
     v = struct('row', [str2double(t{2}), str2double(t{3}), strcmp(t{1}, 'OK '), str2double(t{6}), NaN, ...
                        str2double(t{7}), NaN], ...
-               'fixed', fx, 'text', txt, 'len', str2double(t{5}), 'nfr', str2double(t{4}), 'ftype', ft);
+               'fixed', fx, 'text', txt, 'len', str2double(t{5}), 'nfr', str2double(t{4}), 'ftype', ft, 'erased', er);
     return;
 end
 if c1 == 'M' && numel(ln) > 2 && ln(2) == ','
@@ -98,7 +111,9 @@ if strncmp(ln, 'Receiving...', 12)
     v.rmin = tokn(ln, 'rmin (\d+)');  v.gain = tokn(ln, 'gain_shift (\d+)');
     v.test = double(~isempty(strfind(ln, 'TEST MODE')));
 elseif strncmp(ln, 'FEC ON (rate', 12)
-    kind = 'fec_on';
+    kind = 'fec_on';  v.mode = 1;
+elseif strncmp(ln, 'FEC REP2 (rate', 14)
+    kind = 'fec_on';  v.mode = 2;
 elseif strncmp(ln, '>>> message complete', 20)
     t = regexp(ln, '^>>> message complete \((\d+) frames\): (.*)$', 'tokens', 'once');
     if ~isempty(t), kind = 'msg';  v.n = str2double(t{1});  v.text = t{2}; end
@@ -167,8 +182,8 @@ elseif strncmp(ln, 'XSCT alternative', 16)
     kind = 'xsct_alt';
 elseif strncmp(ln, 'auto level', 10)
     kind = 'set';  v.field = 'agc';  v.value = double(~isempty(regexp(ln, '^auto level ON', 'once')));
-elseif strncmp(ln, 'FEC ON (MATLAB', 14) || strncmp(ln, 'FEC off', 7)
-    kind = 'set';  v.field = 'fec';  v.value = double(strncmp(ln, 'FEC ON', 6));
+elseif strncmp(ln, 'FEC ON (MATLAB', 14) || strncmp(ln, 'FEC off', 7) || strncmp(ln, 'FEC REP2 (MATLAB', 16)
+    kind = 'set';  v.field = 'fec';  v.value = double(strncmp(ln, 'FEC ON', 6)) + 2 * strncmp(ln, 'FEC REP2', 8);
 elseif strncmp(ln, 'test mode', 9)
     kind = 'set';  v.field = 'test';  v.value = double(strncmp(ln, 'test mode ON', 12));
 elseif strncmp(ln, 'narrow-band rejection', 21)

@@ -7,7 +7,9 @@
  *    h  help                    s  status (counters, CFO, settings)
  *    n  noise floor -> sets rmin (play NOTHING from the Focusrite)
  *    l  level meter (play a 33 kHz TONE: run_tx.m S.mode='tone')
- *    e  FEC on/off: rate-1/2 K=7 convolutional code (run_tx.m S.fec = true), Viterbi on PS
+ *    e  frame type tried first, cycles off -> FEC -> REP2: FEC = rate-1/2 K=7 convolutional
+ *       code (run_tx.m S.fec = true), REP2 = FEC + x2 frequency repetition (S.fec = 'rep2');
+ *       Viterbi on PS. Every frame is still decoded as whatever type passes the CRC.
  *    k  test mode on/off: known payload from run_tx.m S.mode='test', count bit errors
  *    m  monitor a test tone (tone_forever.m): CSV line per 0.5 s, any key stops
  *    d  capture raw baseband, dump over UART (for MATLAB read_uart_dump.m)
@@ -16,6 +18,23 @@
  *    a  auto level on/off: AGC picks gain_shift and rmin from the measured level
  *    + / -  gain_shift up / down      t  threshold   o  timing offset
  *    b  bb_shift                      c  ADC channel L/R     r  rmin
+ *
+ *  Rev 3.9 (08/12/2026):
+ *    * new robust frame type REP2 (docs/CLAUDE_TASK_BEN.md, phase 2; PL/bitstream unchanged):
+ *      55 info bytes (seq, total, len, 50 text bytes, CRC-16) -> same rate-1/2 K=7 code ->
+ *      896 coded bits, each sent twice: data subcarrier i and i + 28 (~1.75-2 kHz apart), same
+ *      symbol, same I/Q (interleaver/repetition table in rep2_init(), = MATLAB ofdm_rep2_map.m).
+ *      Receiver: equal copies -> that bit, different copies -> erasure; hard Viterbi that skips
+ *      erased bits. Simulation (matlab/ben_results): +5.5..12 dB over FEC on the lake / tank
+ *      channels, half the text rate (50 instead of 106 bytes per frame).
+ *    * frame type detection now tries three types: the one 'e' selects first, then the others
+ *      (0 uncoded, 1 FEC, 2 REP2); the first CRC match wins. 'e' cycles off -> FEC -> REP2;
+ *      's' prints "fec 0|1|2"; 'g' prints "FEC REP2 (...)" when REP2 is selected.
+ *    * frame lines: unchanged for uncoded / FEC frames. REP2 frames add "  erased <n>" after
+ *      "fixed <n>" (n = coded bits whose two copies differed) and, in test mode, a 9th CSV field
+ *      F,...,raw_err,erased. A frame of another type than selected is tagged "(REP2 frame)" like
+ *      "(FEC frame)" / "(uncoded frame)". REP2 in the "fec:" summary counts channel bit errors as
+ *      erased + 2 x fixed (each erasure = one wrong copy, each corrected bit = both copies wrong).
  *
  *  Rev 3.8 (05/12/2026):
  *    * raw buffer 16 -> 64 packets of 4096 samples (1 MB in .bss, 32.8 s of baseband).
@@ -158,7 +177,7 @@ static struct {
     unsigned bbsh;      /* 0..7 */
     u32      rmin;
     unsigned test;      /* 1 = frames carry the known test payload */
-    unsigned fec;       /* 1 = FEC coded frames expected (tried first)  */
+    unsigned fec;       /* frame type tried first: 0 uncoded, 1 FEC, 2 REP2 (rev 3.9) */
     unsigned agc;       /* 1 = auto level: gain_shift + rmin follow the signal */
     unsigned nboff;     /* 1 = narrow-band (lag-32) rejection in ofdm_sync_sc off */
     unsigned ltf;       /* rev 3.5: extra LTF after every 'ltf' data symbols (0 = none); needs bitstream rev 3 */
@@ -653,28 +672,114 @@ static int fec_test_biterr(const u8 *q)
     for (int k = 3; k < 109; k++) e += popcount8((u8)(q[k] ^ (u8)(29 * k + 7)));
     return e;
 }
-/* FEC_END -------------------------------------------------------------------- */
 
-/* Decode one de-whitened 224-byte frame. The CRC is tried the way 'expect_fec'
- * says first, then the other way. p (224 bytes) receives the frame (FEC frame:
- * 111 info bytes, rest 0). *is_fec = type that passed the CRC, or the expected
- * type when neither passed. *nraw = channel bits corrected (FEC) or -1.
- * Returns 1 when a CRC matched. */
-static int frame_decode(const u8 *d, int expect_fec, u8 *p, int *is_fec, int *nraw)
+/* REP2 (rev 3.9): rate 1/2 + x2 frequency repetition. Must match MATLAB ofdm_rep2_frame.m,
+ * ofdm_rep2_unframe.m and ofdm_rep2_map.m ('spread'):
+ *   55 info bytes -> 440 bits (LSB first) + 2 pad + 6 tail = 448 bits -> encoder above -> 896
+ *   coded bits. Coded bit k (j = k % 28, r = k / 28): data subcarrier i = 9 j % 28,
+ *   u = (r + 5 j) % 32, symbol s = u % 16, I/Q q = u / 16 -> channel bit n = 112 s + 2 i + q,
+ *   second copy at n + 56 (data subcarrier i + 28). Whitening is applied to the 1792 channel
+ *   bits AFTER the repetition, like for every frame.
+ *   Receiver: equal copies -> that bit, different copies -> erasure; hard-decision Viterbi
+ *   whose branch metric skips erased bits (ties keep the branch from s0, as fec_decode).
+ *   Path metric = non-erased bits corrected. */
+#define R2_INFO_BYTES   55
+#define R2_TEXT_BYTES   50
+#define R2_STEPS        448
+#define R2_CODED_BITS   896
+#define R2_TEST_BITS    416          /* test payload bytes 1..52 */
+#define R2_ERASED       2u
+static u16 r2_pos[R2_CODED_BITS];
+static void rep2_init(void)
+{
+    for (int k = 0; k < R2_CODED_BITS; k++) {
+        int j = k % 28, r = k / 28, i = (9 * j) % 28, u = (r + 5 * j) % 32;
+        r2_pos[k] = (u16)(112 * (u % 16) + 2 * i + u / 16);
+    }
+}
+static unsigned r2_bm(u8 o, u8 c) { return (c == R2_ERASED) ? 0u : (unsigned)(o ^ c); }
+/* in: 224 de-whitened bytes; out: 55 info bytes; *nerase = erased coded bits;
+ * returns the non-erased channel bits corrected */
+static int rep2_decode(const u8 *in, u8 *out, int *nerase)
+{
+    unsigned pm[64], npm[64];
+    int ne = 0;
+    for (int k = 0; k < R2_CODED_BITS; k++) {
+        unsigned n = r2_pos[k], m = n + 56u;
+        u8 a = (u8)((in[n >> 3] >> (n & 7u)) & 1u), b = (u8)((in[m >> 3] >> (m & 7u)) & 1u);
+        if (a == b) fec_c[k] = a; else { fec_c[k] = (u8)R2_ERASED; ne++; }
+    }
+    for (int st = 0; st < 64; st++) pm[st] = st ? 100000u : 0u;
+    for (int t = 0; t < R2_STEPS; t++) {
+        u8 a = fec_c[2 * t], b = fec_c[2 * t + 1];
+        unsigned long long sv = 0;
+        for (unsigned ns = 0; ns < 64; ns++) {
+            unsigned bin = ns >> 5, s0 = (ns & 31u) << 1, s1 = s0 | 1u;
+            unsigned r0 = (bin << 6) | s0, r1 = (bin << 6) | s1;
+            unsigned m0 = pm[s0] + r2_bm(fec_o0[r0], a) + r2_bm(fec_o1[r0], b);
+            unsigned m1 = pm[s1] + r2_bm(fec_o0[r1], a) + r2_bm(fec_o1[r1], b);
+            if (m1 < m0) { npm[ns] = m1; sv |= 1ULL << ns; } else npm[ns] = m0;
+        }
+        fec_surv[t] = sv;
+        for (int st = 0; st < 64; st++) pm[st] = npm[st];
+    }
+    unsigned st = 0;
+    for (int t = R2_STEPS - 1; t >= 0; t--) {
+        fec_u[t] = (u8)(st >> 5);
+        st = ((st & 31u) << 1) | (unsigned)((fec_surv[t] >> st) & 1ULL);
+    }
+    for (int i = 0; i < R2_INFO_BYTES; i++) {
+        u8 v = 0;
+        for (int bt = 0; bt < 8; bt++) v |= (u8)(fec_u[8 * i + bt] << bt);
+        out[i] = v;
+    }
+    *nerase = ne;
+    return (int)pm[0];
+}
+static int rep2_test_biterr(const u8 *q)
+{
+    int e = popcount8((u8)(q[1] ^ TEST_MARK)) + popcount8(q[2]);
+    for (int k = 3; k < 53; k++) e += popcount8((u8)(q[k] ^ (u8)(29 * k + 7)));
+    return e;
+}
+
+/* Decode one de-whitened 224-byte frame as type t (0 uncoded, 1 FEC, 2 REP2).
+ * p (224 bytes) receives the frame (coded types: the info bytes, rest 0).
+ * *nraw = channel bits corrected (FEC / REP2) or -1, *nerase = erased coded bits (REP2) or -1.
+ * Returns 1 when the CRC of that type matches. */
+static int frame_try(const u8 *d, int t, u8 *p, int *nraw, int *nerase)
 {
     u8 q[FEC_INFO_BYTES];
-    int nr = -1;
-    int ok_u = (crc16(d, 222) == (u16)((d[222] << 8) | d[223]));
-    if (!expect_fec && ok_u) { memcpy(p, d, FRAME_BYTES); *is_fec = 0; *nraw = -1; return 1; }
-    nr = fec_decode(d, q);
-    int ok_f = (crc16(q, 109) == (u16)((q[109] << 8) | q[110]));
-    if (ok_f || (expect_fec && !ok_u)) {
-        memset(p, 0, FRAME_BYTES); memcpy(p, q, FEC_INFO_BYTES);
-        *is_fec = 1; *nraw = nr; return ok_f;
+    *nraw = -1; *nerase = -1;
+    if (t == 0) {
+        memcpy(p, d, FRAME_BYTES);
+        return crc16(d, 222) == (u16)((d[222] << 8) | d[223]);
     }
-    memcpy(p, d, FRAME_BYTES); *is_fec = 0; *nraw = -1;
-    return ok_u;
+    memset(p, 0, FRAME_BYTES);
+    if (t == 1) {
+        *nraw = fec_decode(d, q); memcpy(p, q, FEC_INFO_BYTES);
+        return crc16(q, 109) == (u16)((q[109] << 8) | q[110]);
+    }
+    *nraw = rep2_decode(d, q, nerase); memcpy(p, q, R2_INFO_BYTES);
+    return crc16(q, 53) == (u16)((q[53] << 8) | q[54]);
 }
+/* rev 3.9: the type 'expect' (S.fec) is tried first, then the others in the order 0, 1, 2;
+ * the first type whose CRC matches is taken (MATLAB: ofdm_frame_decode.m).
+ * *type = that type, or 'expect' (decoded again, for the printout) when none matched.
+ * Returns 1 when a CRC matched. */
+static int frame_decode(const u8 *d, int expect, u8 *p, int *type, int *nraw, int *nerase)
+{
+    int order[3];
+    order[0] = expect;
+    order[1] = (expect == 0) ? 1 : 0;
+    order[2] = (expect == 2) ? 1 : 2;
+    for (int i = 0; i < 3; i++)
+        if (frame_try(d, order[i], p, nraw, nerase)) { *type = order[i]; return 1; }
+    frame_try(d, expect, p, nraw, nerase);
+    *type = expect;
+    return 0;
+}
+/* FEC_END -------------------------------------------------------------------- */
 
 static void cmd_run(void)
 {
@@ -700,7 +805,8 @@ static void cmd_run(void)
     u32 st1 = Xil_In32(GPIO_STAT + GPIO_DATA), st2 = Xil_In32(GPIO_STAT + GPIO2_DATA);
     printf("Receiving... (any key = stop)  rmin %lu  gain_shift %u%s\r\n",
            (unsigned long)S.rmin, S.gain, S.test ? "  TEST MODE" : "");
-    if (S.fec) printf("FEC ON (rate 1/2, Viterbi)\r\n");
+    if (S.fec == 1) printf("FEC ON (rate 1/2, Viterbi)\r\n");
+    if (S.fec == 2) printf("FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)\r\n");
     if (S.agc && S.verbose) printf("# auto level ON: gain_shift and rmin follow the signal ('a' = off)\r\n");
     if (!S.test && !S.verbose) printf("(compact display: 'v' in the menu shows text per frame and AGC info)\r\n");
     if (S.test) printf("F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err\r\n");
@@ -772,9 +878,9 @@ static void cmd_run(void)
             for (int k = 0; k < FRAME_BYTES; k++) d[k] = bits_buf[k] ^ whiten[k];
             dma_arm(DMA_BITS, bits_buf, FRAME_BYTES);       /* re-arm early */
 
-            int is_fec = 0, nraw = -1;
-            int ok = frame_decode(d, (int)S.fec, p, &is_fec, &nraw) && (got == FRAME_BYTES);
-            int maxlen = is_fec ? FEC_TEXT_BYTES : 219;
+            int ftype = 0, nraw = -1, nerase = -1;
+            int ok = frame_decode(d, (int)S.fec, p, &ftype, &nraw, &nerase) && (got == FRAME_BYTES);
+            int maxlen = ftype == 1 ? FEC_TEXT_BYTES : ftype == 2 ? R2_TEXT_BYTES : 219;
             s16 ph = (s16)(Xil_In32(GPIO_STAT + GPIO_DATA) >> 16);
             int len = p[2] > maxlen ? maxlen : p[2];
             char txt[220]; memcpy(txt, &p[3], len); txt[len] = 0;
@@ -782,11 +888,19 @@ static void cmd_run(void)
             unsigned long tf = now_ms() - t0;
             if (ok) ok_t = tf + t0 ? tf + t0 : 1;
             if (S.test) {                                    /* machine-readable line */
-                int e = is_fec ? fec_test_biterr(p) : test_biterr(p);
-                berr += (unsigned long)e; bits += is_fec ? FEC_TEST_BITS : TEST_BITS;
-                if (nraw >= 0) { rawerr += (unsigned long)nraw; rawbits += FEC_CODED_BITS; }
-                printf("F,%lu,%u,%d,%+.2f,%d,%lu,%d\r\n", tf, p[0], ok, ph / 8192.0 * DF, e,
-                       (unsigned long)got, nraw >= 0 ? nraw : e);
+                int e = ftype == 1 ? fec_test_biterr(p) : ftype == 2 ? rep2_test_biterr(p) : test_biterr(p);
+                berr += (unsigned long)e;
+                bits += ftype == 1 ? FEC_TEST_BITS : ftype == 2 ? R2_TEST_BITS : TEST_BITS;
+                if (nraw >= 0) {
+                    rawerr += (unsigned long)(nerase >= 0 ? nerase + 2 * nraw : nraw);
+                    rawbits += FEC_CODED_BITS;
+                }
+                if (nerase >= 0)                             /* REP2: 9th field = erased coded bits */
+                    printf("F,%lu,%u,%d,%+.2f,%d,%lu,%d,%d\r\n", tf, p[0], ok, ph / 8192.0 * DF, e,
+                           (unsigned long)got, nraw, nerase);
+                else
+                    printf("F,%lu,%u,%d,%+.2f,%d,%lu,%d\r\n", tf, p[0], ok, ph / 8192.0 * DF, e,
+                           (unsigned long)got, nraw >= 0 ? nraw : e);
             } else {
                 if (S.verbose)
                     printf("[%s] t %7lu ms seq %3u/%u len %3d CFO %+6.2f Hz  bytes %lu  \"%s\"",
@@ -797,7 +911,8 @@ static void cmd_run(void)
                            ok ? "OK " : "BAD", tf, p[0], ok ? p[1] : 0, ok ? len : 0, ph / 8192.0 * DF,
                            (unsigned long)got);
                 if (nraw >= 0) printf("  fixed %d", nraw);
-                if (ok && is_fec != (int)S.fec) printf("  (%s frame)", is_fec ? "FEC" : "uncoded");
+                if (nerase >= 0) printf("  erased %d", nerase);
+                if (ok && ftype != (int)S.fec) printf("  (%s frame)", ftype == 1 ? "FEC" : ftype == 2 ? "REP2" : "uncoded");
                 printf("\r\n");
                 if (ok && p[1] > 0 && p[0] < p[1]) {        /* assemble multi-frame text */
                     if (!have[p[0]]) { have[p[0]] = 1; memcpy(seg[p[0]], &p[3], len); seglen[p[0]] = (u8)len; nfr_msg++; }
@@ -861,7 +976,7 @@ static void help(void)
            " h help   s status   n noise->rmin   l level (33 kHz tone)   d raw dump\r\n"
            " D raw capture to DDR only (up to 64 packets), prints RAWMEM <addr> <words> for XSCT get_raw.tcl\r\n"
            " m monitor tone (level + frequency, one CSV line per 0.5 s)\r\n"
-           " k test mode (known payload, bit-error count in 'g')   e FEC on/off\r\n"
+           " k test mode (known payload, bit-error count in 'g')   e frame type tried first: off -> FEC -> REP2\r\n"
            " a auto level (AGC: gain_shift + rmin follow the signal; '+' '-' 'r' 'n' switch it off)\r\n"
            " p narrow-band rejection on/off (needs bitstream rev 2: tone / DC in the gap no longer triggers)\r\n"
            " f LTF repeat: extra LTF every N data symbols (0 = off, 4 or 8; needs bitstream rev 3, TX must match)\r\n"
@@ -881,11 +996,12 @@ static void agc_manual(const char *cmd)
 int main(void)
 {
     Xil_DCacheEnable();
-    printf("\r\n\r\nOFDM33 RX app rev 3.8 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
+    printf("\r\n\r\nOFDM33 RX app rev 3.9 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
            (unsigned long)I2S_BASE, (unsigned long)DMA_BITS, (unsigned long)DMA_RAW,
            (unsigned long)GPIO_CFG, (unsigned long)GPIO_STAT);
     make_whiten();
     fec_init();
+    rep2_init();
     S.sync_en = 0; cfg_write();
     i2s_init();
     dma_reset(DMA_BITS); dma_reset(DMA_RAW);
@@ -924,8 +1040,10 @@ int main(void)
             case 'c': S.ch ^= 1; cfg_write(); printf("ADC channel %c\r\n", S.ch ? 'R' : 'L'); break;
             case 'k': S.test ^= 1u;
                       printf("test mode %s (MATLAB run_tx.m: S.mode = 'test')\r\n", S.test ? "ON" : "off"); break;
-            case 'e': S.fec ^= 1u;
-                      printf("FEC %s (MATLAB run_tx.m: S.fec = true)\r\n", S.fec ? "ON" : "off"); break;
+            case 'e': S.fec = (S.fec + 1u) % 3u;           /* rev 3.9: off -> FEC -> REP2 -> off */
+                      if (S.fec == 2) printf("FEC REP2 (MATLAB run_tx.m: S.fec = 'rep2')\r\n");
+                      else            printf("FEC %s (MATLAB run_tx.m: S.fec = true)\r\n", S.fec ? "ON" : "off");
+                      break;
             case 'r': S.rmin = (u32)read_int("rmin", (int)S.rmin); cfg_write(); agc_manual("r"); break;
             default: break;
         }

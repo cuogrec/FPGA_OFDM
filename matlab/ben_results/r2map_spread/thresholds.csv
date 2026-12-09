@@ -1,0 +1,13 @@
+channel,sync,scheme,rate,snr_fer10,snr_fer1,gain10_db,gain1_db
+awgn,real,B0,1.000,10.30,11.56,0.00,0.00
+awgn,real,R2h,0.495,8.39,8.95,1.91,2.61
+awgn,real,R2s,0.495,8.38,8.93,1.92,2.63
+ho,real,B0,1.000,14.46,NaN,0.00,NaN
+ho,real,R2h,0.495,9.02,9.97,5.44,NaN
+ho,real,R2s,0.495,8.58,9.18,5.87,NaN
+ho_var,real,B0,1.000,NaN,NaN,NaN,NaN
+ho_var,real,R2h,0.495,9.36,10.17,NaN,NaN
+ho_var,real,R2s,0.495,8.90,9.31,NaN,NaN
+be_rand,real,B0,1.000,NaN,NaN,NaN,NaN
+be_rand,real,R2h,0.495,10.47,11.91,NaN,NaN
+be_rand,real,R2s,0.495,8.63,9.44,NaN,NaN

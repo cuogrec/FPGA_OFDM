@@ -64,7 +64,7 @@ switch cmd
             fprintf('(Che do test dang TAT: chi dem duoc khung OK/CRC. Muon dem bit loi: rx_log(''k''))\n');
         end
         io = send(io, 'g');
-        rows = zeros(0, 7);  t0 = tic;  tl = tic;
+        rows = zeros(0, 8);  t0 = tic;  tl = tic;
         fprintf('Dang thu %d khung ...\n', o.N);
         while size(rows, 1) < o.N && toc(t0) < o.secs && toc(tl) < o.idle
             [io, L] = getlines(io);
@@ -85,8 +85,9 @@ switch cmd
         out.rows = rows;  out.summary = sm;
         out.raw = io.raw;                               % toan bo text tu board (vd dong '>>> message complete')
         csvf = [base '.csv'];
-        write_rows(csvf, 't_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err', rows, ...
-                   '%.0f,%.0f,%.0f,%.2f,%.0f,%.0f,%.0f');
+        % rev 3.9: cot 8 erased = bit ma bi xoa (khung REP2, NaN voi khung khac); raw_err = bit kenh sai
+        write_rows(csvf, 't_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err,erased', rows, ...
+                   '%.0f,%.0f,%.0f,%.2f,%.0f,%.0f,%.0f,%.0f');
         save_text([base '.log'], io.raw);
         out.files = {csvf, [base '.log']};
         n = size(rows, 1);  nok = sum(rows(:, 3));
@@ -304,14 +305,16 @@ end
 end
 
 function v = parse_frame(ln)
-% tra ve [t_ms seq crc_ok cfo_hz bit_err bytes raw_err] hoac []  (app_parse_line.m, dung chung voi ofdm33_gui)
+% tra ve [t_ms seq crc_ok cfo_hz bit_err bytes raw_err erased] hoac []  (app_parse_line.m, dung chung voi
+% ofdm33_gui). raw_err = bit kenh sai (REP2: erased + 2 x fixed), erased = NaN tru khung REP2 (rev 3.9)
 [k, x] = app_parse_line(ln);
-if strcmp(k, 'frame'), v = x.row; else, v = []; end
+if strcmp(k, 'frame'), v = [x.row, x.erased]; else, v = []; end
 end
 
 function print_frame(n, v)
 if isnan(v(5)), e = ''; else, e = sprintf('  bit loi %4d', v(5)); end
 if ~isnan(v(7)) && v(7) ~= v(5), e = sprintf('%s  (kenh sai %d, da sua)', e, v(7)); end
+if numel(v) >= 8 && ~isnan(v(8)), e = sprintf('%s  [REP2 xoa %d]', e, v(8)); end
 ok = 'CRC';  if v(3), ok = 'OK '; end
 fprintf('%4d  seq %3d  %s  CFO %+6.2f Hz%s\n', n, v(2), ok, v(4), e);
 end

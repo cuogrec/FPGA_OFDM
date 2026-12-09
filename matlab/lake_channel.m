@@ -209,6 +209,8 @@ if K > 0
     Hp = mean(abs(Hk).^2, 2);
     Hdb = 10 * log10(Hp / mean(Hp(band)));
     R.H_f_hz = fk(band);  R.H_db = Hdb(band);  R.H_inst = Hk(band, :);
+    % CIR DA KHU dap ung he do (tu tuong quan chirp x FIR DDC), nhat quan voi R.H_inst -> *_cir.mat
+    [R.cir_dec, R.cir_dec_inst] = deconv_cir(Hk, fk, band, WIN);
     R.ripple_db = max(R.H_db) - min(R.H_db);
     df = (0:5:4000).';
     tr = TAU(:).' * 1e-3;
@@ -415,16 +417,7 @@ end
 if opt.save
     save([base '_lake.mat'], '-v7', 'R');
     if K > 0
-        ch = struct('fs', fsb, 'src', file, 'tag', R.tag, 'dist_m', R.dist_m, ...
-                    'note', 'tap phuc tu PDP trung binh (tre tinh tu tia manh nhat, mau 8 kHz)');
-        ch.delay_smp = WIN(R.pdp_sel).';
-        ch.power     = (R.pdp(R.pdp_sel) - R.pdp_nf).';           % tuyen tinh, tia chinh ~ 1
-        ch.power(ch.power < 0) = 0;
-        ch.power_db  = 10 * log10(ch.power + 1e-12);
-        cm = mean(R.cir, 2);
-        ch.phase     = angle(cm(R.pdp_sel)).';
-        ch.taps      = sqrt(ch.power) .* exp(1j * ch.phase);
-        ch.cir_inst  = R.cir;  ch.tau_ms = TAU;  ch.win_smp = WIN;
+        ch = cir_export(R, WIN, TAU, fsb, file);
         save([base '_cir.mat'], '-v7', 'ch');
     end
     if vb, fprintf('Da luu %s_lake.mat%s\n', base, repmat(' + _cir.mat', 1, K > 0)); end
@@ -468,7 +461,7 @@ ALL = {'time','file','n','gain','gain_src','npkt','tag','dist_m','depth_tx_m','d
     'corr_floor','n_slots','n_chirp','n_chirp_used','chirp_mode','chirp_pk','chirp_det','chirp_slot', ...
     'tau_ms','cir','main_amp','main_phase_deg','pdp','pdp_coh','pdp_nf','pdp_coh_nf','pdp_thr','pdp_coh_thr','pdp_sel', ...
     'tau_mean_ms','tau_rms_raw_ms','tau_sys_ms','tau_rms_ms','excess10_ms','excess20_ms','n_paths', ...
-    'path_delay_smp','path_power_db','H_f_hz','H_db','H_inst','ripple_db','freq_corr','freq_corr_df','bc50_hz','bc90_hz', ...
+    'path_delay_smp','path_power_db','H_f_hz','H_db','H_inst','cir_dec','cir_dec_inst','ripple_db','freq_corr','freq_corr_df','bc50_hz','bc90_hz', ...
     'rho_04s','rho_04s_all','rho_4s','rho_4s_all','ph_dev_deg','ph_step_deg', ...
     'n_tone','tone_lsb','tone_dbfs','tone_thr_db','cfo_mean_hz','cfo_std_hz','amp_std_db', ...
     'tone_f_blk','tone_a_blk','tone_t_blk','tone_f_seg', ...
@@ -528,6 +521,48 @@ end
 
 function w = hamming_(L)
 w = 0.54 - 0.46 * cos(2 * pi * (0:L - 1).' / (L - 1));
+end
+
+function [cm, ci] = deconv_cir(Hk, fk, band, WIN)
+% CIR da khu dap ung he do. Hk (NF x K, luoi fk fftshift) = H(f) da chia cho dap ung he do -- chi tin
+% duoc trong bang (|f| <= 1900 Hz, = R.H_inst). Ngoai bang: keo dai phang gia tri mep toi 2100 Hz
+% (bang OFDM +-2000 Hz), giam cos toi 2400 Hz, 0 ngoai -> IFFT -> tre so voi tia chinh tren cua so WIN.
+% Danh gia lai tren luoi fk trong bang: dung bang Hk (sai so chi do cat cua so WIN).
+NF = numel(fk);
+ib = find(band);  lo = ib(1);  hi = ib(end);
+a  = abs(fk);
+tp = (a <= 2100) + (a > 2100 & a < 2400) .* 0.5 .* (1 + cos(pi * (a - 2100) / 300));
+neg = ~band & fk < 0;  pos = ~band & fk > 0;
+H = zeros(size(Hk));
+H(band, :) = Hk(band, :);
+H(neg, :) = tp(neg) * Hk(lo, :);
+H(pos, :) = tp(pos) * Hk(hi, :);
+h  = ifft(ifftshift(H, 1));                    % hang n: tre n - 1 (vong NF)
+ci = h(mod(WIN, NF) + 1, :);
+cm = mean(ci, 2);
+end
+
+function ch = cir_export(R, WIN, TAU, fsb, file)
+% Noi dung *_cir.mat: tap phuc DA KHU dap ung he do (nhat quan voi R.H_inst), mau 8 kHz, tre tinh tu tia
+% manh nhat. Giu tap >= max(-40 dB so dinh, 6 dB tren san nhieu sau khu (trung vi |h|^2, tre >= 30 ms)).
+% Kenh dung de mo phong: y = sum taps(k) x(n - delay_smp(k)).
+cm = R.cir_dec(:);  pw = abs(cm).^2;
+nfd = median(pw(TAU >= 30));
+sel = pw >= max(1e-4 * max(pw), 4 * nfd);
+ch = struct('fs', fsb, 'src', file, 'tag', R.tag, 'dist_m', R.dist_m, ...
+            'note', ['tap phuc DA KHU dap ung he do (chirp x FIR DDC) = IFFT cua H trung binh trong bang ' ...
+                     '+-1900 Hz (= mean(R.H_inst), keo dai phang toi 2100 Hz); tre tinh tu tia manh nhat, mau 8 kHz']);
+ch.delay_smp = WIN(sel).';
+ch.taps      = cm(sel).';
+ch.power     = abs(ch.taps).^2;                          % tuyen tinh, tia chinh ~ 1
+ch.power_db  = 10 * log10(ch.power + 1e-12);
+ch.phase     = angle(ch.taps);
+ch.cir_win   = cm.';                                     % ca cua so WIN (chua chon tap)
+ch.cir_inst  = R.cir_dec_inst;                           % tung chirp, da khu (cot = chirp)
+ch.cir_raw_inst = R.cir;                                 % dau ra loc phoi hop CHUA khu (tham khao)
+ch.H_f_hz    = R.H_f_hz(:).';  ch.H = mean(R.H_inst, 2).';
+ch.noise_floor = nfd;
+ch.tau_ms = TAU;  ch.win_smp = WIN;
 end
 
 function ref = make_ref(cn, cw, WIN)

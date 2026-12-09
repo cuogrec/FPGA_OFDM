@@ -3,7 +3,16 @@ function res = ofdm_rx_ref(x, P, kind, opt)
 %   x    : tin hieu thu
 %   kind : 'passband' (thuc, 96 kHz: WAV / ghi am)  |  'baseband' (phuc, 8 kHz: dma_raw)
 %   opt  : .thr (0.6) .toffs (0) .plot (false) .fc (P.fc)
+%          tuy chon thu nghiem (ben_sim.m; mac dinh = bo thu FPGA, ket qua khong doi):
+%          .nltf (1)     so LTF dau khung (2: khung co 2 LTF lien nhau, H = trung binh) -- KHONG co tren FPGA
+%          .h_smooth (0) lam tron H theo tan so, cua so W song mang (3 / 5), bo doc pha tuyen tinh truoc
+%          .n0, .cfo_hz  dong bo ly tuong (bo qua Schmidl-Cox): cua so FFT preamble bat dau tai n0, CFO biet truoc
+%          .fec ([])     giai ma khung nhu app A53 rev 3.9 (ofdm_frame_decode): 0 / 1 / 2 = loai thu truoc
+%                        (khong ma / FEC R = 1/2 / rep2 lap x2); seq nfrag len text crc_ok la cua khung DA GIAI,
+%                        them .ftype .fixed (bit da sua) .erased (bit xoa, rep2). [] = nhu cu (khung khong ma)
 %   res  : mang struct moi khung: seq nfrag len text crc_ok cfo_hz snr_db start
+%          .bits (1792 bit kenh cung, chua bo lam trang)  .D (56 x 16: Z.conj(C), gia tri mem tu nhien,
+%          dau Re/Im = bit cung, |D| ~ |H|^2 |C| = trong so tin cay)
 if nargin < 4, opt = struct(); end
 thr   = getopt(opt, 'thr', 150/256);
 toffs = getopt(opt, 'toffs', 0);
@@ -37,7 +46,18 @@ above = (M >= thr) & (Rd >= rmin);
 
 res = struct('seq', {}, 'nfrag', {}, 'len', {}, 'text', {}, 'crc_ok', {}, ...
              'cfo_hz', {}, 'snr_db', {}, 'start', {}, 'bytes', {}, ...
-             'H', {}, 'zd', {}, 'pil', {});
+             'H', {}, 'zd', {}, 'pil', {}, 'bits', {}, 'D', {}, 'ftype', {}, 'fixed', {}, 'erased', {});
+nltf = getopt(opt, 'nltf', 1);  hsm = getopt(opt, 'h_smooth', 0);  fec = getopt(opt, 'fec', []);
+assert(nltf == 1 || P.ltf_rep == 0, 'nltf > 1 chua ho tro cung ltf_rep');
+FS = SL * (P.frame_syms + nltf - 1);                 % so mau mot khung
+if isfield(opt, 'n0') && ~isempty(opt.n0)            % dong bo ly tuong: 1 khung tai n0
+    phi = opt.cfo_hz * pi * N / P.fsb;
+    if opt.n0 + FS - 1 <= nr
+        [t, Zf] = decode_one(r, opt.n0, phi, P, nltf, hsm, fec);
+        res = orderfields(t, res);
+    end
+    return;
+end
 % H   : 64 x 1, kenh uoc luong tu LTF (thu tu P.active)
 % zd  : 56 x 16, ky hieu du lieu sau can bang (cot = symbol)
 % pil : 8 x 16, Y_pilot / H_LTF moi symbol (=1 neu kenh khong doi trong khung)
@@ -52,51 +72,13 @@ while d <= nd
     end
     if d - d1 > 4*CP + 2*L, while d <= nd && above(d), d = d + 1; end, continue; end
     n0  = floor((d1 + d2)/2) + CP/4 + toffs;          % cua so FFT cua preamble
-    if n0 + SL*P.frame_syms - 1 > nr, break; end
+    if n0 + FS - 1 > nr, break; end
     phi = angle(Pd(ib));                               % = pi * eps
-    nn  = (0:SL*P.frame_syms-1).';
-    seg = r(n0 + nn) .* exp(-1j * phi / L * nn);        % bu CFO
-
-    Y   = @(s) fft(seg(s*SL + (1:N)));                % s = 1: LTF, 2..: data
-    ia  = mod(P.active, N) + 1;
-    Yl  = Y(1);  H = zeros(N,1);  H(ia) = Yl(ia) .* P.ltf(:);
-    bits = zeros(P.bits_per_frame, 1);  Zf = [];  pil = zeros(numel(P.pilots), P.NSYM);
-    ip  = mod(P.pilots, N) + 1;
-    si = 1;                                            % chi so symbol trong khung (1 = LTF dau)
-    for s = 1:P.NSYM
-        if P.ltf_rep > 0 && s > 1 && mod(s - 1, P.ltf_rep) == 0   % LTF lap: uoc luong lai kenh
-            si = si + 1;  Yl = Y(si);  H(ia) = Yl(ia) .* P.ltf(:);
-        end
-        si = si + 1;
-        Ys = Y(si);  Z = Ys .* conj(H);
-        zp = Z(mod(P.pilots, N) + 1);                  % pilot
-        pil(:, s) = Ys(ip) ./ H(ip);
-        C  = zeros(N,1);
-        for f = P.data
-            ka = find(P.pilots <= f, 1, 'last');  if isempty(ka), ka = 1; end
-            ka = min(ka, numel(P.pilots) - 1);
-            a  = min(max((f - P.pilots(ka)) / 8, 0), 1);   % bien bang: pilot gan nhat (giong RTL)
-            C(mod(f,N)+1) = (1-a)*zp(ka) + a*zp(ka+1);
-        end
-        zd = Z(mod(P.data, N) + 1) .* conj(C(mod(P.data, N) + 1));
-        zd = zd ./ abs(C(mod(P.data,N)+1)) ./ max(abs(H(mod(P.data,N)+1)).^2, eps);
-        Zf = [Zf; zd]; %#ok<AGROW>
-        b  = [real(zd) < 0, imag(zd) < 0].';
-        bits((s-1)*112 + (1:112)) = b(:);
-    end
-    q  = (sign(real(Zf)) + 1j*sign(imag(Zf))) / sqrt(2);
-    snr = 10*log10(mean(abs(q).^2) / mean(abs(Zf*sqrt(1/mean(abs(Zf).^2)) - q).^2));
+    [t, Zf] = decode_one(r, n0, phi, P, nltf, hsm, fec);
     k = numel(res) + 1;
-    t = ofdm_parse_payload(ofdm_bits_to_payload(bits, P));
-    t.cfo_hz = phi / pi * P.fsb / N;
-    t.snr_db = snr;
-    t.start  = n0;
-    t.H      = H(ia);
-    t.zd     = reshape(Zf, numel(P.data), P.NSYM);
-    t.pil    = pil;
     res(k) = orderfields(t, res);
     Zall = [Zall; Zf]; %#ok<AGROW>
-    d = n0 + SL*P.frame_syms - SL;                       % tiep tuc sau khung
+    d = n0 + FS - SL;                                    % tiep tuc sau khung
 end
 if doplot && ~isempty(Zall)
     figure; subplot(1,2,1); plot(M); hold on; plot([1 nd], thr*[1 1], 'r--');
@@ -104,6 +86,76 @@ if doplot && ~isempty(Zall)
     subplot(1,2,2); plot(Zall/sqrt(mean(abs(Zall).^2)), '.'); axis equal; grid on;
     title('Chom sao sau can bang');
 end
+end
+
+function [t, Zf] = decode_one(r, n0, phi, P, nltf, hsm, fec)
+% giai 1 khung: cua so FFT preamble tai n0, bu CFO phi (= pi * eps)
+N = P.N; CP = P.CP; L = N/2; SL = N + CP;
+nn  = (0:SL*(P.frame_syms + nltf - 1)-1).';
+seg = r(n0 + nn) .* exp(-1j * phi / L * nn);        % bu CFO
+Y   = @(s) fft(seg(s*SL + (1:N)));                % s = 1: LTF, 2..: data
+ia  = mod(P.active, N) + 1;
+H = zeros(N,1);
+for j = 1:nltf, Yl = Y(j);  H(ia) = H(ia) + Yl(ia) .* P.ltf(:) / nltf; end
+if hsm > 1, H(ia) = smooth_h(H(ia), P.active(:), hsm); end
+bits = zeros(P.bits_per_frame, 1);  Zf = [];  Df = [];  pil = zeros(numel(P.pilots), P.NSYM);
+ip  = mod(P.pilots, N) + 1;  idd = mod(P.data, N) + 1;
+% noi suy pilot (giong RTL): pilot gan nhat ben trai ka, ty le a; bien bang: pilot gan nhat
+ka = zeros(numel(P.data), 1);  a = ka;
+for i = 1:numel(P.data)
+    f = P.data(i);
+    k1 = find(P.pilots <= f, 1, 'last');  if isempty(k1), k1 = 1; end
+    k1 = min(k1, numel(P.pilots) - 1);
+    ka(i) = k1;  a(i) = min(max((f - P.pilots(k1)) / 8, 0), 1);
+end
+si = nltf;                                         % chi so symbol trong khung (nltf = LTF cuoi)
+for s = 1:P.NSYM
+    if P.ltf_rep > 0 && s > 1 && mod(s - 1, P.ltf_rep) == 0   % LTF lap: uoc luong lai kenh
+        si = si + 1;  Yl = Y(si);  H(ia) = Yl(ia) .* P.ltf(:);
+        if hsm > 1, H(ia) = smooth_h(H(ia), P.active(:), hsm); end
+    end
+    si = si + 1;
+    Ys = Y(si);  Z = Ys .* conj(H);
+    zp = Z(ip);                                    % pilot
+    pil(:, s) = Ys(ip) ./ H(ip);
+    C  = (1 - a) .* zp(ka) + a .* zp(ka + 1);
+    D  = Z(idd) .* conj(C);
+    zd = D ./ abs(C) ./ max(abs(H(idd)).^2, eps);
+    Zf = [Zf; zd]; %#ok<AGROW>
+    Df = [Df; D]; %#ok<AGROW>
+    b  = [real(zd) < 0, imag(zd) < 0].';
+    bits((s-1)*112 + (1:112)) = b(:);
+end
+q  = (sign(real(Zf)) + 1j*sign(imag(Zf))) / sqrt(2);
+snr = 10*log10(mean(abs(q).^2) / mean(abs(Zf*sqrt(1/mean(abs(Zf).^2)) - q).^2));
+t = ofdm_parse_payload(ofdm_bits_to_payload(bits, P));
+t.cfo_hz = phi / pi * P.fsb / N;
+t.snr_db = snr;
+t.start  = n0;
+t.H      = H(ia);
+t.zd     = reshape(Zf, numel(P.data), P.NSYM);
+t.pil    = pil;
+t.bits   = bits;
+t.D      = reshape(Df, numel(P.data), P.NSYM);
+t.ftype  = NaN;  t.fixed = NaN;  t.erased = NaN;
+if ~isempty(fec)                                   % giai ma nhu app (khong ma / FEC / rep2)
+    g = ofdm_frame_decode(t.bytes, fec);
+    t.seq = g.seq;  t.nfrag = g.nfrag;  t.len = g.len;  t.text = g.text;  t.crc_ok = g.crc_ok;
+    t.ftype = g.ftype;  t.fixed = g.nraw;  t.erased = g.nerase;
+end
+end
+
+function Hs = smooth_h(Ha, f, W)
+% lam tron H theo tan so: bo doc pha tuyen tinh (do lech cua so FFT), trung binh truot cua so W
+% doi xung (thu hep o bien bang de khong lech pha), tra lai doc pha
+st = angle(sum(Ha(2:end) .* conj(Ha(1:end-1)) .* (diff(f) == 1)));
+rp = exp(1j * st * f);
+Hd = Ha .* conj(rp);  Hs = Hd;  h = floor(W / 2);  n = numel(Ha);
+for i = 1:n
+    w = min([h, i - 1, n - i]);
+    Hs(i) = mean(Hd(i - w:i + w));
+end
+Hs = Hs .* rp;
 end
 
 function v = getopt(o, f, d), if isfield(o, f), v = o.(f); else, v = d; end, end

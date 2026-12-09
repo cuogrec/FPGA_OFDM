@@ -1,10 +1,11 @@
-function st = board_status(port)
+function st = board_status(port, varargin)
 % BOARD_STATUS  Doc trang thai board bang lenh 's' (tach tu test_vitri.m de dung chung, vd test_ho.m).
 %   st.gain st.rmin st.test st.fec st.agc st.ltf (NaN neu khong doc duoc)
+%   varargin: tuy chon them cho rx_log, vd 'dir', T.dir (board gia: phai la thu muc tam, guard_datadir)
 % lan 's' dau co the chi dung lenh 'g' dang chay (board tra ve 'stopped: ...'), nen hoi lai
 s = '';
 for k = 1:2
-    o = rx_log('s', 'port', port);
+    o = rx_log('s', 'port', port, varargin{:});
     s = strjoin(o.lines, ' ');
     if ~isempty(regexp(s, 'agc \d', 'once')), break; end
     pause(1.0);

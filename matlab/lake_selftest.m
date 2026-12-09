@@ -78,9 +78,10 @@ for snr = opt.snr_list
     write_bin(fb, v);  write_txt(ft, v);
     rb = read_dump_samples(fb);  rt = read_dump_samples(ft);
     same = isequal(rb, rt) && isequal(rb, v);
-    R = lake_channel(ft, struct('meta', meta, 'gain', 4, 'plot', opt.plot, 'save', false, ...
-                                'summary_csv', '', 'tag', nm, 'verbose', true));
+    R = lake_channel(ft, struct('meta', meta, 'gain', 4, 'plot', opt.plot, 'save', true, ...
+                                'summary_csv', '', 'tag', nm, 'verbose', true));   % save: thu muc tam (guard)
     e = struct('snr', snr, 'R', R, 'readers_same', same);
+    e.cir = cir_check(fullfile(opt.dir, [nm '_dump_cir.mat']), D, h, fsb);
     % tap
     e.tap_err = NaN(1, numel(D));
     for i = 1:numel(D)
@@ -123,6 +124,19 @@ for e = T
         c = e.cfo_err <= 0.1;
         row(sprintf('CFO tu tone (SNR %+d dB)', s), c, sprintf('%.3f Hz, that %.3f Hz, sai %.3f Hz', ...
             e.R.cfo_mean_hz, cfo_true, e.cfo_err));
+        allok = allok && c;
+        % (them) *_cir.mat phai la CIR DA KHU dap ung he do: H suy tu tap khop H_inst trong bang, va khop kenh that
+        k = e.cir;
+        % ca cua so (cir_win): khop gan tuyet doi; tap da chon (bo tap duoi san nhieu = khu nhieu): noi theo SNR
+        c = k.ok && k.nmse_win_db <= -30 && k.nmse_inst_db <= ternary(s >= 20, -20, -15) && ...
+            k.rms_inst_db <= ternary(s >= 20, 0.5, 1.5);
+        row(sprintf('(them) _cir.mat khop H_inst (SNR %+d dB)', s), c, sprintf( ...
+            'cua so NMSE %.1f dB; %d tap: NMSE %.1f dB, |H| sai rms %.2f dB', k.nmse_win_db, k.ntap, ...
+            k.nmse_inst_db, k.rms_inst_db));
+        allok = allok && c;
+        c = k.ok && k.rms_true_db <= ternary(s >= 20, 1, 2) && k.edge_db >= -3;
+        row(sprintf('(them) |H| tu _cir.mat = kenh that (SNR %+d dB)', s), c, sprintf( ...
+            '|H| sai rms %.2f dB, mep bang %.1f dB (chua khu: ~-25 dB)', k.rms_true_db, k.edge_db));
         allok = allok && c;
     end
     if s >= -10
@@ -176,6 +190,31 @@ fprintf('==> %s\n', ternary(allok, 'TAT CA PASS', 'CO MUC FAIL'));
 if ~opt.keep
     delete(fullfile(opt.dir, 'selftest_*'));
 end
+end
+
+function k = cir_check(fc, D, h, fsb)
+% So |H| suy tu tap trong *_cir.mat voi (1) H_inst trung binh luu cung file, (2) kenh tong hop that.
+% Chi so tren cac bin |H_inst| >= -10 dB so trung binh (dB o ho sau khong on dinh).
+k = struct('ok', false, 'nmse_win_db', NaN, 'nmse_inst_db', NaN, 'rms_inst_db', NaN, 'rms_true_db', NaN, 'edge_db', NaN, 'ntap', 0);
+if exist(fc, 'file') ~= 2, return; end
+s = load(fc);  c = s.ch;
+f = c.H_f_hz(:);  Hi = c.H(:);
+Hc = exp(-2j * pi * f * c.delay_smp(:).' / fsb) * c.taps(:);
+m  = abs(Hi).^2 >= 0.1 * mean(abs(Hi).^2);
+Hw = exp(-2j * pi * f * c.win_smp(:).' / fsb) * c.cir_win(:);
+k.nmse_win_db = 10 * log10(sum(abs(Hw - Hi).^2) / sum(abs(Hi).^2));
+k.nmse_inst_db = 10 * log10(sum(abs(Hc - Hi).^2) / sum(abs(Hi).^2));
+db = @(x) 20 * log10(abs(x) / sqrt(mean(abs(x).^2)));     % x da loc theo m
+k.rms_inst_db = sqrt(mean((db(Hc(m)) - db(Hi(m))).^2));
+% kenh that: tre so voi tia manh nhat (D(1) = 0, 0 dB). Lake_channel co the chon chieu DDC nguoc -> thu ca f va -f
+Ht = exp(-2j * pi * f * D(:).' / fsb) * h(:);
+Hf = exp(-2j * pi * (-f) * D(:).' / fsb) * h(:);
+k.rms_true_db = min(sqrt(mean((db(Hc(m)) - db(Ht(m))).^2)), sqrt(mean((db(Hc(m)) - db(Hf(m))).^2)));
+% mep bang (|f| > 1700 Hz): |H| trung binh so voi ca bang -- tap chua khu cho ~-25 dB
+e = abs(f) > 1700;
+k.edge_db = 10 * log10(mean(abs(Hc(e)).^2) / mean(abs(Hc).^2));
+k.ntap = numel(c.taps);
+k.ok = true;
 end
 
 function [ok, detail] = check_guard(f0, meta)

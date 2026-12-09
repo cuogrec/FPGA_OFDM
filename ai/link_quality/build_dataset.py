@@ -17,6 +17,8 @@ import numpy as np
 import pandas as pd
 
 NBITS = 1792          # số bit kênh mỗi khung (224 byte không mã hóa; FEC 1/2 cũng ~1792 bit mã)
+# raw_err trong CSV của rx_log = số bit KÊNH sai ước lượng (app_parse_line.m): không mã = bit_err, FEC = bit đã sửa,
+# REP2 (app rev 3.9, fec 2) = erased + 2 x fixed; CSV từ rev 3.9 có thêm cột erased (NaN trừ khung REP2).
 
 
 def parse_log(path):

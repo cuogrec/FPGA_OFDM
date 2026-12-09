@@ -1,5 +1,5 @@
 function h = ofdm33_gui(varargin)
-% OFDM33_GUI  Cua so dieu khien + hien thi cho board ZCU104 (app rev 3.8), thay Tera Term khi do.
+% OFDM33_GUI  Cua so dieu khien + hien thi cho board ZCU104 (app rev 3.9), thay Tera Term khi do.
 %   ofdm33_gui                         ket noi board (chon COM, bam Ket noi). DONG TERA TERM TRUOC.
 %   ofdm33_gui('replay', 'file.log')   phat lai log Tera Term / uart.log / log cua rx_log (khong can board)
 %   ofdm33_gui(..., 'speed', 20)       toc do phat lai (1 = thoi gian that theo t_ms / M / UART 115200; Inf = nhanh nhat)
@@ -11,7 +11,8 @@ function h = ofdm33_gui(varargin)
 %
 %   Doc UART bang timer 50 ms (NumBytesAvailable + read), khong co vong while cho trong callback.
 %   Lenh can nhap so (r, t, f, d, D): gui phim, cho dau nhac "[mac dinh]: " roi gui so + CR (nhu rx_log).
-%   Moi dong deu di qua app_parse_line.m (dinh dang tu printf cua sw/ofdm33_app.c rev 3.8).
+%   Moi dong deu di qua app_parse_line.m (dinh dang tu printf cua sw/ofdm33_app.c rev 3.9; FEC: dropdown off / FEC / REP2
+%   gui e den khi dung loai; bang khung co cot loai + bit xoa cua khung REP2).
 %   UART doc dang byte: giai ma UTF-8 (giu phan byte do dang cua ky tu nhieu byte sang lan doc sau);
 %   uart.log = byte tho nhan tu board (phat lai: cac dong cua log, UTF-8). Phat lai log cu da bi ma hoa hai lan
 %   ("Nguyá»n", do GUI truoc 07/12/2026 ghi) -> tu sua lai khi doc.
@@ -161,7 +162,10 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         U.e_thr.Layout.Row = 5;  U.e_thr.Layout.Column = 2;
         U.b_thr = cbtn(c, 5, 3, 'Đặt', @() cmd_num('t', U.e_thr.Value), 'lệnh t (1/256)');
         U.cb_agc  = ccb(c, 6, 1, 'AGC',  @() cmd_toggle('a'));
-        U.cb_fec  = ccb(c, 6, 2, 'FEC',  @() cmd_toggle('e'));
+        U.cb_fec  = uidropdown(c, 'Items', {'FEC off', 'FEC', 'REP2'}, 'ItemsData', [0 1 2], 'Value', 1, ...
+                               'Tooltip', 'lệnh e (rev 3.9 quay vòng off -> FEC -> REP2)', ...
+                               'ValueChangedFcn', @(s, ~) cmd_fec(s));
+        U.cb_fec.Layout.Row = 6;  U.cb_fec.Layout.Column = 2;
         U.cb_test = ccb(c, 6, 3, 'test', @() cmd_toggle('k'));
         U.cb_nb   = ccb(c, 7, 1, 'nb',   @() cmd_toggle('p'));
         U.cb_v    = ccb(c, 7, [2 3], 'verbose (v)', @() cmd_toggle('v'));
@@ -246,8 +250,8 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         U.axStrip.YTick = [];  U.axStrip.Box = 'on';
         title(U.axStrip, 'Trạng thái khung theo thời gian (xanh OK / đỏ CRC sai / xám mất / cam bắt nhầm)', 'FontWeight', 'normal');
         U.imStrip = image(U.axStrip, zeros(1, 1, 3));  U.axStrip.XLim = [0.5 1.5];  U.axStrip.YLim = [0.5 1.5];
-        U.tbl = uitable(G, 'ColumnName', {'giờ', 'seq', 'CRC', 'CFO (Hz)', 'bit sửa', 'bytes', 'văn bản'}, ...
-                        'ColumnWidth', {70, 45, 45, 70, 60, 50, 'auto'}, 'RowName', {});
+        U.tbl = uitable(G, 'ColumnName', {'giờ', 'seq', 'CRC', 'CFO (Hz)', 'loại', 'bit sửa', 'bytes', 'văn bản'}, ...
+                        'ColumnWidth', {70, 45, 45, 70, 55, 90, 50, 'auto'}, 'RowName', {});
         U.tbl.Layout.Row = 4;  U.tbl.Layout.Column = [1 2];
         U.f_cnt = uilabel(G, 'Text', 'Bộ đếm khi dừng g: —', 'FontWeight', 'bold');
         U.f_cnt.Layout.Row = 5;  U.f_cnt.Layout.Column = [1 2];
@@ -336,7 +340,9 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         lb.Layout.Row = r;  lb.Layout.Column = [3 4];
         r = r + 1;  plabel(G, r, 'Khung thử: số khung');
         U.p_nfr = uieditfield(G, 'numeric', 'Value', 50, 'Limits', [1 256]);  U.p_nfr.Layout.Row = r;  U.p_nfr.Layout.Column = 2;
-        U.p_fec = uicheckbox(G, 'Text', 'FEC', 'Value', true);  U.p_fec.Layout.Row = r;  U.p_fec.Layout.Column = 3;
+        U.p_fec = uidropdown(G, 'Items', {'không mã', 'FEC', 'REP2'}, 'ItemsData', [0 1 2], 'Value', 1, ...
+                             'Tooltip', 'loại khung (REP2: board rev 3.9, lệnh e -> FEC REP2)');
+        U.p_fec.Layout.Row = r;  U.p_fec.Layout.Column = 3;
         r = r + 1;  plabel(G, r, 'Khoảng nghỉ (ms) / cắt đỉnh');
         U.p_gap = uieditfield(G, 'numeric', 'Value', 50, 'Limits', [0 2000]);  U.p_gap.Layout.Row = r;  U.p_gap.Layout.Column = 2;
         U.p_clip = uieditfield(G, 'numeric', 'Value', Inf);  U.p_clip.Layout.Row = r;  U.p_clip.Layout.Column = 3;
@@ -454,6 +460,14 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         enqueue(k, round(val));
         if k == 'd' || k == 'D', set_busy('d'); else, enqueue('s'); end
     end
+    function cmd_fec(s)
+        % rev 3.9: 'e' quay vong 0 -> 1 -> 2 -> 0; app cu (rev <= 3.8) chi 0 <-> 1
+        want = s.Value;  refresh_status();
+        if ~can_send(), return; end
+        if isnan(S.fec), enqueue('s'); ulog('[GUI] chưa biết fec của board: đã gửi s, chọn lại'); return; end
+        for k = 1:mod(want - S.fec, 3), enqueue('e'); end
+        enqueue('s');
+    end
     function cmd_ltf(s)
         want = str2double(s.Value);  refresh_status();
         if ~can_send(), return; end
@@ -486,7 +500,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         if S.agc == 1, enqueue('a'); end
         dg = PRESET.gain - S.gain;
         for k = 1:abs(dg), if dg > 0, enqueue('+'); else, enqueue('-'); end, end
-        if S.fec ~= PRESET.fec, enqueue('e'); end
+        for k = 1:mod(PRESET.fec - S.fec, 3), enqueue('e'); end       % rev 3.9: e quay vong 0 -> 1 -> 2
         if S.test ~= PRESET.test, enqueue('k'); end
         if S.ltf ~= PRESET.ltf, enqueue('f', PRESET.ltf); end
         if ~strcmp(S.ch, PRESET.ch), enqueue('c'); end
@@ -643,7 +657,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
                         U.d_info.Text = sprintf('lệnh %s: đang chụp...', v.cmd);
                 end
             case 'recv',     start_run(v);
-            case 'fec_on',   run.fec = 1;
+            case 'fec_on',   run.fec = 1;  if isfield(v, 'mode'), run.fec = v.mode; end
             case 'frame',    add_frame(v);
             case 'msg'
                 run.msgs{end + 1} = v.text;
@@ -760,7 +774,8 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
 
 %% ---------------- lenh g ----------------
     function r = new_run()
-        r = struct('rows', zeros(0, 7), 'fixed', zeros(0, 1), 'text', {{}}, 'clock', {{}}, 'msgs', {{}}, ...
+        r = struct('rows', zeros(0, 7), 'fixed', zeros(0, 1), 'erased', zeros(0, 1), 'ftype', {{}}, ...
+                   'text', {{}}, 'clock', {{}}, 'msgs', {{}}, ...
                    'fec', NaN, 'test', [], 'fecs', [], 'stop', [], 'level', [], 'pk_dbfs', NaN, 'clip', 0, ...
                    'pending', false, 'active', false, 'st', [], 'id', 0, 'file', '');
     end
@@ -777,7 +792,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         set_busy('g');
         if fid_fr < 0
             fid_fr = fopen(fullfile(sessdir, 'frames.csv'), 'a', 'n', 'UTF-8');
-            fprintf(fid_fr, 'time,run,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err,fixed,text\n');
+            fprintf(fid_fr, 'time,run,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err,fixed,erased,ftype,text\n');
         end
         U.f_cnt.Text = sprintf('g #%d đang chạy (rmin %d, gain_shift %d%s)', nrun, v.rmin, v.gain, repmat(', TEST', 1, v.test == 1));
         U.f_cnt.FontColor = [0 0 0];
@@ -791,12 +806,17 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
     function add_frame(v)
         if ~run.active, start_run(struct('gain', S.gain, 'rmin', S.rmin, 'test', double(v.row(5) == v.row(5)))); end
         fx = v.fixed;
-        if isnan(fx) && ~isnan(v.row(7)) && run.fec == 1, fx = v.row(7); end      % F,...: raw_err = bit kenh da sua (FEC)
-        run.rows(end + 1, :) = v.row;  run.fixed(end + 1, 1) = fx;
+        if isnan(fx) && ~isnan(v.row(7)) && run.fec >= 1, fx = v.row(7); end      % F,...: raw_err = bit kenh da sua (FEC)
+        er = NaN;  if isfield(v, 'erased'), er = v.erased; end
+        % loai khung: dong co tag / erased -> loai do; khong -> loai dang chon tren board (run.fec)
+        ft = '';  if isfield(v, 'ftype'), ft = v.ftype; end
+        if isempty(ft), ft = fec_name(run.fec); end
+        run.rows(end + 1, :) = v.row;  run.fixed(end + 1, 1) = fx;  run.erased(end + 1, 1) = er;
+        run.ftype{end + 1} = ft;
         run.text{end + 1} = v.text;  run.clock{end + 1} = datestr(now, 'HH:MM:SS');
         if fid_fr > 0
-            fprintf(fid_fr, '%s,%d,%g,%g,%g,%.2f,%g,%g,%g,%g,"%s"\n', datestr(now, 'yyyy-mm-dd HH:MM:SS'), run.id, ...
-                    v.row, fx, strrep(v.text, '"', ''''));
+            fprintf(fid_fr, '%s,%d,%g,%g,%g,%.2f,%g,%g,%g,%g,%g,%s,"%s"\n', datestr(now, 'yyyy-mm-dd HH:MM:SS'), run.id, ...
+                    v.row, fx, er, ft, strrep(v.text, '"', ''''));
         end
         dirty.frames = true;
     end
@@ -851,10 +871,10 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
     function redraw_frames()
         % binh thuong: lan g hien tai; cong don (luan phien / phat lai co bat nut): moi lan g tu khi bat
         if acc.on
-            R = [acc.rows; run.rows];  fx = [acc.fixed; run.fixed];
-            txt = [acc.text, run.text];  clk = [acc.clock, run.clock];
+            R = [acc.rows; run.rows];  fx = [acc.fixed; run.fixed];  er = [acc.erased; run.erased];
+            txt = [acc.text, run.text];  clk = [acc.clock, run.clock];  fts = [acc.ftype, run.ftype];
         else
-            R = run.rows;  fx = run.fixed;  txt = run.text;  clk = run.clock;
+            R = run.rows;  fx = run.fixed;  er = run.erased;  txt = run.text;  clk = run.clock;  fts = run.ftype;
         end
         n = size(R, 1);
         if n == 0
@@ -876,8 +896,11 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         U.f_miss.Text = sprintf('%d', C.missed);  U.f_junk.Text = sprintf('%d', C.junk);
         hf = ~isnan(fx);
         if any(hf)
-            U.f_ber.Text = sprintf('%.2f %%', 100 * sum(fx(hf)) / (1792 * nnz(hf)));
+            % bit kenh sai: FEC = bit da sua; REP2 = xoa + 2 x sua (moi xoa = 1 ban sao sai, moi bit sua = ca 2 sai)
+            chb = fx;  he = ~isnan(er);  chb(he) = er(he) + 2 * fx(he);
+            U.f_ber.Text = sprintf('%.2f %%', 100 * sum(chb(hf)) / (1792 * nnz(hf)));
             U.f_fix.Text = sprintf('%.1f / %g', mean(fx(hf)), max(fx(hf)));
+            if any(he), U.f_fix.Text = sprintf('%.0f/%g, xóa %.0f', mean(fx(hf)), max(fx(hf)), mean(er(he))); end
         elseif all(~isnan(R(:, 5)))
             U.f_ber.Text = sprintf('%.2f %%', 100 * sum(R(:, 5)) / (1768 * n));  U.f_fix.Text = '—';
         else
@@ -894,11 +917,12 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         ns = size(img, 2);
         U.imStrip.CData = img;  U.axStrip.XLim = [0.5 ns + 0.5];  U.axStrip.YLim = [0.5 1.5];
         % bang 20 khung gan nhat
-        k = max(1, n - 19):n;  T = cell(numel(k), 7);
+        k = max(1, n - 19):n;  T = cell(numel(k), 8);
         for i = 1:numel(k)
             j = k(numel(k) - i + 1);
+            fs = num2str(fx(j));  if ~isnan(er(j)), fs = sprintf('%g, xóa %g', fx(j), er(j)); end
             T(i, :) = {clk{j}, R(j, 2), ifc(R(j, 3) == 1, 'OK', 'sai'), sprintf('%+.2f', R(j, 4)), ...
-                       num2str(fx(j)), R(j, 6), txt{j}};
+                       fts{j}, fs, R(j, 6), txt{j}};
         end
         U.tbl.Data = T;
         removeStyle(U.tbl);
@@ -927,7 +951,8 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
     end
 
     function a = new_acc()
-        a = struct('on', false, 'rows', zeros(0, 7), 'fixed', zeros(0, 1), 'text', {{}}, 'clock', {{}}, ...
+        a = struct('on', false, 'rows', zeros(0, 7), 'fixed', zeros(0, 1), 'erased', zeros(0, 1), 'ftype', {{}}, ...
+                   'text', {{}}, 'clock', {{}}, ...
                    'C', struct('ok', {}, 'expected', {}, 'missed', {}, 'junk', {}, 'ok_pct', {}), 'img', {{}});
     end
 
@@ -936,6 +961,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         R = run.rows;
         [C, img] = run_view(R);
         acc.rows = [acc.rows; R];  acc.fixed = [acc.fixed; run.fixed];
+        acc.erased = [acc.erased; run.erased];  acc.ftype = [acc.ftype, run.ftype];
         acc.text = [acc.text, run.text];  acc.clock = [acc.clock, run.clock];
         acc.C(end + 1) = C;
         if ~isempty(acc.img), acc.img{end + 1} = ones(1, 1, 3); end          % vach trang giua hai lan g
@@ -945,7 +971,8 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         altr(end + 1) = struct('k', numel(altr) + 1, 't', toc(alt.t0), 'n', size(R, 1), 'ok', nnz(ok), 'cfo_g', cg, ...
                                'file', '', 't_d', NaN, 'snr', NaN, 'cfo_d', NaN);
         % cac khung da nam trong acc -> bo khoi run (khong dem hai lan khi ve); run.pk_dbfs / level giu lai
-        run.rows = zeros(0, 7);  run.fixed = zeros(0, 1);  run.text = {};  run.clock = {};
+        run.rows = zeros(0, 7);  run.fixed = zeros(0, 1);  run.erased = zeros(0, 1);  run.ftype = {};
+        run.text = {};  run.clock = {};
         redraw_rounds();
     end
 
@@ -1345,11 +1372,17 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
                     y = repmat(yp(:), 16, 1);  dsc = 'vòng thăm dò (make_probe) x16';  loop = true;
                 otherwise
                     if strcmp(mode, 'test')
-                        if U.p_fec.Value, pl = ofdm_fec_payloads('test', U.p_nfr.Value, P);
-                        else, pl = ofdm_test_payloads(U.p_nfr.Value, P); end
+                        switch U.p_fec.Value
+                            case 2, pl = ofdm_rep2_payloads('test', U.p_nfr.Value, P);
+                            case 1, pl = ofdm_fec_payloads('test', U.p_nfr.Value, P);
+                            otherwise, pl = ofdm_test_payloads(U.p_nfr.Value, P);
+                        end
                     else
-                        if U.p_fec.Value, pl = ofdm_fec_payloads('text', U.p_txt.Value, P);
-                        else, pl = ofdm_text_to_payloads(U.p_txt.Value, P); end
+                        switch U.p_fec.Value
+                            case 2, pl = ofdm_rep2_payloads('text', U.p_txt.Value, P);
+                            case 1, pl = ofdm_fec_payloads('text', U.p_txt.Value, P);
+                            otherwise, pl = ofdm_text_to_payloads(U.p_txt.Value, P);
+                        end
                     end
                     St = struct('fc', P.fc, 'amp', A, 'gap_ms', U.p_gap.Value, 'preroll_ms', 300, ...
                                 'papr_clip_db', U.p_clip.Value, 'repeat', 1);
@@ -1432,13 +1465,13 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         setst(U.st_cfo, sprintf('CFO %+.2f', S.cfo), grey);
         setst(U.st_sync, sprintf('sync %g', S.sync), grey);
         setst(U.st_agc, ['AGC ' onoff(S.agc)], ifc(S.agc == 1, orange, green));
-        setst(U.st_fec, ['FEC ' onoff(S.fec)], ifc(S.fec == 1, green, orange));
+        setst(U.st_fec, fec_name(S.fec, true), ifc(S.fec == 1 || S.fec == 2, green, orange));
         setst(U.st_test, ['test ' onoff(S.test)], ifc(S.test == 1, green, grey));
         setst(U.st_nb, ['nb ' onoff(S.nb)], ifc(S.nb == 1, green, orange));
         setst(U.st_ltf, sprintf('ltf %g', S.ltf), ifc(S.ltf == 0, green, orange));
         setst(U.st_ch, ['kênh ' ifc(isempty(S.ch), '?', S.ch)], ifc(strcmp(S.ch, 'R'), orange, green));
         setst(U.st_verbose, ['verbose ' onoff(S.verbose)], grey);
-        U.cb_agc.Value = S.agc == 1;  U.cb_fec.Value = S.fec == 1;  U.cb_test.Value = S.test == 1;
+        U.cb_agc.Value = S.agc == 1;  if any(S.fec == [0 1 2]), U.cb_fec.Value = S.fec; end,  U.cb_test.Value = S.test == 1;
         U.cb_nb.Value = S.nb == 1;  U.cb_v.Value = S.verbose == 1;
         if any(S.ltf == [0 4 8]), U.dd_ltf.Value = sprintf('%d', S.ltf); end
         if ~isempty(S.ch), U.dd_ch.Value = S.ch; end
@@ -1530,3 +1563,14 @@ nok = sum(t > 127 & t ~= 65533);  nbad = sum(t == 65533);
 if nok == 0 || nbad > 6 || nbad > nok || numel(t) >= numel(s), return; end
 s = t(:).';  fixed = true;
 end
+
+function s = fec_name(f, long)
+% loai khung theo so fec cua app: 0 khong ma, 1 FEC, 2 REP2 (rev 3.9)
+if nargin < 2, long = false; end
+if isnan(f), s = ifc_s(long, 'FEC ?', '?');
+elseif f == 2, s = 'REP2';  if long, s = 'FEC REP2'; end
+elseif f == 1, s = 'FEC';   if long, s = 'FEC ON'; end
+else,          s = ifc_s(long, 'FEC off', 'không mã');
+end
+end
+function s = ifc_s(c, a, b), if c, s = a; else, s = b; end, end

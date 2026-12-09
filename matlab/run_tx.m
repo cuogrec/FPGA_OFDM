@@ -11,7 +11,9 @@ P = ofdm_params();
 S.mode        = 'text';        % 'text' van ban | 'test' khung thu (dem bit loi) | 'tone' | 'sweep'
                                % | 'probe' vong tham do kenh 4 s (make_probe: tone + 6 chirp + 1 khung OFDM)
                                %   -> phan tich bang lake_channel; phat lap S.loop vong LIEN TUC (Inf = mai)
-S.fec         = true;         % true = ma chap 1/2 + xen ke (board: lenh e). Van ban 106 byte/khung
+S.fec         = true;          % true = ma chap 1/2 + xen ke (board: lenh e -> "FEC ON"). Van ban 106 byte/khung
+                               % 'rep2' = ma 1/2 + lap x2 theo tan so (ben vung, board rev 3.9: e -> "FEC REP2"),
+                               %   van ban 50 byte/khung; false = khong ma (219 byte/khung)
 S.test_frames = 50;            % so khung moi lan phat o che do 'test' (seq 0..49, toi da 256)
 S.text        = 'Hello ZCU104! Thu nghiem OFDM thuy am 33khz, WICOMLAB E715 NGAY 18/11/2026. Có những mối quan hệ kết thúc không phải vì hết yêu, mà vì yêu đến đâu cũng không thể có 1 cái kết. Đau nhất là lúc phải tự tay buông người mình vẫn còn thương trong khi trái tim mình van xin được ở lại. Mình biết chấm dứt là đúng nhưng trong lòng chẳng có gì là nhẹ nhõm cả. Chỉ là từ hôm đó mỗi ngày đều phải học cách sống tiếp với 1 người mình vẫn còn yêu';
 S.repeat      = 3;             % so lan lap lai toan bo ban tin
@@ -22,6 +24,8 @@ S.gap_ms      = 50;            % khoang lang giua cac khung (ms). A8 12/11: 150/
 S.preroll_ms  = 300;           % im lang dau file (card am thanh khoi dong)
 S.amp         = 1;           % bien do dinh (0..1 full scale). Tang dan neu thu yeu
 S.papr_clip_db= Inf;           % cat dinh baseband, vd 8 (dB tren RMS); Inf = tat
+S.rep2_clip_db= 7;            % cat dinh dung khi S.fec = 'rep2' (thay S.papr_clip_db); [] = theo S.papr_clip_db.
+                               %   7 dB: ben_results/peak (cung bien do dinh, kenh ho / be)
 S.fc          = P.fc;          % song mang - FPGA co dinh 33 kHz, chi doi de thu nghiem
 S.tone_s      = 10;            % thoi luong che do 'tone' / 'sweep' (s)
 S.sweep_hz    = [25000 41000]; % dai quet cho 'sweep'
@@ -40,20 +44,31 @@ S.selftest    = true;          % giai lai tin hieu vua tao (co nhieu + da duong)
 S.selftest_snr= 30;            % dB (kenh 4 tia khac nghiet; chua co FEC nen 1 bit loi = CRC loi)
 
 %% ---------------- TAO TIN HIEU ----------------
+% loai khung: 0 khong ma, 1 FEC R = 1/2, 2 rep2 (R = 1/2 + lap x2 theo tan so)
+if ischar(S.fec) || isstring(S.fec)
+    assert(strcmpi(S.fec, 'rep2'), 'S.fec = true | false | ''rep2''');
+    ftype = 2;
+else
+    ftype = double(logical(S.fec));
+end
+if ftype == 2 && isfield(S, 'rep2_clip_db') && ~isempty(S.rep2_clip_db), S.papr_clip_db = S.rep2_clip_db; end
 switch S.mode
     case 'text'
-        if S.fec, [pl, plinfo] = ofdm_fec_payloads('text', S.text, P);
-        else,     pl = ofdm_text_to_payloads(S.text, P); end
+        if ftype == 2,     [pl, plinfo] = ofdm_rep2_payloads('text', S.text, P);
+        elseif ftype == 1, [pl, plinfo] = ofdm_fec_payloads('text', S.text, P);
+        else,              pl = ofdm_text_to_payloads(S.text, P); end
         [y, info] = ofdm_tx_signal(pl, P, S);
         fprintf('Van ban %d byte -> %d khung x %d lan = %d khung, %.2f s, khung %.0f ms, PAPR %.1f dB\n', ...
             numel(unicode2native(S.text, 'UTF-8')), size(pl,1), S.repeat, info.nframes, ...
             info.duration, info.frame_ms, info.papr_db);
     case 'test'
-        if S.fec, [pl, plinfo] = ofdm_fec_payloads('test', S.test_frames, P);
-        else,     pl = ofdm_test_payloads(S.test_frames, P); end
+        if ftype == 2,     [pl, plinfo] = ofdm_rep2_payloads('test', S.test_frames, P);
+        elseif ftype == 1, [pl, plinfo] = ofdm_fec_payloads('test', S.test_frames, P);
+        else,              pl = ofdm_test_payloads(S.test_frames, P); end
         [y, info] = ofdm_tx_signal(pl, P, S);
+        bhint = {'', ', e -> FEC ON', ', e -> FEC REP2 (rev 3.9)'};
         fprintf('Khung thu nghiem: %d khung x %d lan = %d khung, %.2f s (board: k%s roi g)\n', ...
-            size(pl,1), S.repeat, info.nframes, info.duration, repmat(', e', 1, S.fec));
+            size(pl,1), S.repeat, info.nframes, info.duration, bhint{ftype + 1});
     case {'tone', 'sweep'}
         y = ofdm_tone(P, S);
         fprintf('%s, %.1f s, bien do %.2f\n', S.mode, S.tone_s, S.amp);
@@ -72,22 +87,26 @@ if S.save_wav
 end
 
 %% ---------------- TU KIEM TRA ----------------
-if S.selftest && strcmp(S.mode, 'text') && S.fec
+if S.selftest && strcmp(S.mode, 'text') && ftype > 0
     ch = zeros(round(2e-3*P.fs),1); ch([1 37 90 150]) = [1 0.5 -0.3 0.15];
     r  = conv(y, ch);  r = r(1:numel(y));
     pw = mean(r(r ~= 0).^2);
     r  = r + sqrt(pw / 10^(S.selftest_snr/10) * (P.fs/2) / 4000) * randn(size(r));
-    res = ofdm_rx_ref(r, P, 'passband');
+    res = ofdm_rx_ref(r, P, 'passband', struct('fec', ftype));    % giai nhu app (ofdm_frame_decode)
     nok = 0;  nfix = zeros(1, numel(res));  u8 = uint8([]);
     for k = 1:numel(res)
-        [q, ok, nfix(k)] = ofdm_fec_unframe(res(k).bytes);
-        nok = nok + ok;
-        if ok && k <= size(pl, 1), u8 = [u8, q(4:3+min(q(3),106))]; end %#ok<AGROW>
+        nfix(k) = res(k).fixed;
+        nok = nok + res(k).crc_ok;
+        if res(k).crc_ok && k <= size(pl, 1)
+            g = ofdm_frame_decode(res(k).bytes, ftype);  u8 = [u8, g.info(4:3 + g.len)]; %#ok<AGROW>
+        end
     end
     % ghep BYTE truoc roi moi giai UTF-8: mot chu co dau co the bi cat giua hai khung
     try, txt = native2unicode(u8, 'UTF-8'); catch, txt = char(u8); end
-    fprintf('Tu kiem tra FEC (SNR %g dB, 4 tia): %d khung, CRC OK %d, bit kenh da sua/khung: %s\n', ...
-        S.selftest_snr, numel(res), nok, mat2str(nfix));
+    tname = {'', 'FEC', 'REP2'};
+    fprintf('Tu kiem tra %s (SNR %g dB, 4 tia): %d khung, CRC OK %d, bit kenh da sua/khung: %s\n', ...
+        tname{ftype + 1}, S.selftest_snr, numel(res), nok, mat2str(nfix));
+    if ftype == 2, fprintf('  bit ma bi xoa/khung: %s\n', mat2str([res.erased])); end
     if ~isempty(txt), fprintf('  -> "%s"\n', txt); end
 elseif S.selftest && strcmp(S.mode, 'text')
     ch = zeros(round(2e-3*P.fs),1); ch([1 37 90 150]) = [1 0.5 -0.3 0.15];   % kenh xo nuoc gia lap

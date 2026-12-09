@@ -67,12 +67,12 @@ H3 = classify_frames([], PER * 1000);  H3.peak_dbfs = NaN;  H3.gain = NaN;  H3.c
 devid = [];  metaf = fullfile(here, 'probe_meta.mat');
 
 try
-    st = board_status(T.port);
+    st = board_status(T.port, 'dir', T.dir);           % helper ghi session.log vao T.dir (khong vao matlab/data)
     if isnan(st.agc), error('App tren board chua co tu dong muc: nap app rev 3.8.'); end
     if ~isnan(st.ltf) && st.ltf ~= 0, rx_log('f', 'value', 0, 'port', T.port, 'dir', T.dir); end
-    board_ensure(T.port, 'fec',  'e', 1);
-    board_ensure(T.port, 'test', 'k', 1);
-    set_fixed_level(T.port, T.gain, RMIN);
+    board_ensure(T.port, 'fec',  'e', 1, 'dir', T.dir);   % rev 3.9: e quay vong 0/1/2, board_ensure go den khi = 1
+    board_ensure(T.port, 'test', 'k', 1, 'dir', T.dir);
+    set_fixed_level(T.port, T.gain, RMIN, 'dir', T.dir);
 catch err
     E{end + 1} = sprintf('Chuan bi board: %s', err.message);
     fprintf(2, '%s\n', E{end});
