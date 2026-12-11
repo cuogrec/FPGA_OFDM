@@ -38,6 +38,11 @@ sv_log $log "run_xsim2: Vivado [version -short], part $OPT(part), cases $OPT(cas
 set CASES {
     {A1_tone      A  tb_ddc_ip       A1_tone      {sp 16 lead 120}}
     {A2_ofdm      A  tb_ddc_ip       A2_ofdm      {sp 16 lead 1440}}
+    {B1_atan      B  tb_cordic_ip    B1_atan      {mode atan gap 4}}
+    {B2_p20       B  tb_cordic_ip    B2_p20       {mode rot gap 0}}
+    {B2_m50       B  tb_cordic_ip    B2_m50       {mode rot gap 0}}
+    {B3_p20       B  tb_sync_rot     B3_p20       {sp 16 thr 180 rmin 4000 nb_off 0}}
+    {B3_m50       B  tb_sync_rot     B3_m50       {sp 16 thr 180 rmin 4000 nb_off 0}}
 }
 set sel {}
 foreach c $CASES {
@@ -64,7 +69,8 @@ set PDIR [file join $BDIR proj]
 set XDIR [file join $PDIR xsim2.sim sim_1 behav xsim]
 set IP_INST {dds_lo mix fir_dec bb_split cfo_atan cfo_rot}
 set ext [expr {$::SV_WIN ? ".bat" : ".sh"}]
-proc have_snap {tb} { global XDIR; return [file exists [file join $XDIR xsim.dir ${tb}_behav]] }
+set SNAP [file join $BDIR snap]                ;# snapshots are copied here (launch_simulation wipes $XDIR)
+proc have_snap {tb} { global SNAP; return [file exists [file join $SNAP ${tb}_behav]] }
 set need 0
 foreach tb $TBS { if {!$OPT(reuse) || ![have_snap $tb]} { set need 1 } }
 if {$need} {
@@ -111,21 +117,31 @@ if {$need} {
                 sv_log $log "ERROR in $step ($tb):\n[join [sv_grep {ERROR} $out] \n]"; close $log; error "$step failed"
             }
         }
+        file mkdir $SNAP
+        file delete -force [file join $SNAP ${tb}_behav]
+        file copy -force [file join $XDIR xsim.dir ${tb}_behav] $SNAP
+        foreach f [glob -nocomplain -directory $XDIR *.mif *.coe] { file copy -force $f $SNAP }
         sv_log $log "compile + elaborate OK: snapshot ${tb}_behav"
     }
     close_project
     sv_log $log "project / IP / compile: [sv_mmss [expr {[clock seconds] - $t0}]]"
-} else { sv_log $log "reuse: snapshots in $XDIR" }
+} else { sv_log $log "reuse: snapshots in $SNAP" }
 
 # ---- 3. simulate -------------------------------------------------------------------------------
 proc run_case {name tb targs} {
-    global XDIR BDIR WDIR log
+    global SNAP BDIR WDIR log
     set od [file join $BDIR out $name]
     file delete -force $od; file mkdir $od
-    foreach f [glob -nocomplain -directory $XDIR *.mif *.coe] { file copy -force $f $od }
+    foreach f [glob -nocomplain -directory $SNAP *.mif *.coe] { file copy -force $f $od }
     set fh [open [file join $od tb_args.txt] w]
     puts $fh "vec [file join $BDIR vec $name]"; puts $fh "out $od"
     foreach {k v} $targs { puts $fh "$k $v" }
+    # true n0 of the vector (marker "n0 that"), from meta.json written by xsim2_vec.py
+    set mf [file join $BDIR vec $name meta.json]
+    if {[file exists $mf]} {
+        set mh [open $mf r]; set mj [read $mh]; close $mh
+        if {[regexp {"n0_true":\s*(\d+)} $mj -> n0t]} { puts $fh "n0ref $n0t" }
+    }
     close $fh
     set fh [open [file join $od run.tcl] w]
     puts $fh "source [list [file join $::SV_HERE waves wave_xsim2.tcl]]"
@@ -146,7 +162,7 @@ proc run_case {name tb targs} {
     puts $fh "quit"
     close $fh
     file mkdir [file join $od xsim.dir]
-    file copy -force [file join $XDIR xsim.dir ${tb}_behav] [file join $od xsim.dir]
+    file copy -force [file join $SNAP ${tb}_behav] [file join $od xsim.dir]
     set t0 [clock seconds]
     lassign [sv_exec $od [concat [sv_tool xsim] ${tb}_behav -tclbatch run.tcl -wdb $name.wdb -log xsim.log]] rc out
     set el [expr {[clock seconds] - $t0}]

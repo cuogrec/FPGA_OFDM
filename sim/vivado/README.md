@@ -227,19 +227,23 @@ sim\vivado\open_wave.bat A1_tone           # mở .wdb + .wcfg trong Vivado GUI
 |---|---|
 | `run_xsim2.tcl` | vector (`py/xsim2_vec.py`, Python của Vivado) → project `build/xsim2/proj` với IP `dds_lo mix fir_dec bb_split cfo_atan cfo_rot` (cấu hình từ `tcl/ofdm33_rx_bd.tcl`, kiểm nghiêm như `run_chain`) + `rtl/ofdm_sync_sc.v` → snapshot `<tb>_behav` (debug typical) → mỗi ca một xsim trong `build/xsim2/out/<ca>/` → `py/fig_xsim2.py` |
 | `tb/tb_ddc_ip.v` | phần A: x16 → mix × dds_lo → fir_dec → bb_split (IP thật) |
+| `tb/tb_cordic_ip.v` | phần B1/B2: cfo_atan (translate) hoặc cfo_rot (rotate), từng mẫu một, ghi trễ |
+| `tb/tb_sync_rot.v` | phần B3/C: `rtl/ofdm_sync_sc.v` + cfo_atan + cfo_rot như block design; đầu vào băng gốc 8 kHz (`bb.hex`); log độ đo, sự kiện khung, cart/phase/rot |
 | `waves/wave_xsim2.tcl` | `wv_make2`: như `wv_make` + marker + khung zoom |
 | `waves/wave_<tb>.tcl` | nhóm tín hiệu (`WAVE`), tín hiệu ghi VCD (`VCD`), marker (`MARK`: thanh ghi `mk_*` của testbench ghi `$time`), zoom (`ZOOM`) |
-| `py/xsim2_vec.py` | kích thích từng ca (A: tone 33,25 kHz; đoạn khung OFDM từ `sim/mc/mc_chain.py`) |
+| `py/xsim2_vec.py` | kích thích từng ca (A: tone 33,25 kHz, đoạn khung OFDM từ `sim/mc/mc_chain.py`; B: vectơ góc, âm có CFO + pha bù kiểu RTL, khung có CFO qua DDC bit-exact `sim/mc/rtl_model.ddc_ip`) |
 | `py/fig_xsim2.py` | đọc VCD + log của testbench → PASS/FAIL, `results/xsim2_<phần>.txt/.json`, hình `fig_thesis/xsim2_*.png` (cần matplotlib: Python ngoài Vivado; đặt `OFDM_PYPLOT` nếu `python` trong PATH không có matplotlib) |
 | `open_wave.tcl`, `open_wave.bat` | mở `build/xsim2/out/<ca>/<ca>.wdb` + `wcfg/xsim2_<ca>.wcfg` trong Vivado GUI (`xsim -gui` bị crash trên máy này, xem trên) |
 | `wcfg/xsim2_<ca>.wcfg` | tạo lại mỗi lần chạy; commit được |
+| `build/xsim2/snap/` | snapshot đã elaborate của từng testbench (`launch_simulation` của tb sau xóa thư mục `xsim` của tb trước) |
 | `fig_thesis/` | hình cho quyển (PNG 300 dpi, rộng 15 cm) |
 
-Các file `.wdb` và `.vcd` (0,8–3,5 MB mỗi ca ở phần A) nằm trong `build/xsim2/out/<ca>/`, đã bị bỏ qua
+Các file `.wdb` và `.vcd` (0,1–3,5 MB mỗi ca ở phần A/B) nằm trong `build/xsim2/out/<ca>/`, đã bị bỏ qua
 bởi `.gitignore` (`**/build/`). Muốn tạo lại thì chạy lại lệnh `run_xsim2.tcl` của phần tương ứng.
 
 **Thời gian mô phỏng.** Mẫu vào cách nhau `sp` chu kỳ 100 MHz (phần A: 16; 1 mẫu ADC = 160 ns,
-1 mẫu băng gốc = 1,92 µs thời gian mô phỏng). Hình trong `fig_thesis/` quy trục về thời gian thực
+1 mẫu băng gốc = 1,92 µs thời gian mô phỏng; B3/C: 16 chu kỳ = 160 ns mỗi mẫu băng gốc; B1/B2: một
+vectơ mỗi khi CORDIC trả kết quả, ≈ 28 chu kỳ). Hình trong `fig_thesis/` quy trục về thời gian thực
 hoặc chỉ số mẫu. Trên GUI, trục là thời gian mô phỏng.
 
 ### Chụp ảnh GUI
@@ -256,3 +260,7 @@ hoặc chỉ số mẫu. Trên GUI, trục là thời gian mô phỏng.
 |---|---|---|---|
 | `xsim_gui_A1_tone.png` | A1_tone | 17,2–36,2 µs | nhóm 2–5; marker "tin hieu vao" 20,175 µs, "mau ra dau co tin hieu" 22,175 µs, "on dinh (72 he so)" 31,775 µs |
 | `xsim_gui_A2_ofdm.png` | A2_ofdm | Zoom Fit (0–1,4 ms) hoặc 228–247 µs | nhóm 2, 4, 5 |
+| `xsim_gui_B1_atan.png` | B1_atan | 0,315–2,915 µs | nhóm 2–3; marker "vao dau" 0,415 µs, "ra dau" 0,635 µs (22 clk) |
+| `xsim_gui_B2_p20.png` | B2_p20 | Zoom Fit (0–610 µs) | nhóm 4–5: I/Q vào hình sin, phase răng cưa, I/Q ra phẳng |
+| `xsim_gui_B3_p20.png` | B3_p20 | 89–199 µs | nhóm 3–5; marker "n0 that" 129,1 µs, "d1"/"d2" (thời điểm tính độ đo), "kich hoat", "CFO", "xuat LTF"; cfo_phase = 2655 |
+| `xsim_gui_B3_m50.png` | B3_m50 | 89–199 µs | như B3_p20; cfo_phase = −6554 |

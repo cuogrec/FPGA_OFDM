@@ -1,0 +1,54 @@
+xsim2 B -- CORDIC IP: cfo_atan (translate) and cfo_rot (rotate), configuration from tcl/ofdm33_rx_bd.tcl
+
+B1 cfo_atan: 64 vectors = 16 angles k*22.5 deg x amplitudes [8191, 4096, 1024, 128] (input fix16_14, x/y in [15:0]/[31:16])
+  latency 22..22 clocks (s_axis handshake -> m_axis_dout_tvalid), Word_Serial
+  phase error vs atan2 (LSB, 2^13 = pi; 1 LSB = 0.0220 deg):
+    A =  8191: max |e| 1.00 LSB (0.0220 deg), rms 0.74, mean -0.62 LSB; |out|/|in| = 1.1644 (sd 0.0000)
+    A =  4096: max |e| 1.23 LSB (0.0269 deg), rms 0.87, mean -0.62 LSB; |out|/|in| = 1.1644 (sd 0.0000)
+    A =  1024: max |e| 1.00 LSB (0.0220 deg), rms 0.51, mean -0.38 LSB; |out|/|in| = 1.1641 (sd 0.0001)
+    A =   128: max |e| 2.00 LSB (0.0439 deg), rms 1.01, mean -0.12 LSB; |out|/|in| = 1.1645 (sd 0.0027)
+  difference to the behavioural model int(atan2/pi*8192) (ref_model.cordic_atan): max 2 LSB
+  magnitude word / |input| (A >= 1024) = 1.1643 = 1.6468 / 1.4144 (1.6468/sqrt(2) = 1.1645); the expected
+  1.647 is NOT seen in the output word as read with the input scaling: deviation reported as measured;
+  ofdm_sync_sc only uses the phase field [31:16], so the magnitude scaling has no effect on the link.
+PASS B1 angle error <= 2 LSB: max |e| = 2.00 LSB (0.0439 deg) over 64 vectors
+
+B2 B2_p20: cfo_rot, tone A=6000, CFO +20 Hz, 2176 samples, compensation phase inc -10486 (2^21 = pi)
+  latency 25..25 clocks, one sample every 28 clocks (gap 0)
+  CFO from the phase slope: input +20.000 Hz -> output -0.0005 Hz
+  residual phase (output - phi0): rms 0.00067 rad (0.038 deg), max |.| 0.00123 rad (0.071 deg)
+  |out|/|in| mean 0.99990, min 0.99979, max 1.00000 (Embedded_Multiplier scale compensation)
+  difference to the float rotation by the same phase input: rms 0.83 LSB, max 1.48 LSB
+PASS B2 B2_p20 residual CFO: output CFO -0.0005 Hz (input +20.00 Hz), residual phase rms 6.71e-04 rad
+
+B2 B2_m50: cfo_rot, tone A=6000, CFO -50 Hz, 2176 samples, compensation phase inc 26214 (2^21 = pi)
+  latency 25..25 clocks, one sample every 28 clocks (gap 0)
+  CFO from the phase slope: input -50.000 Hz -> output -0.0008 Hz
+  residual phase (output - phi0): rms 0.00097 rad (0.056 deg), max |.| 0.00176 rad (0.101 deg)
+  |out|/|in| mean 0.99990, min 0.99980, max 1.00000 (Embedded_Multiplier scale compensation)
+  difference to the float rotation by the same phase input: rms 0.83 LSB, max 1.41 LSB
+PASS B2 B2_m50 residual CFO: output CFO -0.0008 Hz (input -50.00 Hz), residual phase rms 9.69e-04 rad
+
+B3 B3_p20: ofdm_sync_sc (RTL) + cfo_atan + cfo_rot (IP); frame, CFO +20 Hz, SNR 25 dB; thr 180, rmin 4000, nb_off 0
+  frames detected: XSim 1, bit-exact model 1
+  XSim : d1 747 d2 838 n0 800 cfo_phase 2655 (atan input 3790,6148, magnitude 8410)
+  model: d1 747 d2 838 n0 800 atan input 3790,6148; behavioural atan 2655 (IP - model = +0 LSB)
+  cart (2176 samples) equal to the model: True; phase channel equal to the model fed with the IP cfo_phase: True
+  CFO: set +20.00 Hz, estimated cfo_phase 2655 x 0.00763 Hz = +20.256 Hz (error +0.256 Hz); n0 800 vs noiseless 801
+  cfo_rot output vs float rotation of the same cart/phase: rms 0.83 LSB, max 1.57 LSB
+  constellation (16 x 56 data subcarriers, LTF equalisation): EVM before 1.5 dB, after -9.7 dB; residual CFO from the symbol phase drift -0.259 Hz
+  (CRLB-like spread of the SC estimate at this SNR: fs/(2 pi L) / sqrt(L * SNR) = 0.14 Hz rms; ofdm_eq_ctrl uses only the LTF, no pilot phase tracking, so a residual CFO rotates late symbols)
+PASS B3 B3_p20 same decisions as the bit-exact model: d1/d2/n0, atan input and 2176 cart/phase words identical (atan: IP +0 LSB vs behavioural)
+PASS B3 B3_p20 CFO estimate: estimated +20.256 Hz vs set +20.0 Hz (|error| < 1 Hz); EVM before/after 1.5/-9.7 dB
+
+B3 B3_m50: ofdm_sync_sc (RTL) + cfo_atan + cfo_rot (IP); frame, CFO -50 Hz, SNR 25 dB; thr 180, rmin 4000, nb_off 0
+  frames detected: XSim 1, bit-exact model 1
+  XSim : d1 747 d2 839 n0 801 cfo_phase -6554 (atan input -7914,-5750, magnitude 11391)
+  model: d1 747 d2 839 n0 801 atan input -7914,-5750; behavioural atan -6553 (IP - model = -1 LSB)
+  cart (2176 samples) equal to the model: True; phase channel equal to the model fed with the IP cfo_phase: True
+  CFO: set -50.00 Hz, estimated cfo_phase -6554 x 0.00763 Hz = -50.003 Hz (error -0.003 Hz); n0 801 vs noiseless 801
+  cfo_rot output vs float rotation of the same cart/phase: rms 0.83 LSB, max 1.62 LSB
+  constellation (16 x 56 data subcarriers, LTF equalisation): EVM before -3.4 dB, after -21.5 dB; residual CFO from the symbol phase drift +0.004 Hz
+  (CRLB-like spread of the SC estimate at this SNR: fs/(2 pi L) / sqrt(L * SNR) = 0.14 Hz rms; ofdm_eq_ctrl uses only the LTF, no pilot phase tracking, so a residual CFO rotates late symbols)
+PASS B3 B3_m50 same decisions as the bit-exact model: d1/d2/n0, atan input and 2176 cart/phase words identical (atan: IP -1 LSB vs behavioural)
+PASS B3 B3_m50 CFO estimate: estimated -50.003 Hz vs set -50.0 Hz (|error| < 1 Hz); EVM before/after -3.4/-21.5 dB

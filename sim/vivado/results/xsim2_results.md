@@ -68,3 +68,74 @@ A1 15 s; A2 36 s; vẽ hình ≈ 10 s. Tổng lần chạy đầu ≈ 1 phút 50
 |---|---|---|---|
 | `Images/xsim_gui_A1_tone.png` | `sim\vivado\open_wave.bat A1_tone` | 17,2–36,2 µs (zoom đặt sẵn, bắt đầu 3 µs trước marker "tin hieu vao") | nhóm 2–5: x_in, LO cos/sin, mix I/Q (analog), `bb_tvalid`, bb I/Q giữ mẫu; 4 marker: tín hiệu vào 20,175 µs, mẫu ra đầu có tín hiệu 22,175 µs, ổn định 31,775 µs |
 | `Images/xsim_gui_A2_ofdm.png` | `sim\vivado\open_wave.bat A2_ofdm` | toàn bộ (Zoom Fit, 0–1,4 ms); hoặc 228–247 µs quanh đầu preamble | nhóm 2, 4, 5 |
+
+## Phần B: CORDIC (cfo_atan dịch, cfo_rot quay) và bù CFO trong ofdm_sync_sc
+
+Testbench `tb/tb_cordic_ip.v` (B1, B2) dùng hai IP thật `cfo_atan` (Translate, Word_Serial, đầu vào
+SignedFraction 16 bit 2¹⁴ = 1, pha Scaled_Radians 2¹³ = π, không bù hệ số) và `cfo_rot` (Rotate,
+Word_Serial, bù hệ số bằng Embedded_Multiplier). Cấu hình lấy từ `tcl/ofdm33_rx_bd.tcl`.
+Testbench `tb/tb_sync_rot.v` (B3, dùng lại cho phần C) nối `rtl/ofdm_sync_sc.v` với hai IP như trong
+block design. Đầu vào là băng gốc 8 kHz, sinh bằng mô hình DDC bit-exact (`sim/mc/rtl_model.ddc_ip`)
+từ khung của link. CFO là dịch tần thuần trên tín hiệu giải tích ở dải thông. Chạy:
+`vivado -mode batch -source sim/vivado/run_xsim2.tcl -tclargs part B`.
+
+| Ca | Kích thích | Tham số tb |
+|---|---|---|
+| B1_atan | 16 góc k·22,5° × biên độ 8191, 4096, 1024, 128 (64 vectơ) | mode atan, gap 4 |
+| B2_p20 / B2_m50 | âm 6000·e^{j(2πΔf n/8000 + 0,3)}, Δf = +20 / −50 Hz, 2176 mẫu; kênh phase = pha bù tính như ofdm_sync_sc (inc = round(−Δf/8000·2²²), 2²¹ = π, >> 8, cắt 14 bit) | mode rot, gap 0 |
+| B3_p20 / B3_m50 | khung OFDM, CFO +20 / −50 Hz, SNR trong băng 25 dB, ADC −6 dBFS → DDC bit-exact | sp 16, thr 180, rmin 4000, nb on |
+
+### Tự kiểm (PASS/FAIL)
+
+| Tiêu chí | Kết quả |
+|---|---|
+| B1: sai số pha ≤ 2 LSB | PASS, max 2,00 LSB (0,044°) ở A = 128; max 1,0–1,2 LSB với A ≥ 1024 |
+| B2: CFO dư ở đầu ra < 0,05 Hz và pha dư rms < 0,01 rad | PASS, +20 Hz → −0,0005 Hz, rms 6,7·10⁻⁴ rad; −50 Hz → −0,0008 Hz, rms 9,7·10⁻⁴ rad |
+| B3: d1/d2/n0, đầu vào atan và 2176 từ cart/phase trùng mô hình bit-exact | PASS cả hai ca |
+| B3: CFO ước lượng sai < 1 Hz | PASS, +20,256 Hz (đặt +20) và −50,003 Hz (đặt −50) |
+
+### Số liệu
+
+* **cfo_atan (B1):** trễ 22 chu kỳ (220 ns ở 100 MHz) từ bắt tay đầu vào tới `m_axis_dout_tvalid`.
+  Sai số pha so với atan2 lệch âm trung bình −0,4…−0,6 LSB (Round_Mode = Truncate). So với mô hình hành vi
+  `int(atan2/π·8192)` của `ref_model.cordic_atan` lệch tối đa 2 LSB, nên mô hình đó chỉ gần đúng.
+* **Biên độ cfo_atan (sai khác so với dự kiến):** từ magnitude chia \|v\| (cùng thang 2¹⁴ = 1) ra
+  **1,1643**, không phải 1,6468. 1,1643 = 1,6468/√2. Số này được ghi đúng như đo, chưa giải thích. RTL
+  chỉ dùng trường pha [31:16], nên không ảnh hưởng tới link.
+* **cfo_rot (B2):** trễ 25 chu kỳ, thông lượng 1 mẫu/28 chu kỳ (Word_Serial). Ở 8 kHz có 12 500 chu kỳ
+  cho mỗi mẫu, dư rất nhiều. \|out\|/\|in\| = 0,9999 (0,99979–1,00000), tức hệ số CORDIC đã được bù.
+  So với phép quay số thực bằng đúng pha đầu vào: rms 0,83 LSB, max 1,5 LSB.
+* **Pha dư (B2):** độ dốc pha mở cuộn giảm từ +20,000 Hz xuống −0,0005 Hz và từ −50,000 Hz xuống
+  −0,0008 Hz. Pha dư sau 2176 mẫu (272 ms) trôi tuyến tính tới −0,07° (+20 Hz) và −0,10° (−50 Hz). Lý do
+  là inc được làm tròn về lưới 2²¹ = π và pha bị cắt 8 bit; độ lớn tương đương sai số tần dưới 0,001 Hz.
+* **B3, đồng bộ + bù:**
+  * +20 Hz: d1 747, d2 838 (plateau 92 mẫu), n0 = 800. Mô hình không nhiễu cho n0 = 801, lệch 1 mẫu.
+    cfo_phase = 2655, Δf = 2655 × 0,00763 = **+20,26 Hz**.
+  * −50 Hz: d1 747, d2 839, n0 = 801 (đúng). cfo_phase = −6554, Δf = **−50,00 Hz**. Ở ca này cfo_atan
+    của IP lệch −1 LSB so với atan hành vi. Kênh phase vẫn trùng mô hình khi mô hình dùng cfo_phase
+    của IP.
+  * Độ trải lý thuyết của ước lượng Schmidl–Cox ở 25 dB là fs/(2πL)/√(L·SNR) ≈ 0,14 Hz rms, nên sai
+    0,26 Hz nằm trong khoảng 2σ.
+* **Chòm sao (B3, 16 ký hiệu × 56 sóng mang dữ liệu, cân bằng bằng LTF):**
+  * Trước bù, +20 Hz quay 2,5 rad mỗi ký hiệu nên EVM là +1,5 dB (mất hoàn toàn); −50 Hz ra −3,4 dB.
+  * Sau bù: −50 Hz đạt **−21,5 dB**; +20 Hz chỉ đạt −9,7 dB. Nguyên nhân là CFO dư +0,26 Hz làm các ký
+    hiệu cuối quay tới ≈ 30°. `ofdm_eq_ctrl` chỉ dùng LTF và không bám pha bằng pilot, nên CFO dư tích
+    lũy suốt khung. Đây là lý do cần LTF lặp (ltf_rep) cho khung dài.
+
+### Hình
+
+| File | Chú thích đề xuất | Số đọc trên hình |
+|---|---|---|
+| `fig_thesis/xsim2_cordic_atan.png` | Kiểm tra CORDIC dịch (cfo_atan, IP thật). (a) Giản đồ thời gian XSim: vectơ vào, `m_axis_dout_tvalid` sau 22 chu kỳ, pha ra 0, 1024, 2048… cho các góc 0°, 22,5°, 45°… (b) 64 vectơ thử: 16 góc × 4 biên độ. (c) Sai số pha so với atan2 nằm trong ±2 LSB. | trễ 22 clk = 220 ns; 1 LSB = 0,022°; max 2 LSB (A = 128), ≤ 1,2 LSB (A ≥ 1024) |
+| `fig_thesis/xsim2_cordic_rot.png` | Bù lệch tần bằng CORDIC quay (cfo_rot, IP thật). (a) Âm phức có CFO +20 Hz; (b) pha bù tích lũy dạng răng cưa do ofdm_sync_sc tạo; (c) I/Q ra gần như hằng; (d) pha mở cuộn trước bù (dốc 2πΔf) và sau bù (phẳng) cho +20 và −50 Hz; (e) pha dư sau bù. | dốc +20,00 → −0,0005 Hz; −50,00 → −0,0008 Hz; pha dư rms 0,038° / 0,056°, max 0,071° / 0,101°; \|out\|/\|in\| = 0,9999 |
+| `fig_thesis/xsim2_cfo_sync.png` | Đồng bộ Schmidl–Cox và bù CFO trên RTL với hai IP CORDIC (CFO +20 Hz, SNR 25 dB). (a) Băng gốc vào; (b) độ đo M = 2\|P\|/R vượt ngưỡng 0,70 trên plateau d1…d2; (c) pha bù đưa vào cfo_rot từ cfo_phase = 2655; (d) LTF và 16 ký hiệu dữ liệu (đã bỏ CP) trước và sau khi quay. | plateau 92 mẫu; n0 = 800 (thật 801); Δf = 20,26 Hz |
+| `fig_thesis/xsim2_cfo_const.png` | Chòm sao QPSK sau FFT và cân bằng bằng LTF, trước và sau bù CFO (dữ liệu cart/rot từ XSim; màu chỉ số thứ tự ký hiệu). Với +20 Hz, CFO dư 0,26 Hz làm các ký hiệu cuối quay dần vì bộ cân bằng không bám pha bằng pilot. | EVM +1,5 → −9,7 dB (+20 Hz); −3,4 → −21,5 dB (−50 Hz) |
+
+### Ảnh GUI cần chụp (phần B)
+
+| Ảnh | Lệnh mở | Cửa sổ thời gian (mô phỏng) | Ghi chú |
+|---|---|---|---|
+| `Images/xsim_gui_B1_atan.png` | `sim\vivado\open_wave.bat B1_atan` | 0,315–2,915 µs (zoom đặt sẵn) | nhóm 2–3; marker "vao dau" 0,415 µs và "ra dau" 0,635 µs, cách nhau 22 clk; `at_phase_h` dạng analog đi bậc 1024 LSB/vectơ |
+| `Images/xsim_gui_B2_p20.png` | `sim\vivado\open_wave.bat B2_p20` | Zoom Fit (0–610 µs) | nhóm 4–5: I/Q vào hình sin, phase răng cưa, I/Q ra phẳng; muốn nhìn trễ 25 clk thì dùng zoom đặt sẵn quanh marker "vao dau"/"ra dau" (0,415 / 0,665 µs) |
+| `Images/xsim_gui_B3_p20.png` | `sim\vivado\open_wave.bat B3_p20` | 89–199 µs (zoom đặt sẵn quanh "n0 that" 129,1 µs) | nhóm 3–4: M×256 vượt thr = 180, `above`, `plateau`, `trigger`; marker d1/d2 là thời điểm tính độ đo của cửa sổ kết thúc tại d + 127; nhóm 5: cfo_phase = 2655 |
+| `Images/xsim_gui_B3_m50.png` | `sim\vivado\open_wave.bat B3_m50` | như B3_p20 | cfo_phase = −6554 |

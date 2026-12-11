@@ -4,6 +4,13 @@
      A1_tone : 120 zero samples, then sin 33.25 kHz at -6 dBFS (0.5 * 2^23), 96 kHz, 3000 samples
      A2_ofdm : segment of a frame of the link (sim/mc/mc_chain.py = sim/gen_vectors.py model, AWGN 30 dB,
                ADC -6 dBFS): 1440 samples before the SC preamble + 7200 samples
+   Part B (tb_cordic_ip): atan_in.hex | rot_in.hex + rot_ph.hex + meta.json
+     B1_atan : 16 angles k*22.5 deg x amplitudes 8191, 4096, 1024, 128 (fix16_14 input)
+     B2_p20 / B2_m50 : baseband tone A = 6000 with CFO +20 / -50 Hz, 2176 samples; phase input = the
+               accumulated compensation phase computed like ofdm_sync_sc (inc 2^21 = pi, >> 8, 14 bit)
+   Parts B3 / C (tb_sync_rot): bb.hex = {im, re} 8 kHz baseband = sim/mc/rtl_model.ddc_ip (bit-exact DDC)
+               of an ADC stream (frame of the link, pure carrier offset applied to the analytic passband
+               signal, AWGN with the in-band SNR of sim/mc, ADC -6 dBFS) + meta.json (true n0, CFO, ...)
 """
 import json, os, sys
 import numpy as np
@@ -45,16 +52,138 @@ def case_A2(out):
                    desc='OFDM frame (SC preamble, LTF, data), AWGN 30 dB, -6 dBFS; 1440 samples before the preamble')
 
 
-CASES = {'A1_tone': case_A1, 'A2_ofdm': case_A2}
+# ------------------------------------------------------------------ part B: CORDIC
+def w32(path, re, im):
+    with open(path, 'w') as fh:
+        for a, b in zip(re, im):
+            fh.write("%08x\n" % (((int(b) & 0xFFFF) << 16) | (int(a) & 0xFFFF)))
+
+
+def case_B1(out):
+    amps = [8191, 4096, 1024, 128]
+    th = np.arange(16) * 2 * np.pi / 16
+    x, y, A, T = [], [], [], []
+    for a in amps:
+        for t in th:
+            x.append(int(round(a * np.cos(t)))); y.append(int(round(a * np.sin(t)))); A.append(a); T.append(t)
+    w32(os.path.join(out, 'atan_in.hex'), x, y)
+    return dict(desc='16 angles x amplitudes %s' % amps, amps=amps, x=x, y=y, amp=A, theta=T, n=len(x), mode='atan')
+
+
+def sync_phase(n, inc):
+    """phase channel of ofdm_sync_sc: sx(sx(n * inc, 34) >> 8, 14), 2^13 = pi"""
+    def sx(v, w):
+        v = int(v) & ((1 << w) - 1)
+        return v - (1 << w) if v >> (w - 1) else v
+    return [sx(sx(k * inc, 34) >> 8, 14) for k in n]
+
+
+def case_B2(out, df):
+    n = np.arange(2176)
+    a, ph0 = 6000.0, 0.3
+    z = a * np.exp(1j * (2 * np.pi * df / 8000.0 * n + ph0))
+    re, im = np.round(z.real).astype(int), np.round(z.imag).astype(int)
+    inc = int(round(-df / 8000.0 * 2 ** 22))              # 2^21 = pi per sample
+    ph = sync_phase(n, inc)
+    w32(os.path.join(out, 'rot_in.hex'), re, im)
+    with open(os.path.join(out, 'rot_ph.hex'), 'w') as fh:
+        for p in ph:
+            fh.write("%04x\n" % (p & 0xFFFF))
+    return dict(desc='tone A=6000, CFO %+g Hz, 2176 samples, compensation phase inc %d (2^21 = pi)' % (df, inc),
+                df=df, amp=a, ph0=ph0, inc=inc, n=len(n), mode='rot')
+
+
+# ------------------------------------------------------------------ parts B3 / C: baseband for ofdm_sync_sc
+def link_bb(seed, snr, df=0.0, pre=0, post=0, scale=1.0, burst=None, nframes=1, noise_only_ms=None):
+    """ADC stream of the link -> bit-exact DDC -> 16-bit baseband. pre/post: extra ADC zeros (before noise).
+    burst = (start_adc, len_adc, f_hz, rms_ratio): tone burst (passband) relative to the frame rms.
+    Returns (re, im, meta)."""
+    import mc_chain as MC, fec, rtl_model as RM
+    import scipy.signal as ss
+    rng = np.random.default_rng(seed)
+    txs = []
+    for k in range(nframes):
+        info = fec.make_info(rng.integers(0, 256, 109).astype(np.uint8))
+        bits, fr, bb, tx = MC.build_tx(info, 0)
+        txs.append(tx)
+    tx = np.concatenate([np.zeros(pre)] + txs + [np.zeros(post)])
+    if noise_only_ms is not None:
+        tx = np.zeros(int(noise_only_ms * 96))
+    nfr = len(fr)
+    a0 = pre + int(round(MC.LEAD * MC.DEC)); a1 = a0 + nfr * MC.DEC
+    if df:
+        n = np.arange(len(tx))
+        tx = np.real(ss.hilbert(tx) * np.exp(2j * np.pi * df / FS * n))
+    clean = tx.copy()
+    if burst is not None:
+        b0, bl, fb, ratio = burst
+        rms = np.sqrt(np.mean(clean[a0:a1] ** 2))
+        k = np.arange(bl)
+        win = np.minimum(1, np.minimum(k, bl - 1 - k) / 96.0)        # 1 ms ramps
+        clean[b0:b0 + bl] += ratio * rms * np.sqrt(2) * win * np.cos(2 * np.pi * fb / FS * k)
+    if noise_only_ms is not None:
+        sig2 = 1.0
+        rx = rng.normal(0, 1.0, len(clean))
+    else:
+        p = np.mean(tx[a0:a1] ** 2)
+        sig2 = p / 10 ** (snr / 10) * (FS / 2) / 4000.0
+        rx = clean + rng.normal(0, np.sqrt(sig2), len(clean))
+    adc = MC.to_adc(rx)
+    if scale != 1.0:
+        adc = np.round(adc * scale).astype(np.int64)
+    re, im = RM.ddc_ip(adc)
+    meta = dict(snr_db=snr, cfo_hz=df, seed=seed, pre_adc=pre, n_adc=int(len(adc)), scale=scale,
+                adc_peak=int(np.max(np.abs(adc))), frame_adc=[int(a0), int(a1)])
+    if noise_only_ms is None:
+        # true n0: bit-exact sync on the noiseless stream (same scaling as the noisy one); the frame found
+        # nearest to the nominal SC position (the FFT-based Hilbert transform leaves tiny pre-echoes)
+        cadc = np.round(clean / np.max(np.abs(rx)) * 0.5 * 2 ** 23 * scale).astype(np.int64)
+        cr, ci = RM.ddc_ip(cadc)
+        nom = a0 // 12 + 27
+        _, tr = RM.sync(cr, ci, rmin=1, want_trace=True)
+        fr0, tr = RM.sync(cr, ci, rmin=max(1, int(tr['R'].max() // 100)), want_trace=True)
+        fr0 = [f for f in fr0 if abs(f['n0'] - nom) <= 64]
+        meta['n0_nominal'] = int(nom)
+        meta['n0_true'] = int(fr0[0]['n0']) if fr0 else None
+        meta['frame_bb'] = [int(a0 // 12), int(a1 // 12)]
+        meta['R_plateau_clean'] = int(tr['R'][fr0[0]['n0'] - 8 + 127]) if fr0 else None
+        if burst is not None:
+            meta['burst_bb'] = [int(burst[0] // 12), int((burst[0] + burst[1]) // 12)]
+    return re, im, meta
+
+
+def write_bb(out, re, im, meta, desc):
+    w32(os.path.join(out, 'bb.hex'), re, im)
+    meta.update(desc=desc, n=int(len(re)), mode='bb')
+    return meta
+
+
+def bbcase(seed, snr, df, desc, **kw):
+    def f(out):
+        re, im, meta = link_bb(seed, snr, df, **kw)
+        return write_bb(out, re, im, meta, desc)
+    return f
+
+
+CASES = {'A1_tone': case_A1, 'A2_ofdm': case_A2, 'B1_atan': case_B1,
+         'B2_p20': lambda o: case_B2(o, 20.0), 'B2_m50': lambda o: case_B2(o, -50.0),
+         'B3_p20': bbcase(31, 25.0, 20.0, 'frame, CFO +20 Hz, SNR 25 dB'),
+         'B3_m50': bbcase(32, 25.0, -50.0, 'frame, CFO -50 Hz, SNR 25 dB'),
+         }
 
 if __name__ == '__main__':
     case, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
-    x24, meta = CASES[case](out)
-    assert x24.min() >= -2 ** 23 and x24.max() < 2 ** 23
-    x16 = np.asarray(x24, np.int64) >> 8                      # i2s_ch_sel, gain_shift 0
-    w16(os.path.join(out, 'x16.hex'), x16)
-    np.save(os.path.join(out, 'adc24.npy'), np.asarray(x24, np.int64))
-    meta.update(case=case, n=int(len(x24)))
+    r = CASES[case](out)
+    if isinstance(r, tuple):                                  # part A: ADC samples
+        x24, meta = r
+        assert x24.min() >= -2 ** 23 and x24.max() < 2 ** 23
+        x16 = np.asarray(x24, np.int64) >> 8                  # i2s_ch_sel, gain_shift 0
+        w16(os.path.join(out, 'x16.hex'), x16)
+        np.save(os.path.join(out, 'adc24.npy'), np.asarray(x24, np.int64))
+        meta.update(n=int(len(x24)))
+    else:
+        meta = r
+    meta.update(case=case)
     json.dump(meta, open(os.path.join(out, 'meta.json'), 'w'), indent=1)
-    print("case %s: %d samples (%s)" % (case, len(x24), meta['desc']))
+    print("case %s: %d samples (%s)" % (case, meta['n'], meta['desc']))

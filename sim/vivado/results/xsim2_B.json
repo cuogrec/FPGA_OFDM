@@ -1,0 +1,129 @@
+{
+ "checks": [
+  {
+   "name": "B1 angle error <= 2 LSB",
+   "ok": true,
+   "detail": "max |e| = 2.00 LSB (0.0439 deg) over 64 vectors"
+  },
+  {
+   "name": "B2 B2_p20 residual CFO",
+   "ok": true,
+   "detail": "output CFO -0.0005 Hz (input +20.00 Hz), residual phase rms 6.71e-04 rad"
+  },
+  {
+   "name": "B2 B2_m50 residual CFO",
+   "ok": true,
+   "detail": "output CFO -0.0008 Hz (input -50.00 Hz), residual phase rms 9.69e-04 rad"
+  },
+  {
+   "name": "B3 B3_p20 same decisions as the bit-exact model",
+   "ok": true,
+   "detail": "d1/d2/n0, atan input and 2176 cart/phase words identical (atan: IP +0 LSB vs behavioural)"
+  },
+  {
+   "name": "B3 B3_p20 CFO estimate",
+   "ok": true,
+   "detail": "estimated +20.256 Hz vs set +20.0 Hz (|error| < 1 Hz); EVM before/after 1.5/-9.7 dB"
+  },
+  {
+   "name": "B3 B3_m50 same decisions as the bit-exact model",
+   "ok": true,
+   "detail": "d1/d2/n0, atan input and 2176 cart/phase words identical (atan: IP -1 LSB vs behavioural)"
+  },
+  {
+   "name": "B3 B3_m50 CFO estimate",
+   "ok": true,
+   "detail": "estimated -50.003 Hz vs set -50.0 Hz (|error| < 1 Hz); EVM before/after -3.4/-21.5 dB"
+  }
+ ],
+ "B1": {
+  "table": [
+   {
+    "amp": 8191,
+    "err_max": 1.0,
+    "err_rms": 0.7403044462246775,
+    "err_mean": -0.625,
+    "gain": 1.164403984610082,
+    "gain_sd": 3.64638836731249e-05
+   },
+   {
+    "amp": 4096,
+    "err_max": 1.2259447026190173,
+    "err_rms": 0.8737836434897982,
+    "err_mean": -0.625,
+    "gain": 1.164391023643065,
+    "gain_sd": 4.9257888955857066e-05
+   },
+   {
+    "amp": 1024,
+    "err_max": 1.0,
+    "err_rms": 0.5094011788486007,
+    "err_mean": -0.375,
+    "gain": 1.16409247866997,
+    "gain_sd": 5.449586132954173e-05
+   },
+   {
+    "amp": 128,
+    "err_max": 2.0,
+    "err_rms": 1.0084833343040107,
+    "err_mean": -0.125,
+    "gain": 1.1645165393039107,
+    "gain_sd": 0.0026833693863350726
+   }
+  ],
+  "lat_min": 22,
+  "lat_max": 22,
+  "gain": 1.1642958289743726,
+  "model_maxdiff": 2
+ },
+ "B2_p20": {
+  "lat": 25,
+  "sl_in": 20.000000049541676,
+  "sl_out": -0.00045319235045768815,
+  "resid_rms": 0.0006711706414841414,
+  "resid_max": 0.0012314803998630386,
+  "ratio_mean": 0.9998960042404619,
+  "ratio_min": 0.9997904801106254,
+  "ratio_max": 0.9999983330185979,
+  "err_rms": 0.8336702798190402,
+  "err_max": 1.4785296066115707
+ },
+ "B2_m50": {
+  "lat": 25,
+  "sl_in": -50.0000001020407,
+  "sl_out": -0.0007524807322360469,
+  "resid_rms": 0.0009692142415054543,
+  "resid_max": 0.0017583992743653298,
+  "ratio_mean": 0.9998976283525515,
+  "ratio_min": 0.9998031021155496,
+  "ratio_max": 0.9999955419343671,
+  "err_rms": 0.8329814020872341,
+  "err_max": 1.4065521903642664
+ },
+ "B3_p20": {
+  "d1": 747,
+  "d2": 838,
+  "n0": 800,
+  "n0_true": 801,
+  "cfo_phase": 2655,
+  "df_set": 20.0,
+  "df_est": 20.25604248046875,
+  "evm_before": 1.5076446122308782,
+  "evm_after": -9.670873011214404,
+  "resid_cfo": -0.2586601416359439,
+  "rot_err_rms": 0.8329810747143988
+ },
+ "B3_m50": {
+  "d1": 747,
+  "d2": 839,
+  "n0": 801,
+  "n0_true": 801,
+  "cfo_phase": -6554,
+  "df_set": -50.0,
+  "df_est": -50.0030517578125,
+  "evm_before": -3.363418413633903,
+  "evm_after": -21.531114390177244,
+  "resid_cfo": 0.003628783363525079,
+  "rot_err_rms": 0.8265705638400577
+ }
+}

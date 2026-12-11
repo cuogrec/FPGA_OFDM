@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="B2_m50.wdb" id="1">
+         <top_modules>
+            <top_module name="glbl" />
+            <top_module name="tb_cordic_ip" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+   </zoom_setting>
+   <column_width_setting>
+   </column_width_setting>
+   <WVObjectSize size="5" />
+   <wave_markers>
+      <marker time="415000" label="vao dau" />
+      <marker time="665000" label="ra dau" />
+      <marker time="305055000" label="giua chuoi" />
+   </wave_markers>
+   <wvobject fp_name="group1" type="group">
+      <obj_property name="label">1. Clock</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_cordic_ip/clk" type="logic">
+         <obj_property name="ElementShortName">clk</obj_property>
+         <obj_property name="ObjectShortName">clk</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group3" type="group">
+      <obj_property name="label">2. cfo_atan input (x, y fix16_14)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_cordic_ip/at_v" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">at_v</obj_property>
+         <obj_property name="ObjectShortName">at_v</obj_property>
+         <obj_property name="label">s_axis_cartesian_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/at_r" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">at_r</obj_property>
+         <obj_property name="ObjectShortName">at_r</obj_property>
+         <obj_property name="label">s_axis_cartesian_tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/at_x" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">at_x[15:0]</obj_property>
+         <obj_property name="ObjectShortName">at_x[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">x</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/at_y" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">at_y[15:0]</obj_property>
+         <obj_property name="ObjectShortName">at_y[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">y</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/k_in" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">k_in[31:0]</obj_property>
+         <obj_property name="ObjectShortName">k_in[31:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">input index</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group9" type="group">
+      <obj_property name="label">3. cfo_atan output</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_cordic_ip/at_ov" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">at_ov</obj_property>
+         <obj_property name="ObjectShortName">at_ov</obj_property>
+         <obj_property name="label">m_axis_dout_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/at_phase_h" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">at_phase_h[15:0]</obj_property>
+         <obj_property name="ObjectShortName">at_phase_h[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">phase (2^13 = pi)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/at_mag_h" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">at_mag_h[15:0]</obj_property>
+         <obj_property name="ObjectShortName">at_mag_h[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">magnitude (x1.647)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/at_phase" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">at_phase[15:0]</obj_property>
+         <obj_property name="ObjectShortName">at_phase[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">phase (tdata)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/lat" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">lat[15:0]</obj_property>
+         <obj_property name="ObjectShortName">lat[15:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">latency (clk)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/k_out" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">k_out[31:0]</obj_property>
+         <obj_property name="ObjectShortName">k_out[31:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">output index</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group16" type="group">
+      <obj_property name="label">4. cfo_rot input</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_cordic_ip/ro_cv" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">ro_cv</obj_property>
+         <obj_property name="ObjectShortName">ro_cv</obj_property>
+         <obj_property name="label">cartesian_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/ro_cr" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">ro_cr</obj_property>
+         <obj_property name="ObjectShortName">ro_cr</obj_property>
+         <obj_property name="label">cartesian_tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/ro_pv" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">ro_pv</obj_property>
+         <obj_property name="ObjectShortName">ro_pv</obj_property>
+         <obj_property name="label">phase_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/ro_pr" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">ro_pr</obj_property>
+         <obj_property name="ObjectShortName">ro_pr</obj_property>
+         <obj_property name="label">phase_tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/rot_in_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rot_in_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">rot_in_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">I in (CFO)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/rot_in_im" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rot_in_im[15:0]</obj_property>
+         <obj_property name="ObjectShortName">rot_in_im[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">Q in</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/rot_phase" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rot_phase[15:0]</obj_property>
+         <obj_property name="ObjectShortName">rot_phase[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">phase in (2^13 = pi)</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group24" type="group">
+      <obj_property name="label">5. cfo_rot output</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_cordic_ip/ro_ov" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">ro_ov</obj_property>
+         <obj_property name="ObjectShortName">ro_ov</obj_property>
+         <obj_property name="label">m_axis_dout_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/rot_out_re_h" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rot_out_re_h[15:0]</obj_property>
+         <obj_property name="ObjectShortName">rot_out_re_h[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">I out</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_cordic_ip/rot_out_im_h" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">rot_out_im_h[15:0]</obj_property>
+         <obj_property name="ObjectShortName">rot_out_im_h[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">Q out</obj_property>
+      </wvobject>
+   </wvobject>
+</wave_config>

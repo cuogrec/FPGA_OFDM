@@ -458,6 +458,417 @@ def fig_A_ofdm(d):
     save(fig, 'xsim2_ddc_ofdm.png')
 
 
+# ============================================================== part B: CORDIC
+CFO_LSB = FSB / (2 * 64) / 8192.0          # Hz per LSB of cfo_phase (2^13 = pi, L = 64)
+
+
+def read_mk(od):
+    mk = {}
+    for l in open(os.path.join(od, 'markers.txt'), encoding='utf-8', errors='replace'):
+        m = re.match(r'(\d+)\s+\{?([^}]*)\}?', l.strip())
+        if m:
+            mk[m.group(2)] = int(m.group(1))
+    return mk
+
+
+def part_B(cases):
+    rep = Report('B')
+    rep.add('xsim2 B -- CORDIC IP: cfo_atan (translate) and cfo_rot (rotate), configuration from tcl/ofdm33_rx_bd.tcl')
+    if 'B1_atan' in cases:
+        b_atan(rep)
+    rots = [c for c in cases if c.startswith('B2_')]
+    if rots:
+        b_rot(rep, rots)
+    syn = [c for c in cases if c.startswith('B3_')]
+    if syn:
+        b_sync(rep, syn)
+    rep.write()
+
+
+# ---------------------------------------------------------------- B1 translate
+def b_atan(rep):
+    import ref_model as RF
+    od = os.path.join(OUT, 'B1_atan')
+    meta = json.load(open(os.path.join(VEC, 'B1_atan', 'meta.json')))
+    idx, ci, co, x, y, mag, ph = loadtxt(os.path.join(od, 'atan_log.txt'), 7)
+    ideal = np.arctan2(y, x) / np.pi * 8192.0
+    err = ph - ideal
+    err = (err + 8192) % 16384 - 8192                     # +pi and -pi are the same angle
+    mdl = np.array([RF.cordic_atan(int(a), int(b)) for a, b in zip(x, y)])
+    dm = (ph - mdl + 8192) % 16384 - 8192
+    lat = co - ci
+    r = np.hypot(x, y); gain = mag / r
+    amps = meta['amps']; A = np.array(meta['amp'])
+    rep.add('')
+    rep.add('B1 cfo_atan: %d vectors = 16 angles k*22.5 deg x amplitudes %s (input fix16_14, x/y in [15:0]/[31:16])'
+            % (len(x), amps))
+    rep.add('  latency %d..%d clocks (s_axis handshake -> m_axis_dout_tvalid), Word_Serial' % (lat.min(), lat.max()))
+    rep.add('  phase error vs atan2 (LSB, 2^13 = pi; 1 LSB = %.4f deg):' % (180 / 8192))
+    tab = []
+    for a in amps:
+        s = A == a
+        e = err[s]
+        tab.append(dict(amp=a, err_max=float(np.max(np.abs(e))), err_rms=float(np.sqrt(np.mean(e ** 2))),
+                        err_mean=float(np.mean(e)), gain=float(np.mean(gain[s])), gain_sd=float(np.std(gain[s]))))
+        rep.add('    A = %5d: max |e| %.2f LSB (%.4f deg), rms %.2f, mean %+.2f LSB; |out|/|in| = %.4f (sd %.4f)'
+                % (a, tab[-1]['err_max'], tab[-1]['err_max'] * 180 / 8192, tab[-1]['err_rms'], tab[-1]['err_mean'],
+                   tab[-1]['gain'], tab[-1]['gain_sd']))
+    rep.add('  difference to the behavioural model int(atan2/pi*8192) (ref_model.cordic_atan): max %d LSB' % np.max(np.abs(dm)))
+    g = float(np.mean(gain[A >= 1024]))
+    rep.add('  magnitude word / |input| (A >= 1024) = %.4f = 1.6468 / %.4f (1.6468/sqrt(2) = %.4f); the expected'
+            % (g, 1.6468 / g, 1.6468 / np.sqrt(2)))
+    rep.add('  1.647 is NOT seen in the output word as read with the input scaling: deviation reported as measured;')
+    rep.add('  ofdm_sync_sc only uses the phase field [31:16], so the magnitude scaling has no effect on the link.')
+    rep.check('B1 angle error <= 2 LSB', np.max(np.abs(err)) <= 2, 'max |e| = %.2f LSB (%.4f deg) over %d vectors'
+              % (np.max(np.abs(err)), np.max(np.abs(err)) * 180 / 8192, len(err)))
+    rep.res['B1'] = dict(table=tab, lat_min=int(lat.min()), lat_max=int(lat.max()), gain=g,
+                         model_maxdiff=int(np.max(np.abs(dm))))
+    fig_B_atan(od, meta, x, y, ph, err, A, amps, lat)
+
+
+def fig_B_atan(od, meta, x, y, ph, err, A, amps, lat):
+    V = read_vcd(os.path.join(od, 'B1_atan.vcd'))
+    mk = read_mk(od)
+    fig = plt.figure(figsize=(W_IN, 6.6))
+    sfa, sfb = fig.subfigures(2, 1, height_ratios=[1, 1.0], hspace=0.05)
+    ga = sfa.add_gridspec(5, 1, height_ratios=[0.5, 1, 0.5, 1, 0.6], hspace=0.25)
+    t0 = mk['vao dau'] - 100; t1 = t0 + 1300
+    us = lambda t: (np.asarray(t, float) - mk['vao dau']) / 1e3
+    axs = [sfa.add_subplot(ga[i]) for i in range(5)]
+    tv, vv = uns(V['at_v'])[:2]; ax = axs[0]
+    stairs(ax, us(tv), vv, us(t0), us(t1), color=C_HS); ax.set_ylim(-0.2, 1.3); ax.set_yticks([])
+    label_left(ax, 's_tvalid')
+    ax.set_title('(a) Trễ cfo_atan (XSim, IP thật): vectơ vào → pha ra, Word_Serial')
+    ax = axs[1]
+    tx, vx = sgn(V['at_x']); ty, vy = sgn(V['at_y'])
+    stairs(ax, us(tx), vx, us(t0), us(t1), color=C_RE, label='x')
+    stairs(ax, us(ty), vy, us(t0), us(t1), color=C_IM, label='y')
+    label_left(ax, 'x, y'); ax.legend(loc='upper right', ncol=2)
+    to, vo = uns(V['at_ov'])[:2]; ax = axs[2]
+    stairs(ax, us(to), vo, us(t0), us(t1), color=C_HS); ax.set_ylim(-0.2, 1.3); ax.set_yticks([])
+    label_left(ax, 'm_tvalid')
+    ax = axs[3]; tp, vp = sgn(V['at_phase_h'])
+    stairs(ax, us(tp), vp, us(t0), us(t1), color=C_AUX)
+    label_left(ax, 'at_phase\n(2¹³ = π)')
+    ax = axs[4]; tl, vl = uns(V['lat'])[:2]
+    stairs(ax, us(tl), vl, us(t0), us(t1), color=C_GR)
+    label_left(ax, 'lat\n(clk)')
+    for a in axs:
+        a.set_xlim(us(t0), us(t1))
+        a.axvline(us(mk['vao dau']), color=C_MK, lw=0.6, ls='--')
+        a.axvline(us(mk['ra dau']), color=C_MK, lw=0.6, ls='--')
+        if a is not axs[-1]:
+            a.tick_params(labelbottom=False)
+    axs[0].annotate('', xy=(us(mk['ra dau']), 0.5), xytext=(us(mk['vao dau']), 0.5),
+                    arrowprops=dict(arrowstyle='<->', color=C_MK, lw=0.8))
+    axs[0].text(us(mk['ra dau']) + 0.01, 0.5, ' %d clk = %d ns' % (lat[0], lat[0] * 10),
+                ha='left', va='center', fontsize=7, color=C_MK, bbox=dict(fc='white', ec='none', pad=0.5))
+    axs[-1].set_xlabel('thời gian từ vectơ đầu tiên (µs), xung nhịp 100 MHz')
+    sfa.align_ylabels(axs)
+    # (b) error per angle
+    gb = sfb.add_gridspec(1, 2, width_ratios=[1.0, 1.6], wspace=0.3)
+    ax = sfb.add_subplot(gb[0])
+    cols = ['#1b4f9c', '#2e8b4a', '#e0662a', '#8e44ad']
+    for a, c in zip(amps, cols):
+        s = A == a
+        ax.plot(np.array(x)[s], np.array(y)[s], 'o', ms=3, color=c, label='A = %d' % a)
+    ax.set_aspect('equal'); ax.set_xlabel('x (2¹⁴ = 1)'); ax.set_ylabel('y')
+    ax.set_title('(b) 64 vectơ vào')
+    ax = sfb.add_subplot(gb[1])
+    deg = np.degrees(np.arctan2(y, x)) % 360
+    for k, (a, c) in enumerate(zip(amps, cols)):
+        s = A == a
+        o = np.argsort(deg[s])
+        ax.plot(deg[s][o] + (k - 1.5) * 2.0, err[s][o], 'o-', ms=3, lw=0.7, color=c, label='A = %d' % a)
+    ax.axhspan(-2, 2, color='#e8f3ea', zorder=0)
+    ax.axhline(0, color=C_GR, lw=0.6)
+    ax.set_xticks(np.arange(0, 360, 45)); ax.set_xlim(-10, 350)
+    ax.set_ylim(-3, 3.9); ax.set_yticks(np.arange(-3, 4))
+    ax.set_xlabel('góc vào (độ)'); ax.set_ylabel('sai số pha (LSB, 1 LSB = 0,022°)')
+    ax.set_title('(c) Sai số pha so với atan2 (vùng xanh: ±2 LSB)')
+    ax.legend(loc='upper right', ncol=4, fontsize=6)
+    save(fig, 'xsim2_cordic_atan.png')
+
+
+# ---------------------------------------------------------------- B2 rotate
+def b_rot(rep, cases):
+    D = {}
+    for c in cases:
+        od = os.path.join(OUT, c)
+        meta = json.load(open(os.path.join(VEC, c, 'meta.json')))
+        idx, ci, co, re_, im_, ph, ro, io = loadtxt(os.path.join(od, 'rot_log.txt'), 8)
+        zin = re_ + 1j * im_; zout = ro + 1j * io
+        n = np.arange(len(zin)); fs = FSB
+        a_in = np.unwrap(np.angle(zin)); a_out = np.unwrap(np.angle(zout))
+        sl_in = np.polyfit(n, a_in, 1)[0] * fs / (2 * np.pi)
+        sl_out = np.polyfit(n, a_out, 1)[0] * fs / (2 * np.pi)
+        resid = a_out - meta['ph0']
+        # expected output with the exact (quantised) phase input, float rotation
+        th = ph / 8192.0 * np.pi
+        zexp = zin * np.exp(1j * th)
+        e = zout - zexp
+        ratio = np.abs(zout) / np.abs(zin)
+        lat = co - ci
+        d = dict(case=c, meta=meta, n=n, zin=zin, zout=zout, ph=ph, a_in=a_in, a_out=a_out, sl_in=sl_in,
+                 sl_out=sl_out, resid=resid, ratio=ratio, lat=lat, err=e, od=od)
+        D[c] = d
+        rep.add('')
+        rep.add('B2 %s: cfo_rot, %s' % (c, meta['desc']))
+        rep.add('  latency %d..%d clocks, one sample every %d clocks (gap 0)' %
+                (lat.min(), lat.max(), int(np.median(np.diff(ci)))))
+        rep.add('  CFO from the phase slope: input %+.3f Hz -> output %+.4f Hz' % (sl_in, sl_out))
+        rep.add('  residual phase (output - phi0): rms %.5f rad (%.3f deg), max |.| %.5f rad (%.3f deg)'
+                % (np.sqrt(np.mean(resid ** 2)), np.degrees(np.sqrt(np.mean(resid ** 2))),
+                   np.max(np.abs(resid)), np.degrees(np.max(np.abs(resid)))))
+        rep.add('  |out|/|in| mean %.5f, min %.5f, max %.5f (Embedded_Multiplier scale compensation)'
+                % (ratio.mean(), ratio.min(), ratio.max()))
+        rep.add('  difference to the float rotation by the same phase input: rms %.2f LSB, max %.2f LSB'
+                % (np.sqrt(np.mean(np.abs(e) ** 2)), np.max(np.abs(e))))
+        rep.check('B2 %s residual CFO' % c, abs(sl_out) < 0.05 and np.sqrt(np.mean(resid ** 2)) < 0.01,
+                  'output CFO %+.4f Hz (input %+.2f Hz), residual phase rms %.2e rad'
+                  % (sl_out, sl_in, np.sqrt(np.mean(resid ** 2))))
+        rep.res[c] = dict(lat=int(lat.max()), sl_in=sl_in, sl_out=sl_out,
+                          resid_rms=float(np.sqrt(np.mean(resid ** 2))), resid_max=float(np.max(np.abs(resid))),
+                          ratio_mean=float(ratio.mean()), ratio_min=float(ratio.min()), ratio_max=float(ratio.max()),
+                          err_rms=float(np.sqrt(np.mean(np.abs(e) ** 2))), err_max=float(np.max(np.abs(e))))
+    fig_B_rot(D)
+
+
+def fig_B_rot(D):
+    main = 'B2_p20' if 'B2_p20' in D else list(D)[0]
+    d = D[main]; n = d['n']; tms = n / FSB * 1e3
+    fig = plt.figure(figsize=(W_IN, 8.2))
+    gs = fig.add_gridspec(5, 1, height_ratios=[1, 0.8, 1, 1.2, 0.9], hspace=0.45)
+    k1 = 2176
+    ax = fig.add_subplot(gs[0])
+    ax.plot(tms[:k1], d['zin'].real[:k1], color=C_RE, lw=0.6, label='I')
+    ax.plot(tms[:k1], d['zin'].imag[:k1], color=C_IM, lw=0.6, label='Q')
+    ax.set_title('(a) Vào cfo_rot: âm 6000 có lệch tần %+g Hz (%s)' % (d['meta']['df'], main))
+    ax.set_ylabel('I/Q vào'); ax.legend(loc='upper right', ncol=2); ax.set_ylim(-7500, 7500)
+    ax = fig.add_subplot(gs[1])
+    ax.plot(tms[:k1], d['ph'][:k1] / 8192.0 * 180, color=C_AUX, lw=0.7)
+    ax.set_ylabel('pha bù (độ)'); ax.set_yticks([-180, 0, 180])
+    ax.set_title('(b) Pha bù tích luỹ vào kênh phase (inc = %d, 2²¹ = π; cắt 14 bit như ofdm_sync_sc)' % d['meta']['inc'])
+    ax = fig.add_subplot(gs[2])
+    ax.plot(tms[:k1], d['zout'].real[:k1], color=C_RE, lw=0.8, label='I')
+    ax.plot(tms[:k1], d['zout'].imag[:k1], color=C_IM, lw=0.8, label='Q')
+    ax.set_ylabel('I/Q ra'); ax.set_ylim(-7500, 7500); ax.legend(loc='upper right', ncol=2)
+    ax.set_title('(c) Ra cfo_rot: I, Q gần như không đổi (đã bù lệch tần)')
+    for a in fig.axes:
+        a.tick_params(labelbottom=False)
+    ax = fig.add_subplot(gs[3])
+    cols = {'B2_p20': C_RE, 'B2_m50': C_IM}
+    for c, dd in D.items():
+        col = cols.get(c, C_AUX)
+        ax.plot(tms, dd['a_in'], color=col, lw=1.0, ls='--',
+                label='trước bù, %+g Hz (dốc %+.2f Hz)' % (dd['meta']['df'], dd['sl_in']))
+        ax.plot(tms, dd['a_out'], color=col, lw=1.4,
+                label='sau bù (dốc %+.3f Hz)' % dd['sl_out'])
+    ax.set_ylabel('pha mở cuộn (rad)')
+    ax.set_title('(d) Pha mở cuộn trước bù (dốc = 2πΔf) và sau bù (phẳng)')
+    ax.legend(loc='lower left', fontsize=6.5, ncol=2)
+    ax.tick_params(labelbottom=False)
+    ax = fig.add_subplot(gs[4])
+    for c, dd in D.items():
+        ax.plot(tms, np.degrees(dd['resid']), color=cols.get(c, C_AUX), lw=0.7,
+                label='%s: rms %s°, max %s°' % (c, vfmt(np.degrees(np.sqrt(np.mean(dd['resid'] ** 2))), 3),
+                                               vfmt(np.degrees(np.max(np.abs(dd['resid']))), 3)))
+    ax.set_ylabel('pha dư (độ)')
+    ax.set_ylim(-0.12, 0.05)
+    ax.set_title('(e) Pha dư sau bù so với pha ban đầu φ₀ = 0,3 rad')
+    ax.legend(loc='upper left', fontsize=6.5, ncol=2)
+    ax.set_xlabel('thời gian (ms), mẫu băng gốc 8 kHz')
+    for a in fig.axes:
+        a.set_xlim(0, tms[-1])
+    fig.align_ylabels()
+    save(fig, 'xsim2_cordic_rot.png')
+
+
+# ---------------------------------------------------------------- B3 sync + rotate
+def ofdm_ref():
+    sys.path.insert(0, os.path.join(ROOT, 'model'))
+    import ofdm_ref as O
+    return O
+
+
+def eq_const(z, O):
+    """z: 17*128 samples (LTF + 16 data). FFT per symbol, LTF channel estimate -> data points (16*56)"""
+    Y = np.fft.fft(np.asarray(z, complex).reshape(-1, 128), axis=1)
+    bins = np.array([f % 128 for f in O.ACTIVE])
+    H = Y[0, bins] / np.asarray(O.LTF, float)
+    dbins = np.array([f % 128 for f in O.DATA])
+    Hd = H[[O.ACTIVE.index(f) for f in O.DATA]]
+    Z = Y[1:, dbins] / Hd[None, :]
+    return Z
+
+
+def evm_db(Z):
+    q = (np.sign(Z.real) + 1j * np.sign(Z.imag)) / np.sqrt(2)
+    return 10 * np.log10(np.mean(np.abs(Z - q) ** 2) / 1.0)
+
+
+def sync_case(c):
+    od = os.path.join(OUT, c)
+    meta = json.load(open(os.path.join(VEC, c, 'meta.json')))
+    args = dict(l.split(None, 1) for l in open(os.path.join(od, 'tb_args.txt')).read().splitlines() if l.strip())
+    ev = np.loadtxt(os.path.join(od, 'ev_log.txt'), dtype=np.int64, ndmin=2)
+    met = np.loadtxt(os.path.join(od, 'met_log.txt'), dtype=np.int64, ndmin=2)
+    def ld(nm, k):
+        p = os.path.join(od, nm)
+        return np.loadtxt(p, dtype=np.int64, ndmin=2) if os.path.getsize(p) else np.zeros((0, k), np.int64)
+    cart = ld('cart_log.txt', 3); ph = ld('ph_log.txt', 1); rot = ld('rot_log.txt', 3)
+    bb = np.array([int(l, 16) for l in open(os.path.join(VEC, c, 'bb.hex')) if l.strip()], np.int64)
+    re_ = (bb & 0xFFFF); re_ = np.where(re_ >> 15, re_ - 65536, re_)
+    im_ = (bb >> 16) & 0xFFFF; im_ = np.where(im_ >> 15, im_ - 65536, im_)
+    return dict(case=c, od=od, meta=meta, args=args, ev=ev, met=met, cart=cart, ph=ph[:, 0] if len(ph) else ph,
+                rot=rot, re=re_, im=im_, mk=read_mk(od))
+
+
+def b_sync(rep, cases):
+    import rtl_model as RM
+    O = ofdm_ref()
+    D = {}
+    for c in cases:
+        d = sync_case(c); D[c] = d
+        a = d['args']; meta = d['meta']
+        thr, rmin, nb = int(a['thr']), int(a['rmin']), int(a['nb_off'])
+        frm = RM.sync(d['re'], d['im'], thr=thr, rmin=rmin, nb_off=nb)
+        rep.add('')
+        rep.add('B3 %s: ofdm_sync_sc (RTL) + cfo_atan + cfo_rot (IP); %s; thr %d, rmin %d, nb_off %d'
+                % (c, meta['desc'], thr, rmin, nb))
+        ok_n = len(d['ev']) == len(frm) == 1
+        rep.add('  frames detected: XSim %d, bit-exact model %d' % (len(d['ev']), len(frm)))
+        if not ok_n or len(d['ev']) == 0:
+            rep.check('B3 %s detection' % c, False, 'frame count XSim %d model %d' % (len(d['ev']), len(frm)))
+            continue
+        e = d['ev'][0]
+        d1, d2, n0, cp = int(e[1]), int(e[2]), int(e[3]), int(e[4])
+        fb = frm[0]                                   # behavioural atan (int(atan2/pi*8192))
+        # same model with the phase word of the real cfo_atan IP -> phase channel must then be identical
+        f = RM.sync(d['re'], d['im'], thr=thr, rmin=rmin, nb_off=nb, atan=lambda x, y: cp)[0]
+        same = (d1, d2, n0) == (f['d1'], f['d2'], f['n0']) and (int(e[7]), int(e[8])) == (f['cfo_x'], f['cfo_y'])
+        rep.add('  XSim : d1 %d d2 %d n0 %d cfo_phase %d (atan input %d,%d, magnitude %d)'
+                % (d1, d2, n0, cp, e[7], e[8], e[9]))
+        rep.add('  model: d1 %d d2 %d n0 %d atan input %d,%d; behavioural atan %d (IP - model = %+d LSB)'
+                % (f['d1'], f['d2'], f['n0'], f['cfo_x'], f['cfo_y'], fb['phi'], cp - fb['phi']))
+        cart_ok = len(d['cart']) == len(f['cart_re']) and np.array_equal(d['cart'][:, 0], f['cart_re']) and \
+            np.array_equal(d['cart'][:, 1], f['cart_im'])
+        ph_ok = len(d['ph']) == len(f['phase']) and np.array_equal(d['ph'], f['phase'])
+        rep.add('  cart (%d samples) equal to the model: %s; phase channel equal to the model fed with the IP'
+                ' cfo_phase: %s' % (len(d['cart']), cart_ok, ph_ok))
+        df_est = cp * CFO_LSB
+        rep.add('  CFO: set %+.2f Hz, estimated cfo_phase %d x %.5f Hz = %+.3f Hz (error %+.3f Hz); n0 %d vs noiseless %s'
+                % (meta['cfo_hz'], cp, CFO_LSB, df_est, df_est - meta['cfo_hz'], n0, meta.get('n0_true')))
+        zc = d['cart'][:, 0] + 1j * d['cart'][:, 1]
+        zr = d['rot'][:, 0] + 1j * d['rot'][:, 1]
+        th = d['ph'] / 8192.0 * np.pi
+        er = zr - zc * np.exp(1j * th)
+        rep.add('  cfo_rot output vs float rotation of the same cart/phase: rms %.2f LSB, max %.2f LSB'
+                % (np.sqrt(np.mean(np.abs(er) ** 2)), np.max(np.abs(er))))
+        Zb = eq_const(zc, O); Za = eq_const(zr, O)
+        evb, eva = evm_db(Zb), evm_db(Za)
+        # residual CFO after compensation: common phase drift of the pilots-free data (decision-directed)
+        q = (np.sign(Za.real) + 1j * np.sign(Za.imag)) / np.sqrt(2)
+        cpe = np.angle(np.sum(Za * np.conj(q), axis=1))
+        sl = np.polyfit(np.arange(1, 17) * 160, np.unwrap(cpe), 1)[0] * FSB / (2 * np.pi)
+        rep.add('  constellation (16 x 56 data subcarriers, LTF equalisation): EVM before %.1f dB, after %.1f dB;'
+                ' residual CFO from the symbol phase drift %+.3f Hz' % (evb, eva, sl))
+        rep.add('  (CRLB-like spread of the SC estimate at this SNR: fs/(2 pi L) / sqrt(L * SNR) = %.2f Hz rms;'
+                ' ofdm_eq_ctrl uses only the LTF, no pilot phase tracking, so a residual CFO rotates late symbols)'
+                % (FSB / (2 * np.pi * 64) / np.sqrt(64 * 10 ** (meta['snr_db'] / 10))))
+        d.update(Zb=Zb, Za=Za, evb=evb, eva=eva, df_est=df_est, cpe=cpe, sl=sl, n0=n0, d1=d1, d2=d2, cp=cp)
+        rep.check('B3 %s same decisions as the bit-exact model' % c, same and cart_ok and ph_ok,
+                  'd1/d2/n0, atan input and %d cart/phase words identical (atan: IP %+d LSB vs behavioural)'
+                  % (len(d['cart']), cp - fb['phi']))
+        rep.check('B3 %s CFO estimate' % c, abs(df_est - meta['cfo_hz']) < 1.0,
+                  'estimated %+.3f Hz vs set %+.1f Hz (|error| < 1 Hz); EVM before/after %.1f/%.1f dB'
+                  % (df_est, meta['cfo_hz'], evb, eva))
+        rep.res[c] = dict(d1=d1, d2=d2, n0=n0, n0_true=meta.get('n0_true'), cfo_phase=cp, df_set=meta['cfo_hz'],
+                          df_est=df_est, evm_before=evb, evm_after=eva, resid_cfo=sl,
+                          rot_err_rms=float(np.sqrt(np.mean(np.abs(er) ** 2))))
+    D = {k: v for k, v in D.items() if 'Za' in v}
+    if D:
+        fig_B_sync(D)
+        fig_B_const(D)
+
+
+def fig_B_sync(D):
+    c = 'B3_p20' if 'B3_p20' in D else list(D)[0]
+    d = D[c]; met = d['met']
+    md, pabs, R, qabs, above = met[:, 0], met[:, 1], met[:, 2], met[:, 3], met[:, 4]
+    thr = int(d['args']['thr'])
+    M = np.where(R > 0, 2.0 * pabs / np.maximum(R, 1), 0)
+    k0 = d['n0'] - 250; k1 = d['n0'] + 2176 + 160
+    s = (md >= k0) & (md <= k1)
+    tms = lambda k: (np.asarray(k, float) - d['n0']) / FSB * 1e3
+    fig = plt.figure(figsize=(W_IN, 6.8))
+    gs = fig.add_gridspec(5, 1, height_ratios=[1, 1, 0.35, 1, 1], hspace=0.35)
+    ax = fig.add_subplot(gs[0])
+    x = np.arange(len(d['re']))
+    ax.plot(tms(x), d['re'], color=C_RE, lw=0.4, label='I')
+    ax.plot(tms(x), d['im'], color=C_IM, lw=0.4, label='Q')
+    ax.set_title('(a) Băng gốc 8 kHz vào ofdm_sync_sc (%s, CFO %+g Hz, SNR %g dB)'
+                 % (c, d['meta']['cfo_hz'], d['meta']['snr_db']))
+    ax.set_ylabel('bb'); ax.legend(loc='upper right', ncol=2)
+    ax = fig.add_subplot(gs[1])
+    ax.plot(tms(md[s]), M[s], color=C_AUX, lw=0.8, label='M = 2|P|/R')
+    ax.axhline(thr / 256.0, color=C_MK, lw=0.7, ls='--', label='ngưỡng %d/256 = %s' % (thr, vfmt(thr / 256.0)))
+    ax.set_ylabel('M'); ax.set_ylim(0, 1.15); ax.legend(loc='upper right', ncol=2)
+    ax.set_title('(b) Độ đo Schmidl–Cox (d = điểm bắt đầu cửa sổ 2L)')
+    ax = fig.add_subplot(gs[2])
+    ax.fill_between(tms(md[s]), 0, above[s], step='post', color=C_HS, lw=0)
+    ax.set_yticks([]); ax.set_ylim(0, 1.2); label_left(ax, 'above')
+    ax = fig.add_subplot(gs[3])
+    zc = d['cart'][:, 0] + 1j * d['cart'][:, 1]
+    xo = d['n0'] + np.concatenate([160 * (k + 1) + np.arange(128) for k in range(17)])
+    ax.plot(tms(xo), np.angle(zc) * 0 + d['ph'] / 8192.0 * 180, '.', ms=0.8, color=C_AUX)
+    ax.set_ylabel('pha bù (độ)'); ax.set_yticks([-180, 0, 180])
+    ax.set_title('(c) Pha bù đưa vào cfo_rot: cfo_phase = %d → Δf ước lượng %s Hz (đặt %+g Hz)'
+                 % (d['cp'], vfmt(d['df_est'], 2), d['meta']['cfo_hz']))
+    ax = fig.add_subplot(gs[4])
+    zr = d['rot'][:, 0] + 1j * d['rot'][:, 1]
+    ax.plot(tms(xo), d['cart'][:, 0], color=C_GR, lw=0.4, label='I trước bù (cart)')
+    ax.plot(tms(xo), zr.real, color=C_RE, lw=0.4, label='I sau bù (cfo_rot)')
+    ax.set_ylabel('I'); ax.legend(loc='upper right', ncol=2, fontsize=6.5)
+    ax.set_title('(d) LTF + 16 ký hiệu dữ liệu (đã bỏ CP) trước/sau cfo_rot')
+    ax.set_xlabel('thời gian so với n0 ước lượng (ms)')
+    for a in fig.axes:
+        a.set_xlim(tms(k0), tms(k1))
+        for k, col in ((d['d1'], C_MK), (d['d2'], C_MK)):
+            a.axvline(tms(k), color=col, lw=0.5, ls=':')
+        a.axvline(0, color=C_MK, lw=0.6, ls='--')
+        if a is not fig.axes[-1]:
+            a.tick_params(labelbottom=False)
+    fig.axes[1].text(tms(d['d2']) + 1, 0.85, ' d1..d2 = plateau (%d mẫu), n0 = %d' % (d['d2'] - d['d1'] + 1, d['n0']),
+                     fontsize=6.5, color=C_MK, va='center')
+    fig.align_ylabels()
+    save(fig, 'xsim2_cfo_sync.png')
+
+
+def fig_B_const(D):
+    cs = list(D)
+    fig, axs = plt.subplots(len(cs), 2, figsize=(W_IN, W_IN * 0.52 * len(cs)), squeeze=False,
+                            gridspec_kw=dict(hspace=0.45, wspace=0.25))
+    for i, c in enumerate(cs):
+        d = D[c]
+        for j, (Z, lb, ev) in enumerate(((d['Zb'], 'trước bù', d['evb']), (d['Za'], 'sau bù', d['eva']))):
+            ax = axs[i, j]
+            cmap = plt.get_cmap('viridis')
+            for s in range(Z.shape[0]):
+                ax.plot(Z[s].real, Z[s].imag, '.', ms=1.5, color=cmap(s / 15.0))
+            ax.set_xlim(-2, 2); ax.set_ylim(-2, 2); ax.set_aspect('equal')
+            ax.axhline(0, color=C_GR, lw=0.5); ax.axvline(0, color=C_GR, lw=0.5)
+            ax.set_title('(%s) CFO %+g Hz, %s\nEVM %s dB' % ('abcdef'[2 * i + j], d['meta']['cfo_hz'], lb,
+                                                            vfmt(ev, 1)), fontsize=8)
+            ax.set_xlabel('I')
+            if j == 0:
+                ax.set_ylabel('Q')
+    sm = plt.cm.ScalarMappable(cmap='viridis', norm=plt.Normalize(1, 16))
+    cb = fig.colorbar(sm, ax=axs, shrink=0.6, pad=0.02)
+    cb.set_label('ký hiệu dữ liệu')
+    save(fig, 'xsim2_cfo_const.png')
+
+
 # ============================================================== main
 if __name__ == '__main__':
     part = sys.argv[1] if len(sys.argv) > 1 else 'all'
@@ -467,3 +878,5 @@ if __name__ == '__main__':
         return [x for x in c if sel is None or x in sel] if sel else c
     if part in ('A', 'all'):
         part_A(cases('A', ['A1_tone', 'A2_ofdm']))
+    if part in ('B', 'all'):
+        part_B(cases('B', ['B1_atan', 'B2_p20', 'B2_m50', 'B3_p20', 'B3_m50']))
