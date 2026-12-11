@@ -209,3 +209,50 @@ Các tín hiệu `|P|`, `R`, `2|P|/R`, mẫu ADC, băng gốc, Y, Z… đã đư
   Sau mẫu đó chuỗi chỉ phụ thuộc clock nên giá trị giữ nguyên ở thời gian thực
   (SAMPLE_PERIOD 1042: 13,01 µs ≈ 0,1 chu kỳ mẫu băng gốc 125 µs). Tính từ ADC phải cộng
   thêm trễ nhóm FIR 35,5 mẫu ADC = 0,37 ms (thời gian thực).
+
+## xsim2: mô phỏng bổ sung cho quyển đồ án (DDC, CORDIC, đồng bộ ở SNR thấp)
+
+Theo `docs/CLAUDE_TASK_XSIM2.md`. Kết quả, chú thích đề xuất và các số đọc trên hình:
+`results/xsim2_results.md`. Không file nào trong `rtl/`, `tcl/`, `sw/` hay các file dùng chung
+(`common.tcl`, `ip_from_bd.tcl`, `waves/wave_lib.tcl`) bị sửa.
+
+```
+vivado -mode batch -source sim/vivado/run_xsim2.tcl -tclargs part A      # A | B | C | all
+       tùy chọn: cases A1_tone,A2_ofdm   reuse 1 (bỏ qua dựng IP/biên dịch)   fig 0 (không vẽ)
+python sim/vivado/py/fig_xsim2.py A        # chỉ vẽ lại hình + kiểm tra từ VCD đã có
+sim\vivado\open_wave.bat A1_tone           # mở .wdb + .wcfg trong Vivado GUI
+```
+
+| File | Nội dung |
+|---|---|
+| `run_xsim2.tcl` | vector (`py/xsim2_vec.py`, Python của Vivado) → project `build/xsim2/proj` với IP `dds_lo mix fir_dec bb_split cfo_atan cfo_rot` (cấu hình từ `tcl/ofdm33_rx_bd.tcl`, kiểm nghiêm như `run_chain`) + `rtl/ofdm_sync_sc.v` → snapshot `<tb>_behav` (debug typical) → mỗi ca một xsim trong `build/xsim2/out/<ca>/` → `py/fig_xsim2.py` |
+| `tb/tb_ddc_ip.v` | phần A: x16 → mix × dds_lo → fir_dec → bb_split (IP thật) |
+| `waves/wave_xsim2.tcl` | `wv_make2`: như `wv_make` + marker + khung zoom |
+| `waves/wave_<tb>.tcl` | nhóm tín hiệu (`WAVE`), tín hiệu ghi VCD (`VCD`), marker (`MARK`: thanh ghi `mk_*` của testbench ghi `$time`), zoom (`ZOOM`) |
+| `py/xsim2_vec.py` | kích thích từng ca (A: tone 33,25 kHz; đoạn khung OFDM từ `sim/mc/mc_chain.py`) |
+| `py/fig_xsim2.py` | đọc VCD + log của testbench → PASS/FAIL, `results/xsim2_<phần>.txt/.json`, hình `fig_thesis/xsim2_*.png` (cần matplotlib: Python ngoài Vivado; đặt `OFDM_PYPLOT` nếu `python` trong PATH không có matplotlib) |
+| `open_wave.tcl`, `open_wave.bat` | mở `build/xsim2/out/<ca>/<ca>.wdb` + `wcfg/xsim2_<ca>.wcfg` trong Vivado GUI (`xsim -gui` bị crash trên máy này, xem trên) |
+| `wcfg/xsim2_<ca>.wcfg` | tạo lại mỗi lần chạy; commit được |
+| `fig_thesis/` | hình cho quyển (PNG 300 dpi, rộng 15 cm) |
+
+Các file `.wdb` và `.vcd` (0,8–3,5 MB mỗi ca ở phần A) nằm trong `build/xsim2/out/<ca>/`, đã bị bỏ qua
+bởi `.gitignore` (`**/build/`). Muốn tạo lại thì chạy lại lệnh `run_xsim2.tcl` của phần tương ứng.
+
+**Thời gian mô phỏng.** Mẫu vào cách nhau `sp` chu kỳ 100 MHz (phần A: 16; 1 mẫu ADC = 160 ns,
+1 mẫu băng gốc = 1,92 µs thời gian mô phỏng). Hình trong `fig_thesis/` quy trục về thời gian thực
+hoặc chỉ số mẫu. Trên GUI, trục là thời gian mô phỏng.
+
+### Chụp ảnh GUI
+
+1. `sim\vivado\open_wave.bat <ca>` (hoặc `vivado -mode gui -source sim/vivado/open_wave.tcl -tclargs <ca>`).
+   Không truyền ca thì script liệt kê các ca có sẵn. Tcl Console in các marker và khung zoom (ns).
+2. `.wcfg` đã đặt sẵn nhóm, radix (dec có dấu cho mẫu), dạng Analog cho I/Q và metric, marker và
+   thời điểm bắt đầu zoom. Vivado chỉ dùng thời điểm bắt đầu, nên cần kéo chuột chéo xuống-phải qua
+   khung thời gian ghi trong bảng dưới. Nếu một đường analog bị phẳng: chuột phải → *Analog Settings →
+   Y Range: Auto*.
+3. Lưu ảnh tên `Images/xsim_gui_<ca>.png` (*File → Export → Export Waveform* hoặc chụp màn hình).
+
+| Ảnh | Ca | Khung thời gian mô phỏng | Nhóm / marker |
+|---|---|---|---|
+| `xsim_gui_A1_tone.png` | A1_tone | 17,2–36,2 µs | nhóm 2–5; marker "tin hieu vao" 20,175 µs, "mau ra dau co tin hieu" 22,175 µs, "on dinh (72 he so)" 31,775 µs |
+| `xsim_gui_A2_ofdm.png` | A2_ofdm | Zoom Fit (0–1,4 ms) hoặc 228–247 µs | nhóm 2, 4, 5 |

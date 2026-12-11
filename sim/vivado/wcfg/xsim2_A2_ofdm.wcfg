@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="A2_ofdm.wdb" id="1">
+         <top_modules>
+            <top_module name="glbl" />
+            <top_module name="tb_ddc_ip" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+   </zoom_setting>
+   <column_width_setting>
+   </column_width_setting>
+   <WVObjectSize size="5" />
+   <wave_markers>
+      <marker time="231375000" label="tin hieu vao" />
+      <marker time="2975000" label="mau ra dau" />
+      <marker time="233375000" label="mau ra dau co tin hieu" />
+      <marker time="242975000" label="on dinh (72 he so)" />
+   </wave_markers>
+   <wvobject fp_name="group1" type="group">
+      <obj_property name="label">1. Clock / reset</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_ddc_ip/clk" type="logic">
+         <obj_property name="ElementShortName">clk</obj_property>
+         <obj_property name="ObjectShortName">clk</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/rstn" type="logic">
+         <obj_property name="ElementShortName">rstn</obj_property>
+         <obj_property name="ObjectShortName">rstn</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group4" type="group">
+      <obj_property name="label">2. Input 96 kHz (i2s_ch_sel output)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_ddc_ip/a_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">a_tvalid</obj_property>
+         <obj_property name="ObjectShortName">a_tvalid</obj_property>
+         <obj_property name="label">s_axis_a_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/a_tready" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">a_tready</obj_property>
+         <obj_property name="ObjectShortName">a_tready</obj_property>
+         <obj_property name="label">s_axis_a_tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/x_in" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">x_in[15:0]</obj_property>
+         <obj_property name="ObjectShortName">x_in[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">x_in (ADC, 16 bit)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/n_in" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">n_in[31:0]</obj_property>
+         <obj_property name="ObjectShortName">n_in[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">input index</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group9" type="group">
+      <obj_property name="label">3. DDS -33 kHz (dds_lo)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_ddc_ip/lo_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">lo_tvalid</obj_property>
+         <obj_property name="ObjectShortName">lo_tvalid</obj_property>
+         <obj_property name="label">lo_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/lo_tready" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">lo_tready</obj_property>
+         <obj_property name="ObjectShortName">lo_tready</obj_property>
+         <obj_property name="label">lo_tready</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/lo_cos" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">lo_cos[15:0]</obj_property>
+         <obj_property name="ObjectShortName">lo_cos[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">LO cos</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/lo_sin" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">lo_sin[15:0]</obj_property>
+         <obj_property name="ObjectShortName">lo_sin[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">LO sin</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group14" type="group">
+      <obj_property name="label">4. Mixer output (cmpy, 96 kHz)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_ddc_ip/mix_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">mix_tvalid</obj_property>
+         <obj_property name="ObjectShortName">mix_tvalid</obj_property>
+         <obj_property name="label">mix_tvalid</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/mix_tready" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">mix_tready</obj_property>
+         <obj_property name="ObjectShortName">mix_tready</obj_property>
+         <obj_property name="label">mix_tready (FIR)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/mix_re" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">mix_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">mix_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">mix I</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/mix_im" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">mix_im[15:0]</obj_property>
+         <obj_property name="ObjectShortName">mix_im[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">mix Q</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/n_mix" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">n_mix[31:0]</obj_property>
+         <obj_property name="ObjectShortName">n_mix[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">mix index</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject fp_name="group20" type="group">
+      <obj_property name="label">5. FIR /12 output (8 kHz)</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject fp_name="/tb_ddc_ip/bb_tvalid" type="logic">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bb_tvalid</obj_property>
+         <obj_property name="ObjectShortName">bb_tvalid</obj_property>
+         <obj_property name="label">bb_tvalid (1 per 12 inputs)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/bb_re_h" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bb_re_h[15:0]</obj_property>
+         <obj_property name="ObjectShortName">bb_re_h[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">bb I (held)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/bb_im_h" type="array">
+         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+         <obj_property name="CellHeight">90</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bb_im_h[15:0]</obj_property>
+         <obj_property name="ObjectShortName">bb_im_h[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">bb Q (held)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/bb_re" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bb_re[15:0]</obj_property>
+         <obj_property name="ObjectShortName">bb_re[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">bb I (tdata)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/bb_im" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">bb_im[15:0]</obj_property>
+         <obj_property name="ObjectShortName">bb_im[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="label">bb Q (tdata)</obj_property>
+      </wvobject>
+      <wvobject fp_name="/tb_ddc_ip/n_bb" type="array">
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="ElementShortName">n_bb[31:0]</obj_property>
+         <obj_property name="ObjectShortName">n_bb[31:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">output index</obj_property>
+      </wvobject>
+   </wvobject>
+</wave_config>

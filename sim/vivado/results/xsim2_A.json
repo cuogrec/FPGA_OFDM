@@ -1,0 +1,76 @@
+{
+ "fir": {
+  "taps": 72,
+  "gain_dc": 0.5018653869628906,
+  "ripple_0_2k_db": -0.06513195578462405,
+  "f_3db": 3450.0,
+  "f_60db": 6000.0,
+  "stop_max_db_above_6k": -60.361851219501176
+ },
+ "checks": [
+  {
+   "name": "A1_tone bit-exact vs rtl_model.ddc_ip",
+   "ok": true,
+   "detail": "0/250 output samples differ"
+  },
+  {
+   "name": "A2_ofdm bit-exact vs rtl_model.ddc_ip",
+   "ok": true,
+   "detail": "0/720 output samples differ"
+  },
+  {
+   "name": "A1 output frequency",
+   "ok": true,
+   "detail": "250.000 Hz vs 250.0 Hz (|err| < 1 Hz)"
+  },
+  {
+   "name": "A1 FIR gain",
+   "ok": true,
+   "detail": "0.5013 vs |H(250 Hz)| 0.5014 (DC 0.502)"
+  },
+  {
+   "name": "A1 group delay",
+   "ok": true,
+   "detail": "35.50 samples vs 35.5"
+  },
+  {
+   "name": "A1 image suppression",
+   "ok": true,
+   "detail": "-61.2 dB"
+  }
+ ],
+ "A1_tone": {
+  "n_in": 3000,
+  "n_out": 250,
+  "mismatches": 0,
+  "lat_clk_min": 24,
+  "lat_clk_max": 24,
+  "out_period_clk": 192.0,
+  "sp": 16,
+  "f_meas": 250.0001059879294,
+  "f_exp": 250.0,
+  "gain_fir_meas": 0.5013254887219059,
+  "gain_fir_250_theory": 0.5013645973151726,
+  "gain_dc": 0.5018653869628906,
+  "tau_samples": 35.50141613236963,
+  "amp_out": 1026.6519737432561,
+  "amp_mixer": 2047.8750768500386,
+  "amp_mixer_ideal": 2047.875,
+  "image_mixer_db": 0.0001315391017841807,
+  "image_out_db": -61.23110513071993,
+  "fir_att_image_db": -61.512131824083184,
+  "fir_2k_db": -0.008958135209385137,
+  "fir_4k_db": -6.702584484391764,
+  "snr_out_db": 68.17633751788384,
+  "first_settled": 15
+ },
+ "A2_ofdm": {
+  "n_in": 8640,
+  "n_out": 720,
+  "mismatches": 0,
+  "lat_clk_min": 24,
+  "lat_clk_max": 24,
+  "out_period_clk": 192.0,
+  "sp": 16
+ }
+}

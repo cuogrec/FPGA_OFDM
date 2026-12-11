@@ -1,0 +1,469 @@
+"""Figures + checks of the xsim2 cases (docs/CLAUDE_TASK_XSIM2.md), redrawn from the XSim VCD files.
+   usage: python fig_xsim2.py <A|B|C|all> [case1,case2,...]
+   Needs numpy + matplotlib (+ scipy for C). Reads build/xsim2/out/<case>/<case>.vcd and the text logs
+   written by the test benches; writes fig_thesis/xsim2_*.png and results/xsim2_<part>.txt (PASS/FAIL,
+   numbers). Style follows the existing thesis figures (Images/xsim_*.png): serif text, monospace signal
+   names, blue = real / I, orange = imaginary / Q, green = handshake, 300 dpi, 15 cm wide.
+"""
+import json, math, os, re, sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SV = os.path.normpath(os.path.join(HERE, '..'))
+ROOT = os.path.normpath(os.path.join(SV, '..', '..'))
+OUT = os.path.join(SV, 'build', 'xsim2', 'out')
+VEC = os.path.join(SV, 'build', 'xsim2', 'vec')
+FIG = os.path.join(SV, 'fig_thesis')
+RES = os.path.join(SV, 'results')
+sys.path.insert(0, os.path.join(ROOT, 'sim', 'mc'))
+
+C_RE, C_IM, C_HS, C_MK, C_AUX, C_GR = '#2166c4', '#e0662a', '#2e8b4a', '#c0392b', '#8e44ad', '#7f7f7f'
+W_IN = 15 / 2.54
+plt.rcParams.update({
+    'font.family': 'serif', 'font.serif': ['DejaVu Serif'], 'font.size': 8.5,
+    'axes.titlesize': 9, 'axes.titlelocation': 'left', 'axes.labelsize': 8.5, 'legend.fontsize': 7.5,
+    'xtick.labelsize': 7.5, 'ytick.labelsize': 7.5, 'axes.spines.top': False, 'axes.spines.right': False,
+    'axes.grid': True, 'grid.color': '#dddddd', 'grid.linewidth': 0.6, 'lines.linewidth': 1.0,
+    'savefig.dpi': 300, 'figure.dpi': 100, 'legend.frameon': True, 'legend.framealpha': 0.9,
+})
+MONO = dict(family='DejaVu Sans Mono', size=7.5)
+
+
+# ============================================================== VCD
+def read_vcd(path, want=None):
+    """minimal VCD reader -> {short_name: (t_ns array, int value array)}; values are signed when the
+    variable is declared signed-looking ('reg'/'wire' widths > 1 are interpreted later by sgn())"""
+    ids, width, data = {}, {}, {}
+    scale = 1.0
+    t = 0
+    with open(path) as fh:
+        hdr = True
+        for ln in fh:
+            ln = ln.strip()
+            if not ln:
+                continue
+            if hdr:
+                if ln.startswith('$timescale'):
+                    m = re.search(r'(\d+)\s*(s|ms|us|ns|ps|fs)', ln + next(fh, ''))
+                    if m:
+                        scale = int(m.group(1)) * {'s': 1e9, 'ms': 1e6, 'us': 1e3, 'ns': 1, 'ps': 1e-3, 'fs': 1e-6}[m.group(2)]
+                elif ln.startswith('$var'):
+                    p = ln.split()
+                    w, code, name = int(p[2]), p[3], p[4]
+                    if want is None or name in want:
+                        ids.setdefault(code, []).append(name)
+                        width[name] = w
+                        data[name] = ([], [])
+                elif ln.startswith('$enddefinitions'):
+                    hdr = False
+                continue
+            c = ln[0]
+            if c == '#':
+                t = int(ln[1:]) * scale
+            elif c in 'bB':
+                v, code = ln[1:].split()
+                if code in ids:
+                    v = v.replace('x', '0').replace('X', '0').replace('z', '0').replace('Z', '0')
+                    iv = int(v, 2)
+                    for nm in ids[code]:
+                        data[nm][0].append(t); data[nm][1].append(iv)
+            elif c in '01xXzZ':
+                code = ln[1:]
+                if code in ids:
+                    for nm in ids[code]:
+                        data[nm][0].append(t); data[nm][1].append(1 if c == '1' else 0)
+    out = {}
+    for nm, (tt, vv) in data.items():
+        out[nm] = (np.array(tt, float), np.array(vv, np.int64), width[nm])
+    return out
+
+
+def sgn(sig):
+    t, v, w = sig
+    v = v & ((1 << w) - 1)
+    return t, np.where(v >> (w - 1), v - (1 << w), v)
+
+
+def uns(sig):
+    return sig[0], sig[1]
+
+
+def stairs(ax, t, v, t0, t1, **kw):
+    """step plot of a VCD signal over [t0, t1] (value holds until the next change)"""
+    t = np.asarray(t, float); v = np.asarray(v, float)
+    i0 = max(np.searchsorted(t, t0, 'right') - 1, 0)
+    i1 = np.searchsorted(t, t1, 'right')
+    tt = np.concatenate([[t0], t[i0 + 1:i1], [t1]])
+    vv = np.concatenate([[v[i0]], v[i0 + 1:i1], [v[min(i1, len(v)) - 1]]])
+    ax.step(tt, vv, where='post', **kw)
+
+
+def pulses(ax, t, v, t0, t1, y0=0, h=1, color=C_HS, lw=0.8):
+    """1-bit strobe signal drawn as vertical ticks at its rising edges"""
+    t = np.asarray(t); v = np.asarray(v)
+    up = t[(v == 1) & (t >= t0) & (t <= t1)]
+    ax.vlines(up, y0, y0 + h, color=color, lw=lw)
+    return up
+
+
+def label_left(ax, txt):
+    ax.set_ylabel(txt, rotation=0, ha='right', va='center', fontdict=MONO, labelpad=6)
+
+
+def save(fig, name):
+    os.makedirs(FIG, exist_ok=True)
+    p = os.path.join(FIG, name)
+    fig.savefig(p, bbox_inches='tight')
+    plt.close(fig)
+    print('figure', p)
+    return p
+
+
+def loadtxt(path, cols):
+    a = np.loadtxt(path, dtype=np.int64, ndmin=2)
+    return [a[:, i] for i in range(cols)]
+
+
+def vfmt(x, nd=2):
+    return ('%.*f' % (nd, x)).replace('.', ',')
+
+
+class Report:
+    def __init__(self, part):
+        self.part, self.lines, self.res = part, [], {}
+
+    def add(self, s):
+        print(s); self.lines.append(s)
+
+    def check(self, name, ok, detail):
+        self.add('%-4s %s: %s' % ('PASS' if ok else 'FAIL', name, detail))
+        self.res.setdefault('checks', []).append(dict(name=name, ok=bool(ok), detail=detail))
+
+    def write(self):
+        os.makedirs(RES, exist_ok=True)
+        with open(os.path.join(RES, 'xsim2_%s.txt' % self.part), 'w', encoding='utf-8') as fh:
+            fh.write('\n'.join(self.lines) + '\n')
+        with open(os.path.join(RES, 'xsim2_%s.json' % self.part), 'w', encoding='utf-8') as fh:
+            json.dump(self.res, fh, indent=1, default=float)
+
+
+# ============================================================== part A: DDC
+FS, FSB, DEC = 96000.0, 8000.0, 12
+
+
+def fir_coeffs_ip():
+    import rtl_model as RM
+    return RM.Q_FIR.astype(float)          # round(h * 2^18), identical to fir_dec.mif (asserted in rtl_model)
+
+
+def fir_resp(q, f, fs=FS):
+    n = np.arange(len(q))
+    return np.array([np.sum(q * np.exp(-2j * np.pi * ff / fs * n)) for ff in np.atleast_1d(f)]) / 2 ** 19
+
+
+def ls_tones(x, n, freqs, fs):
+    """least-squares complex amplitudes of the given complex exponentials (+ DC) in x[n]"""
+    A = np.stack([np.exp(2j * np.pi * f / fs * n) for f in freqs] + [np.ones(len(n))], 1)
+    c, *_ = np.linalg.lstsq(A, x, rcond=None)
+    return c[:-1], x - A @ c
+
+
+def ddc_case(case):
+    od = os.path.join(OUT, case)
+    meta = json.load(open(os.path.join(VEC, case, 'meta.json')))
+    args = dict(l.split(None, 1) for l in open(os.path.join(od, 'tb_args.txt')).read().splitlines() if l.strip())
+    sp = int(args['sp'])
+    i_idx, i_cyc, i_x = loadtxt(os.path.join(od, 'in_log.txt'), 3)
+    m_idx, m_cyc, m_re, m_im = loadtxt(os.path.join(od, 'mix_log.txt'), 4)
+    b_idx, b_cyc, b_re, b_im = loadtxt(os.path.join(od, 'bb_log.txt'), 4)
+    adc = np.load(os.path.join(VEC, case, 'adc24.npy'))
+    vcd = read_vcd(os.path.join(od, case + '.vcd'))
+    mk = {}
+    for l in open(os.path.join(od, 'markers.txt')):
+        m = re.match(r'(\d+)\s+\{?([^}]*)\}?', l.strip())
+        if m:
+            mk[m.group(2)] = int(m.group(1))
+    return dict(case=case, meta=meta, sp=sp, i_cyc=i_cyc, i_x=i_x, m_cyc=m_cyc, m=m_re + 1j * m_im,
+                b_cyc=b_cyc, b=b_re + 1j * b_im, b_re=b_re, b_im=b_im, adc=adc, vcd=vcd, mk=mk)
+
+
+def part_A(cases):
+    import rtl_model as RM
+    rep = Report('A')
+    q = fir_coeffs_ip()
+    G0 = np.sum(q) / 2 ** 19
+    rep.add('xsim2 A -- DDC with the real IP (dds_lo, mix, fir_dec, bb_split), configuration from tcl/ofdm33_rx_bd.tcl')
+    rep.add('FIR: %d taps (symmetric), DC gain sum(q)/2^19 = %.4f, group delay (N-1)/2 = %.1f input samples' %
+            (len(q), G0, (len(q) - 1) / 2))
+    D = {c: ddc_case(c) for c in cases}
+    R = rep.res
+    ff = np.arange(0, 48001, 10.0)
+    Hd = 20 * np.log10(np.abs(fir_resp(q, ff)) / G0)
+    R['fir'] = dict(taps=len(q), gain_dc=G0, ripple_0_2k_db=float(Hd[ff <= 2000].min()),
+                    f_3db=float(ff[np.argmax(Hd < -3)]), f_60db=float(ff[np.argmax(Hd < -60)]),
+                    stop_max_db_above_6k=float(Hd[ff >= 6000].max()))
+    rep.add('FIR response (IP coefficients): passband 0-2 kHz within %.3f dB, -3 dB at %.0f Hz, -60 dB from %.0f Hz, '
+            'stopband (>= 6 kHz) max %.1f dB' % (R['fir']['ripple_0_2k_db'], R['fir']['f_3db'], R['fir']['f_60db'],
+                                                  R['fir']['stop_max_db_above_6k']))
+    for c, d in D.items():
+        # ---- bit-exact against the IP-faithful fixed-point model (sim/mc/rtl_model.ddc_ip)
+        fr, fi = RM.ddc_ip(d['adc'])
+        n = min(len(fr), len(d['b']))
+        nmis = int(np.sum((fr[:n] != d['b_re'][:n]) | (fi[:n] != d['b_im'][:n])))
+        rep.check('%s bit-exact vs rtl_model.ddc_ip' % c, nmis == 0 and n == len(d['b']),
+                  '%d/%d output samples differ' % (nmis, n))
+        # ---- decimation: output m produced after input 12m+11 (clock of acceptance)
+        kin = 12 * np.arange(len(d['b'])) + 11
+        okk = kin < len(d['i_cyc'])
+        lat = d['b_cyc'][okk] - d['i_cyc'][kin[okk]]
+        db = np.diff(d['b_cyc'])
+        R[c] = dict(n_in=int(len(d['i_cyc'])), n_out=int(len(d['b'])), mismatches=nmis,
+                    lat_clk_min=int(lat.min()), lat_clk_max=int(lat.max()),
+                    out_period_clk=float(np.median(db)), sp=d['sp'])
+        rep.add('%s: %d inputs -> %d outputs (ratio %.3f); output every %.0f clocks = 12 x sp %d; '
+                'latency input 12m+11 -> output m: %d..%d clocks' %
+                (c, len(d['i_cyc']), len(d['b']), len(d['i_cyc']) / len(d['b']), np.median(db), d['sp'],
+                 lat.min(), lat.max()))
+    if 'A1_tone' in D:
+        d = D['A1_tone']; lead = d['meta']['lead']; A16 = (d['meta']['amp24'] / 256.0)
+        fin = d['meta']['f_in']; fexp = fin - 33000.0
+        m0 = int(math.ceil((lead + 71 - 11) / 12.0))                 # first settled output
+        mm = np.arange(m0, len(d['b']))
+        y = d['b'][m0:].astype(complex)
+        # frequency: slope of the unwrapped phase
+        ph = np.unwrap(np.angle(y))
+        slope = np.polyfit(mm, ph, 1)[0]
+        f_meas = slope * FSB / (2 * np.pi)
+        # amplitudes of the 250 Hz component and of the residual image (-66.25 kHz aliased to -2.25 kHz)
+        f_img = (-(fin + 33000.0) + 4 * FSB)                         # -66250 + 64000 = -2250 Hz
+        (a250, aimg), res = ls_tones(y, mm, [fexp, f_img], FSB)
+        # mixer output (96 kHz): wanted 250 Hz and image -66.25 kHz, both ~A/8
+        nmix = np.arange(lead + 100, len(d['m']))
+        (b250, bimg), _ = ls_tones(d['m'][nmix].astype(complex), nmix, [fexp, -(fin + 33000.0)], FS)
+        mixer_ideal = A16 * 32766 / 2 ** 17 / 2                    # real sine * e^{-jwt}: A/2 per component, cmpy x/4
+        Hf = fir_resp(q, [0.0, fexp, -(fin + 33000.0), 2000, 4000])
+        G_meas = abs(a250) / abs(b250)
+        img_in_db = 20 * np.log10(abs(bimg) / abs(b250))
+        img_out_db = 20 * np.log10(max(abs(aimg), 1e-9) / abs(a250))
+        # group delay: phase of y[m] vs phase of the 250 Hz mixer component at input index 12m+11
+        exp_ph = np.angle(b250 * np.exp(2j * np.pi * fexp / FS * (12 * mm + 11)))
+        dph = np.angle(np.exp(1j * (np.angle(y) - exp_ph)))
+        dph_mean = np.angle(np.mean(np.exp(1j * dph)))
+        tau = -dph_mean / (2 * np.pi * fexp / FS)               # linear phase: H = |H| e^{-j 2 pi f tau / fs}
+        snr_out = 10 * np.log10(np.mean(np.abs(y) ** 2) / np.mean(np.abs(res) ** 2))
+        R['A1_tone'].update(f_meas=f_meas, f_exp=fexp, gain_fir_meas=G_meas, gain_fir_250_theory=abs(Hf[1]),
+                            gain_dc=G0, tau_samples=float(tau), amp_out=float(abs(a250)), amp_mixer=float(abs(b250)),
+                            amp_mixer_ideal=mixer_ideal, image_mixer_db=float(img_in_db), image_out_db=float(img_out_db),
+                            fir_att_image_db=float(20 * np.log10(abs(Hf[2]) / abs(Hf[1]))),
+                            fir_2k_db=float(20 * np.log10(abs(Hf[3]) / G0)), fir_4k_db=float(20 * np.log10(abs(Hf[4]) / G0)),
+                            snr_out_db=float(snr_out), first_settled=m0)
+        rep.add('A1: f_out %.3f Hz (expected %.1f), |y| %.1f LSB, mixer 250 Hz component %.1f (ideal A/8 = %.1f)' %
+                (f_meas, fexp, abs(a250), abs(b250), mixer_ideal))
+        rep.add('A1: FIR gain at 250 Hz measured %.4f (theory |H(250)| %.4f, DC %.4f); group delay %.2f input samples' %
+                (G_meas, abs(Hf[1]), G0, tau))
+        rep.add('A1: image -66.25 kHz at the mixer %.1f dB re 250 Hz -> after FIR+decimation (alias -2.25 kHz) %.1f dB '
+                '(FIR |H(-66.25k)/H(250)| = %.1f dB); output SNR (residual) %.1f dB' %
+                (img_in_db, img_out_db, 20 * np.log10(abs(Hf[2]) / abs(Hf[1])), snr_out))
+        rep.check('A1 output frequency', abs(f_meas - fexp) < 1.0, '%.3f Hz vs %.1f Hz (|err| < 1 Hz)' % (f_meas, fexp))
+        rep.check('A1 FIR gain', abs(G_meas / abs(Hf[1]) - 1) < 0.02, '%.4f vs |H(250 Hz)| %.4f (DC 0.502)' % (G_meas, abs(Hf[1])))
+        rep.check('A1 group delay', abs(tau - 35.5) < 0.5, '%.2f samples vs 35.5' % tau)
+        rep.check('A1 image suppression', img_out_db < -60, '%.1f dB' % img_out_db)
+        fig_A_tone(d, R['A1_tone'], lat=R['A1_tone'])
+    fig_A_spectrum(D, q, R)
+    if 'A2_ofdm' in D:
+        fig_A_ofdm(D['A2_ofdm'])
+    rep.write()
+
+
+def t2idx(d, t_ns):
+    """simulation time (ns) -> ADC sample index (inputs are sp clocks apart; marker 'tin hieu vao' = lead)"""
+    return d['meta']['lead'] + (np.asarray(t_ns, float) - d['mk']['tin hieu vao']) / (10.0 * d['sp'])
+
+
+def fig_A_tone(d, r, lat):
+    V = d['vcd']; lead = d['meta']['lead']
+    fig = plt.figure(figsize=(W_IN, 8.0))
+    sfa, sfb = fig.subfigures(2, 1, height_ratios=[1, 1.15], hspace=0.04)
+    ga = sfa.add_gridspec(3, 1, height_ratios=[1, 1, 1.1], hspace=0.28)
+    gb = sfb.add_gridspec(4, 1, height_ratios=[1, 1, 1.1, 0.45], hspace=0.28)
+    # ---------- (a) overview, real time (ms) ----------
+    t0, t1 = 0.0, 6.0                                        # ms after the start of the tone
+    sel = lambda tn: (t2idx(d, tn) - lead) / FS * 1e3
+    axs = [sfa.add_subplot(ga[i]) for i in range(3)]
+    tx, vx = sgn(V['x_in']); ax = axs[0]
+    stairs(ax, sel(tx), vx / 1e3, t0 - 0.3, t1, color=C_RE, lw=0.5)
+    label_left(ax, 'x_in\n(×10³)')
+    ax.set_title('(a) Toàn cảnh: sin 33,25 kHz, −6 dBFS → trộn DDS −33 kHz → FIR ↓12 (8 kHz)')
+    tm, vm = sgn(V['mix_re']); tq, vq = sgn(V['mix_im']); ax = axs[1]
+    stairs(ax, sel(tm), vm / 1e3, t0 - 0.3, t1, color=C_RE, lw=0.4)
+    stairs(ax, sel(tq), vq / 1e3, t0 - 0.3, t1, color=C_IM, lw=0.4, alpha=0.8)
+    label_left(ax, 'mix I/Q\n(×10³)')
+    ax.text(0.99, 0.95, '250 Hz + ảnh −66,25 kHz', transform=ax.transAxes, ha='right', va='top', fontsize=7.5,
+            bbox=dict(fc='white', ec='none', alpha=0.85))
+    tb, vb = sgn(V['bb_re_h']); tb2, vb2 = sgn(V['bb_im_h']); ax = axs[2]
+    stairs(ax, sel(tb), vb, t0 - 0.3, t1, color=C_RE, lw=1.0, label='I')
+    stairs(ax, sel(tb2), vb2, t0 - 0.3, t1, color=C_IM, lw=1.0, label='Q')
+    label_left(ax, 'bb I/Q')
+    ax.legend(loc='lower left', ncol=2)
+    ax.text(0.99, 0.95, 'phức quay %s Hz, |y| = %s LSB' % (vfmt(r['f_meas'], 2), vfmt(r['amp_out'], 0)),
+            transform=ax.transAxes, ha='right', va='top', fontsize=7.5, bbox=dict(fc='white', ec='none', alpha=0.85))
+    for ax in axs:
+        ax.set_xlim(t0 - 0.3, t1)
+        ax.axvline(0, color=C_MK, ls='--', lw=0.7)
+    for ax in axs[:2]:
+        ax.tick_params(labelbottom=False)
+    axs[2].set_xlabel('thời gian thực từ mẫu tín hiệu đầu (ms)')
+    # ---------- (b) zoom on the start: ADC sample index ----------
+    i0, i1 = lead - 14, lead + 110
+    bxs = [sfb.add_subplot(gb[i]) for i in range(4)]
+    ax = bxs[0]
+    stairs(ax, t2idx(d, tx), vx / 1e3, i0, i1, color=C_RE, lw=0.8)
+    label_left(ax, 'x_in\n(×10³)')
+    ax.set_title('(b) Phóng to lúc tín hiệu bắt đầu (trục: chỉ số mẫu ADC 96 kHz)')
+    ax = bxs[1]
+    stairs(ax, t2idx(d, tm), vm / 1e3, i0, i1, color=C_RE, lw=0.8)
+    stairs(ax, t2idx(d, tq), vq / 1e3, i0, i1, color=C_IM, lw=0.8)
+    label_left(ax, 'mix I/Q\n(×10³)')
+    ax = bxs[2]
+    stairs(ax, t2idx(d, tb), vb, i0, i1, color=C_RE, lw=1.0)
+    stairs(ax, t2idx(d, tb2), vb2, i0, i1, color=C_IM, lw=1.0)
+    label_left(ax, 'bb I/Q\n(giữ mẫu)')
+    ax = bxs[3]
+    tv, vv = uns(V['bb_tvalid'])
+    up = pulses(ax, t2idx(d, tv), vv, i0, i1)
+    ax.set_ylim(-0.1, 1.3); ax.set_yticks([]); ax.grid(False)
+    label_left(ax, 'bb_tvalid')
+    m_set = r['first_settled']
+    for ax in bxs:
+        ax.set_xlim(i0, i1)
+        ax.axvline(lead, color=C_MK, ls='--', lw=0.7)
+        ax.axvline(12 * m_set + 11, color=C_AUX, ls=':', lw=0.9)
+    for ax in bxs[:3]:
+        ax.tick_params(labelbottom=False)
+    bxs[2].text(lead + 1, bxs[2].get_ylim()[1] * 0.92, 'mẫu tín hiệu đầu n = %d' % lead, fontsize=7, color=C_MK,
+                ha='left', va='top', bbox=dict(fc='white', ec='none', alpha=0.9))
+    bxs[2].text(12 * m_set + 9, bxs[2].get_ylim()[0] + 0.06 * np.ptp(bxs[2].get_ylim()),
+                'ổn định: cửa sổ 72 hệ số nằm trọn\ntrong tín hiệu (mẫu ra m = %d, sau mẫu vào %d)' % (m_set, 12 * m_set + 11),
+                fontsize=7, color=C_AUX, va='bottom', ha='right', bbox=dict(fc='white', ec='none', alpha=0.9))
+    if len(up) > 2:
+        a, b = up[2], up[3]
+        bxs[3].annotate('', xy=(b, 1.15), xytext=(a, 1.15), arrowprops=dict(arrowstyle='<->', color=C_HS, lw=0.8))
+        bxs[3].text((a + b) / 2, 1.2, '12 mẫu vào', ha='center', va='bottom', fontsize=7, color=C_HS)
+    lt = ('%d' % lat['lat_clk_min']) if lat['lat_clk_min'] == lat['lat_clk_max'] else '%d–%d' % (lat['lat_clk_min'], lat['lat_clk_max'])
+    bxs[3].set_xlabel('chỉ số mẫu ADC (96 kHz); mẫu ra m xuất sau mẫu vào 12m + 11, trễ %s chu kỳ 100 MHz' % lt)
+    sfa.align_ylabels(axs); sfb.align_ylabels(bxs)
+    save(fig, 'xsim2_ddc_tone.png')
+
+
+def spec_db(x, fs, nfft=None, ref=None, two_sided=True):
+    x = np.asarray(x, complex)
+    n = len(x); w = np.blackman(n)
+    X = np.fft.fftshift(np.fft.fft(x * w, nfft or n)) / np.sum(w)
+    f = np.fft.fftshift(np.fft.fftfreq(nfft or n, 1 / fs))
+    P = 20 * np.log10(np.abs(X) + 1e-12)
+    if ref is not None:
+        P = P - ref
+    return f, P
+
+
+def fig_A_spectrum(D, q, R):
+    have1, have2 = 'A1_tone' in D, 'A2_ofdm' in D
+    nrow = int(have1) + int(have2)
+    fig, axs = plt.subplots(nrow, 2, figsize=(W_IN, 2.5 * nrow + 0.3), squeeze=False,
+                            gridspec_kw=dict(width_ratios=[1.5, 1], hspace=0.6, wspace=0.34))
+    row = 0
+    ff = np.linspace(-48000, 48000, 1921)
+    Hdb = 20 * np.log10(np.abs(fir_resp(q, ff)) / (np.sum(q) / 2 ** 19) + 1e-9)
+    if have1:
+        d = D['A1_tone']; lead = d['meta']['lead']
+        m = d['m'][lead + 100:].astype(complex); y = d['b'][R['A1_tone']['first_settled']:].astype(complex)
+        x = d['i_x'][lead + 100:].astype(float)
+        fx, Px = spec_db(x, FS); f1, P1 = spec_db(m, FS); f2, P2 = spec_db(y, FSB, nfft=4096)
+        ref = P1.max()
+        ax = axs[row, 0]
+        ax.plot(fx / 1e3, Px - Px.max() - 6.02, color=C_GR, lw=0.6, label='x_in (thực, trước trộn)')
+        ax.plot(f1 / 1e3, P1 - ref, color=C_RE, lw=0.7, label='mix I+jQ (sau trộn)')
+        ax.plot(ff / 1e3, Hdb, color=C_IM, lw=0.9, ls='--', label='|H| FIR (hệ số IP)')
+        ax.set_xlim(-48, 48); ax.set_ylim(-130, 8)
+        ax.set_xlabel('tần số (kHz), fs = 96 kHz'); ax.set_ylabel('dB')
+        ax.annotate('250 Hz', xy=(0.25, 0), xytext=(8, 2), fontsize=7, arrowprops=dict(arrowstyle='->', lw=0.6))
+        ax.annotate('ảnh −66,25 kHz\n(gập về +29,75 kHz)', xy=(29.75, 0), xytext=(14, -40), fontsize=7,
+                    arrowprops=dict(arrowstyle='->', lw=0.6))
+        ax.legend(loc='upper left', fontsize=6, borderpad=0.3, handlelength=1.5)
+        ax.set_title('(a) A1 trước DDC: phổ 96 kHz')
+        ax = axs[row, 1]
+        ax.plot(f2, P2 - ref, color=C_RE, lw=0.8)
+        ax.set_xlim(-4000, 4000); ax.set_ylim(-130, 8)
+        ax.set_xlabel('tần số (Hz), fs = 8 kHz'); ax.set_ylabel('dB')
+        fimg = -2250
+        kk = np.abs(f2 - fimg) < 60
+        pimg = (P2[kk] - ref).max()
+        ax.annotate('250 Hz (−6 dB)', xy=(250, P2.max() - ref), xytext=(800, -14), fontsize=6.5,
+                    arrowprops=dict(arrowstyle='->', lw=0.6))
+        ax.annotate('ảnh dư −2,25 kHz:\n%s dB so với 250 Hz' % vfmt(R['A1_tone']['image_out_db'], 1).replace('-', '−'),
+                    xy=(fimg, pimg), xytext=(-3900, -40), fontsize=6.5, arrowprops=dict(arrowstyle='->', lw=0.6))
+        ax.set_title('(b) A1 sau DDC: phổ 8 kHz')
+        row += 1
+    if have2:
+        d = D['A2_ofdm']; lead = d['meta']['lead']
+        x = d['i_x'][lead:].astype(float)
+        y = d['b'][lead // 12 + 6:].astype(complex)
+        m = d['m'][lead:].astype(complex)
+        fx, Px = spec_db(x, FS); f1, P1 = spec_db(m, FS); f2, P2 = spec_db(y, FSB, nfft=4096)
+        ax = axs[row, 0]
+        ax.plot(fx / 1e3, Px - Px.max(), color=C_GR, lw=0.6, label='x_in (thực)')
+        ax.plot(f1 / 1e3, P1 - P1.max(), color=C_RE, lw=0.6, label='mix I+jQ')
+        ax.plot(ff / 1e3, Hdb, color=C_IM, lw=0.9, ls='--', label='|H| FIR')
+        ax.axvspan(31, 35, color=C_HS, alpha=0.12)
+        ax.text(33, 4, '31–35 kHz', ha='center', fontsize=7, color=C_HS)
+        ax.set_xlim(-48, 48); ax.set_ylim(-110, 12)
+        ax.set_xlabel('tần số (kHz), fs = 96 kHz'); ax.set_ylabel('dB')
+        ax.legend(loc='lower left', fontsize=6, borderpad=0.3, handlelength=1.5)
+        ax.set_title('(%s) A2 khung OFDM trước DDC' % 'abcd'[2 * row])
+        ax = axs[row, 1]
+        ax.plot(f2, P2 - P2.max(), color=C_RE, lw=0.7)
+        ax.axvspan(-2000, 2000, color=C_HS, alpha=0.12)
+        ax.set_xlim(-4000, 4000); ax.set_ylim(-110, 12)
+        ax.set_xlabel('tần số (Hz), fs = 8 kHz'); ax.set_ylabel('dB')
+        ax.set_title('(%s) A2 sau DDC: băng gốc ±2 kHz' % 'abcd'[2 * row + 1])
+    save(fig, 'xsim2_ddc_spectrum.png')
+
+
+def fig_A_ofdm(d):
+    V = d['vcd']; lead = d['meta']['lead']
+    fig, axs = plt.subplots(3, 1, figsize=(W_IN, 4.4), sharex=True, gridspec_kw=dict(hspace=0.25, height_ratios=[1, 1, 1.2]))
+    ms = lambda tn: (t2idx(d, tn) - lead) / FS * 1e3
+    tx, vx = sgn(V['x_in']); tm, vm = sgn(V['mix_re']); tb, vb = sgn(V['bb_re_h']); tb2, vb2 = sgn(V['bb_im_h'])
+    t0, t1 = -lead / FS * 1e3, (d['meta']['n'] - lead) / FS * 1e3
+    stairs(axs[0], ms(tx), vx / 1e3, t0, t1, color=C_RE, lw=0.3); label_left(axs[0], 'x_in\n(×10³)')
+    stairs(axs[1], ms(tm), vm / 1e3, t0, t1, color=C_RE, lw=0.3); label_left(axs[1], 'mix I\n(×10³)')
+    stairs(axs[2], ms(tb), vb, t0, t1, color=C_RE, lw=0.7, label='I')
+    stairs(axs[2], ms(tb2), vb2, t0, t1, color=C_IM, lw=0.7, label='Q'); label_left(axs[2], 'bb I/Q')
+    axs[2].legend(loc='lower left', ncol=2, fontsize=6.5)
+    axs[0].set_title('Khung OFDM (băng 31–35 kHz, AWGN 30 dB) qua DDC thật: từ 96 kHz xuống băng gốc 8 kHz')
+    sym = 160 / FSB * 1e3
+    for ax in axs:
+        ax.set_xlim(t0, t1)
+        ax.axvline(0, color=C_MK, ls='--', lw=0.7)
+    for k, lb in [(0, 'SC'), (1, 'LTF'), (2, 'D1'), (3, 'D2'), (4, 'D3'), (5, 'D4'), (6, 'D5'), (7, 'D6')]:
+        if (k + 0.5) * sym > t1:
+            break
+        axs[2].axvline(k * sym, color=C_GR, lw=0.4, ls=':')
+        axs[2].text((k + 0.5) * sym, axs[2].get_ylim()[1] * 0.92, lb, ha='center', fontsize=6.5, color='#555555')
+    axs[2].set_xlabel('thời gian thực từ đầu preamble (ms); mỗi ký hiệu 160 mẫu băng gốc = 20 ms')
+    fig.align_ylabels()
+    save(fig, 'xsim2_ddc_ofdm.png')
+
+
+# ============================================================== main
+if __name__ == '__main__':
+    part = sys.argv[1] if len(sys.argv) > 1 else 'all'
+    sel = sys.argv[2].split(',') if len(sys.argv) > 2 and sys.argv[2] else None
+    def cases(prefix, allc):
+        c = [x for x in allc if os.path.exists(os.path.join(OUT, x, x + '.vcd'))]
+        return [x for x in c if sel is None or x in sel] if sel else c
+    if part in ('A', 'all'):
+        part_A(cases('A', ['A1_tone', 'A2_ofdm']))

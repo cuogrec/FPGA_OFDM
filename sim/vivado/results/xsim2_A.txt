@@ -1,0 +1,14 @@
+xsim2 A -- DDC with the real IP (dds_lo, mix, fir_dec, bb_split), configuration from tcl/ofdm33_rx_bd.tcl
+FIR: 72 taps (symmetric), DC gain sum(q)/2^19 = 0.5019, group delay (N-1)/2 = 35.5 input samples
+FIR response (IP coefficients): passband 0-2 kHz within -0.065 dB, -3 dB at 3450 Hz, -60 dB from 6000 Hz, stopband (>= 6 kHz) max -60.4 dB
+PASS A1_tone bit-exact vs rtl_model.ddc_ip: 0/250 output samples differ
+A1_tone: 3000 inputs -> 250 outputs (ratio 12.000); output every 192 clocks = 12 x sp 16; latency input 12m+11 -> output m: 24..24 clocks
+PASS A2_ofdm bit-exact vs rtl_model.ddc_ip: 0/720 output samples differ
+A2_ofdm: 8640 inputs -> 720 outputs (ratio 12.000); output every 192 clocks = 12 x sp 16; latency input 12m+11 -> output m: 24..24 clocks
+A1: f_out 250.000 Hz (expected 250.0), |y| 1026.7 LSB, mixer 250 Hz component 2047.9 (ideal A/8 = 2047.9)
+A1: FIR gain at 250 Hz measured 0.5013 (theory |H(250)| 0.5014, DC 0.5019); group delay 35.50 input samples
+A1: image -66.25 kHz at the mixer 0.0 dB re 250 Hz -> after FIR+decimation (alias -2.25 kHz) -61.2 dB (FIR |H(-66.25k)/H(250)| = -61.5 dB); output SNR (residual) 68.2 dB
+PASS A1 output frequency: 250.000 Hz vs 250.0 Hz (|err| < 1 Hz)
+PASS A1 FIR gain: 0.5013 vs |H(250 Hz)| 0.5014 (DC 0.502)
+PASS A1 group delay: 35.50 samples vs 35.5
+PASS A1 image suppression: -61.2 dB
