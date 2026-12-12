@@ -23,7 +23,17 @@
   {
    "name": "B3 B3_p20 CFO estimate",
    "ok": true,
-   "detail": "estimated +20.256 Hz vs set +20.0 Hz (|error| < 1 Hz); EVM before/after 1.5/-9.7 dB"
+   "detail": "estimated +20.256 Hz vs set +20.0 Hz (|error| < 1 Hz); EVM before/after LTF/after pilots 1.5/-9.7/-19.9 dB"
+  },
+  {
+   "name": "B3 B3_m30 same decisions as the bit-exact model",
+   "ok": true,
+   "detail": "d1/d2/n0, atan input and 2176 cart/phase words identical (atan: IP -1 LSB vs behavioural)"
+  },
+  {
+   "name": "B3 B3_m30 CFO estimate",
+   "ok": true,
+   "detail": "estimated -30.029 Hz vs set -30.0 Hz (|error| < 1 Hz); EVM before/after LTF/after pilots 5.2/-20.9/-20.0 dB"
   },
   {
    "name": "B3 B3_m50 same decisions as the bit-exact model",
@@ -33,7 +43,7 @@
   {
    "name": "B3 B3_m50 CFO estimate",
    "ok": true,
-   "detail": "estimated -50.003 Hz vs set -50.0 Hz (|error| < 1 Hz); EVM before/after -3.4/-21.5 dB"
+   "detail": "estimated -50.003 Hz vs set -50.0 Hz (|error| < 1 Hz); EVM before/after LTF/after pilots -3.4/-21.5/-20.0 dB"
   }
  ],
  "B1": {
@@ -110,8 +120,23 @@
   "df_est": 20.25604248046875,
   "evm_before": 1.5076446122308782,
   "evm_after": -9.670873011214404,
+  "evm_pilot": -19.947032226372123,
   "resid_cfo": -0.2586601416359439,
   "rot_err_rms": 0.8329810747143988
+ },
+ "B3_m30": {
+  "d1": 749,
+  "d2": 835,
+  "n0": 800,
+  "n0_true": 799,
+  "cfo_phase": -3936,
+  "df_set": -30.0,
+  "df_est": -30.029296875,
+  "evm_before": 5.232094370797727,
+  "evm_after": -20.901415775515776,
+  "evm_pilot": -19.95037016128174,
+  "resid_cfo": 0.03373995435166759,
+  "rot_err_rms": 0.8380156677092242
  },
  "B3_m50": {
   "d1": 747,
@@ -123,6 +148,7 @@
   "df_est": -50.0030517578125,
   "evm_before": -3.363418413633903,
   "evm_after": -21.531114390177244,
+  "evm_pilot": -19.995493349613284,
   "resid_cfo": 0.003628783363525079,
   "rot_err_rms": 0.8265705638400577
  }

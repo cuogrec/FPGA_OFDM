@@ -11,7 +11,7 @@
    Parts B3 / C (tb_sync_rot): bb.hex = {im, re} 8 kHz baseband = sim/mc/rtl_model.ddc_ip (bit-exact DDC)
                of an ADC stream (frame of the link, pure carrier offset applied to the analytic passband
                signal, AWGN with the in-band SNR of sim/mc, ADC -6 dBFS) + meta.json (true n0, CFO, ...)
-     B3_p20 / B3_m50 : CFO +20 / -50 Hz, SNR 25 dB
+     B3_p20 / B3_m50 / B3_m30 : CFO +20 / -50 / -30 Hz, SNR 25 dB
      C1_25/15/10/05 : CFO 0, SNR 25/15/10/5 dB              C2_noise : noise only, 500 ms, peak -6 dBFS
      C3_15 : SNR 15 dB, ADC scaled x0.011 (-45 dBFS) -> plateau R ~ 1500 (run with rmin 2000 and 500)
      C4_tone : SNR 20 dB, 25 ms in-band tone burst (33.5 kHz = +500 Hz baseband, rms 2x the frame rms)
@@ -188,6 +188,7 @@ CASES = {'A1_tone': case_A1, 'A2_ofdm': case_A2, 'B1_atan': case_B1,
          'B2_p20': lambda o: case_B2(o, 20.0), 'B2_m50': lambda o: case_B2(o, -50.0),
          'B3_p20': bbcase(31, 25.0, 20.0, 'frame, CFO +20 Hz, SNR 25 dB'),
          'B3_m50': bbcase(32, 25.0, -50.0, 'frame, CFO -50 Hz, SNR 25 dB'),
+         'B3_m30': bbcase(33, 25.0, -30.0, 'frame, CFO -30 Hz, SNR 25 dB'),
          'C1_25': bbcase(41, 25.0, 0.0, 'frame, SNR 25 dB'),
          'C1_15': bbcase(42, 15.0, 0.0, 'frame, SNR 15 dB'),
          'C1_10': bbcase(43, 10.0, 0.0, 'frame, SNR 10 dB'),

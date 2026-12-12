@@ -9,7 +9,10 @@ B1 cfo_atan: 64 vectors = 16 angles k*22.5 deg x amplitudes [8191, 4096, 1024, 1
     A =   128: max |e| 2.00 LSB (0.0439 deg), rms 1.01, mean -0.12 LSB; |out|/|in| = 1.1645 (sd 0.0027)
   difference to the behavioural model int(atan2/pi*8192) (ref_model.cordic_atan): max 2 LSB
   magnitude word / |input| (A >= 1024) = 1.1643 = 1.6468 / 1.4144 (1.6468/sqrt(2) = 1.1645); the expected
-  1.647 is NOT seen in the output word as read with the input scaling: deviation reported as measured;
+  per vector (A >= 1024): min 1.1641 max 1.1644 -> constant; tb |v| = hypot of the x, y words sent to the IP
+  PG105 (Rectangular to Polar Translation, Example 2): X_OUT = Zi * Mag(X_IN, Y_IN) in the input format
+  (1QN, 2 integer bits), so 1.647 is expected; the measured constant 1.647/sqrt(2) is not explained by
+  PG105 (hypothesis, not verified: internal 1/sqrt(2) prescale so that sqrt(2)*Zi = 2.33 fits the range).
   ofdm_sync_sc only uses the phase field [31:16], so the magnitude scaling has no effect on the link.
 PASS B1 angle error <= 2 LSB: max |e| = 2.00 LSB (0.0439 deg) over 64 vectors
 
@@ -37,9 +40,23 @@ B3 B3_p20: ofdm_sync_sc (RTL) + cfo_atan + cfo_rot (IP); frame, CFO +20 Hz, SNR 
   CFO: set +20.00 Hz, estimated cfo_phase 2655 x 0.00763 Hz = +20.256 Hz (error +0.256 Hz); n0 800 vs noiseless 801
   cfo_rot output vs float rotation of the same cart/phase: rms 0.83 LSB, max 1.57 LSB
   constellation (16 x 56 data subcarriers, LTF equalisation): EVM before 1.5 dB, after -9.7 dB; residual CFO from the symbol phase drift -0.259 Hz
-  (CRLB-like spread of the SC estimate at this SNR: fs/(2 pi L) / sqrt(L * SNR) = 0.14 Hz rms; ofdm_eq_ctrl uses only the LTF, no pilot phase tracking, so a residual CFO rotates late symbols)
+  after ofdm_qpsk_demap pilot phase tracking (D = Z * conj(C), C = interpolation of the two neighbouring pilots; FFT approx., eq/cmpy/demap bit-exact): EVM -19.9 dB
+  (CRLB-like spread of the SC estimate at this SNR: fs/(2 pi L) / sqrt(L * SNR) = 0.14 Hz rms; ofdm_eq_ctrl equalises with the LTF only, the residual CFO is removed by the pilot tracking of ofdm_qpsk_demap)
 PASS B3 B3_p20 same decisions as the bit-exact model: d1/d2/n0, atan input and 2176 cart/phase words identical (atan: IP +0 LSB vs behavioural)
-PASS B3 B3_p20 CFO estimate: estimated +20.256 Hz vs set +20.0 Hz (|error| < 1 Hz); EVM before/after 1.5/-9.7 dB
+PASS B3 B3_p20 CFO estimate: estimated +20.256 Hz vs set +20.0 Hz (|error| < 1 Hz); EVM before/after LTF/after pilots 1.5/-9.7/-19.9 dB
+
+B3 B3_m30: ofdm_sync_sc (RTL) + cfo_atan + cfo_rot (IP); frame, CFO -30 Hz, SNR 25 dB; thr 180, rmin 4000, nb_off 0
+  frames detected: XSim 1, bit-exact model 1
+  XSim : d1 749 d2 835 n0 800 cfo_phase -3936 (atan input 389,-6320, magnitude 7373)
+  model: d1 749 d2 835 n0 800 atan input 389,-6320; behavioural atan -3935 (IP - model = -1 LSB)
+  cart (2176 samples) equal to the model: True; phase channel equal to the model fed with the IP cfo_phase: True
+  CFO: set -30.00 Hz, estimated cfo_phase -3936 x 0.00763 Hz = -30.029 Hz (error -0.029 Hz); n0 800 vs noiseless 799
+  cfo_rot output vs float rotation of the same cart/phase: rms 0.84 LSB, max 1.57 LSB
+  constellation (16 x 56 data subcarriers, LTF equalisation): EVM before 5.2 dB, after -20.9 dB; residual CFO from the symbol phase drift +0.034 Hz
+  after ofdm_qpsk_demap pilot phase tracking (D = Z * conj(C), C = interpolation of the two neighbouring pilots; FFT approx., eq/cmpy/demap bit-exact): EVM -20.0 dB
+  (CRLB-like spread of the SC estimate at this SNR: fs/(2 pi L) / sqrt(L * SNR) = 0.14 Hz rms; ofdm_eq_ctrl equalises with the LTF only, the residual CFO is removed by the pilot tracking of ofdm_qpsk_demap)
+PASS B3 B3_m30 same decisions as the bit-exact model: d1/d2/n0, atan input and 2176 cart/phase words identical (atan: IP -1 LSB vs behavioural)
+PASS B3 B3_m30 CFO estimate: estimated -30.029 Hz vs set -30.0 Hz (|error| < 1 Hz); EVM before/after LTF/after pilots 5.2/-20.9/-20.0 dB
 
 B3 B3_m50: ofdm_sync_sc (RTL) + cfo_atan + cfo_rot (IP); frame, CFO -50 Hz, SNR 25 dB; thr 180, rmin 4000, nb_off 0
   frames detected: XSim 1, bit-exact model 1
@@ -49,6 +66,7 @@ B3 B3_m50: ofdm_sync_sc (RTL) + cfo_atan + cfo_rot (IP); frame, CFO -50 Hz, SNR 
   CFO: set -50.00 Hz, estimated cfo_phase -6554 x 0.00763 Hz = -50.003 Hz (error -0.003 Hz); n0 801 vs noiseless 801
   cfo_rot output vs float rotation of the same cart/phase: rms 0.83 LSB, max 1.62 LSB
   constellation (16 x 56 data subcarriers, LTF equalisation): EVM before -3.4 dB, after -21.5 dB; residual CFO from the symbol phase drift +0.004 Hz
-  (CRLB-like spread of the SC estimate at this SNR: fs/(2 pi L) / sqrt(L * SNR) = 0.14 Hz rms; ofdm_eq_ctrl uses only the LTF, no pilot phase tracking, so a residual CFO rotates late symbols)
+  after ofdm_qpsk_demap pilot phase tracking (D = Z * conj(C), C = interpolation of the two neighbouring pilots; FFT approx., eq/cmpy/demap bit-exact): EVM -20.0 dB
+  (CRLB-like spread of the SC estimate at this SNR: fs/(2 pi L) / sqrt(L * SNR) = 0.14 Hz rms; ofdm_eq_ctrl equalises with the LTF only, the residual CFO is removed by the pilot tracking of ofdm_qpsk_demap)
 PASS B3 B3_m50 same decisions as the bit-exact model: d1/d2/n0, atan input and 2176 cart/phase words identical (atan: IP -1 LSB vs behavioural)
-PASS B3 B3_m50 CFO estimate: estimated -50.003 Hz vs set -50.0 Hz (|error| < 1 Hz); EVM before/after -3.4/-21.5 dB
+PASS B3 B3_m50 CFO estimate: estimated -50.003 Hz vs set -50.0 Hz (|error| < 1 Hz); EVM before/after LTF/after pilots -3.4/-21.5/-20.0 dB

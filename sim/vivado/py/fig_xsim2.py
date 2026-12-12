@@ -517,7 +517,12 @@ def b_atan(rep):
     g = float(np.mean(gain[A >= 1024]))
     rep.add('  magnitude word / |input| (A >= 1024) = %.4f = 1.6468 / %.4f (1.6468/sqrt(2) = %.4f); the expected'
             % (g, 1.6468 / g, 1.6468 / np.sqrt(2)))
-    rep.add('  1.647 is NOT seen in the output word as read with the input scaling: deviation reported as measured;')
+    q = gain[A >= 1024]
+    rep.add('  per vector (A >= 1024): min %.4f max %.4f -> constant; tb |v| = hypot of the x, y words sent to the IP'
+            % (q.min(), q.max()))
+    rep.add('  PG105 (Rectangular to Polar Translation, Example 2): X_OUT = Zi * Mag(X_IN, Y_IN) in the input format')
+    rep.add('  (1QN, 2 integer bits), so 1.647 is expected; the measured constant 1.647/sqrt(2) is not explained by')
+    rep.add('  PG105 (hypothesis, not verified: internal 1/sqrt(2) prescale so that sqrt(2)*Zi = 2.33 fits the range).')
     rep.add('  ofdm_sync_sc only uses the phase field [31:16], so the magnitude scaling has no effect on the link.')
     rep.check('B1 angle error <= 2 LSB', np.max(np.abs(err)) <= 2, 'max |e| = %.2f LSB (%.4f deg) over %d vectors'
               % (np.max(np.abs(err)), np.max(np.abs(err)) * 180 / 8192, len(err)))
@@ -702,6 +707,50 @@ def eq_const(z, O):
     return Z
 
 
+def demap_D(rot, ltf_rep=0):
+    """D = Z * conj(C) of ofdm_qpsk_demap (pilot phase tracking) for one frame of cfo_rot output words.
+    FFT: unscaled, rounded (approximation of the xfft IP, as rtl_model.rot_fft); ofdm_eq_ctrl, eq_mult (cmpy)
+    and the demap arithmetic bit-exact (rtl_model.eq, ref_model.cmpy_model, ref_model.demap_model).
+    Returns D (16, 56) complex in data-subcarrier order f = -32..32 and the matching hard bits."""
+    import rtl_model as RM
+    import ref_model as RF
+    z = np.asarray(rot[:, 0], float) + 1j * np.asarray(rot[:, 1], float)
+    Y = np.fft.fft(z.reshape(-1, 128), axis=1)
+    Y = np.round(Y.real) + 1j * np.round(Y.imag)
+    H_list, sh_list, ab = RM.eq(list(Y), ltf_rep)
+    zz = RF.cmpy_model(ab)
+    Z = [(0, 0)] * 64
+    out = []
+    for w, tu, tl in zz:
+        Z[tu & 0x3F] = (RF.sx(w, 24), RF.sx(w >> 24, 24))
+        if not tl:
+            continue
+        pmax = 0
+        for fp in RF.PILOTS:
+            pr, pi = Z[RF._f2i(fp)]
+            pmax = max(pmax, abs(pr), abs(pi))
+        m = RF._msb(pmax); psh = m - 12 if m > 12 else 0
+        row = []
+        for f in range(-32, 33):
+            if f == 0 or f in RF.PILOTS:
+                continue
+            fa = RF._pil_a(f); fb = fa + 8
+            wb = min(max(f - fa, 0), 8); wa = 8 - wb
+            zar, zai = Z[RF._f2i(fa)][0] >> psh, Z[RF._f2i(fa)][1] >> psh
+            zbr, zbi = Z[RF._f2i(fb)][0] >> psh, Z[RF._f2i(fb)][1] >> psh
+            Cr = RF.s16((zar * wa + zbr * wb) >> 3); Ci = RF.s16((zai * wa + zbi * wb) >> 3)
+            zr, zi = Z[RF._f2i(f)]
+            row.append(complex(zr * Cr + zi * Ci, zi * Cr - zr * Ci))
+        out.append(row)
+    D = np.array(out)
+    # same bits as ref_model.demap_model (consistency check of this re-implementation)
+    words = RF.demap_model(zz)
+    bits = RF.bits_from_words([w for w, _ in words])[:D.size * 2]
+    mine = np.stack([(D.real < 0), (D.imag < 0)], axis=-1).reshape(-1).astype(int)
+    assert np.array_equal(bits, mine), 'demap re-implementation differs from ref_model.demap_model'
+    return D / np.sqrt(np.mean(np.abs(D) ** 2))
+
+
 def evm_db(Z):
     q = (np.sign(Z.real) + 1j * np.sign(Z.imag)) / np.sqrt(2)
     return 10 * np.log10(np.mean(np.abs(Z - q) ** 2) / 1.0)
@@ -765,25 +814,28 @@ def b_sync(rep, cases):
         rep.add('  cfo_rot output vs float rotation of the same cart/phase: rms %.2f LSB, max %.2f LSB'
                 % (np.sqrt(np.mean(np.abs(er) ** 2)), np.max(np.abs(er))))
         Zb = eq_const(zc, O); Za = eq_const(zr, O)
-        evb, eva = evm_db(Zb), evm_db(Za)
+        Zp = demap_D(d['rot'])
+        evb, eva, evp = evm_db(Zb), evm_db(Za), evm_db(Zp)
         # residual CFO after compensation: common phase drift of the pilots-free data (decision-directed)
         q = (np.sign(Za.real) + 1j * np.sign(Za.imag)) / np.sqrt(2)
         cpe = np.angle(np.sum(Za * np.conj(q), axis=1))
         sl = np.polyfit(np.arange(1, 17) * 160, np.unwrap(cpe), 1)[0] * FSB / (2 * np.pi)
         rep.add('  constellation (16 x 56 data subcarriers, LTF equalisation): EVM before %.1f dB, after %.1f dB;'
                 ' residual CFO from the symbol phase drift %+.3f Hz' % (evb, eva, sl))
+        rep.add('  after ofdm_qpsk_demap pilot phase tracking (D = Z * conj(C), C = interpolation of the two'
+                ' neighbouring pilots; FFT approx., eq/cmpy/demap bit-exact): EVM %.1f dB' % evp)
         rep.add('  (CRLB-like spread of the SC estimate at this SNR: fs/(2 pi L) / sqrt(L * SNR) = %.2f Hz rms;'
-                ' ofdm_eq_ctrl uses only the LTF, no pilot phase tracking, so a residual CFO rotates late symbols)'
-                % (FSB / (2 * np.pi * 64) / np.sqrt(64 * 10 ** (meta['snr_db'] / 10))))
-        d.update(Zb=Zb, Za=Za, evb=evb, eva=eva, df_est=df_est, cpe=cpe, sl=sl, n0=n0, d1=d1, d2=d2, cp=cp)
+                ' ofdm_eq_ctrl equalises with the LTF only, the residual CFO is removed by the pilot tracking of'
+                ' ofdm_qpsk_demap)' % (FSB / (2 * np.pi * 64) / np.sqrt(64 * 10 ** (meta['snr_db'] / 10))))
+        d.update(Zb=Zb, Za=Za, Zp=Zp, evb=evb, eva=eva, evp=evp, df_est=df_est, cpe=cpe, sl=sl, n0=n0, d1=d1, d2=d2, cp=cp)
         rep.check('B3 %s same decisions as the bit-exact model' % c, same and cart_ok and ph_ok,
                   'd1/d2/n0, atan input and %d cart/phase words identical (atan: IP %+d LSB vs behavioural)'
                   % (len(d['cart']), cp - fb['phi']))
         rep.check('B3 %s CFO estimate' % c, abs(df_est - meta['cfo_hz']) < 1.0,
-                  'estimated %+.3f Hz vs set %+.1f Hz (|error| < 1 Hz); EVM before/after %.1f/%.1f dB'
-                  % (df_est, meta['cfo_hz'], evb, eva))
+                  'estimated %+.3f Hz vs set %+.1f Hz (|error| < 1 Hz); EVM before/after LTF/after pilots'
+                  ' %.1f/%.1f/%.1f dB' % (df_est, meta['cfo_hz'], evb, eva, evp))
         rep.res[c] = dict(d1=d1, d2=d2, n0=n0, n0_true=meta.get('n0_true'), cfo_phase=cp, df_set=meta['cfo_hz'],
-                          df_est=df_est, evm_before=evb, evm_after=eva, resid_cfo=sl,
+                          df_est=df_est, evm_before=evb, evm_after=eva, evm_pilot=evp, resid_cfo=sl,
                           rot_err_rms=float(np.sqrt(np.mean(np.abs(er) ** 2))))
     D = {k: v for k, v in D.items() if 'Za' in v}
     if D:
@@ -845,25 +897,31 @@ def fig_B_sync(D):
 
 
 def fig_B_const(D):
-    cs = list(D)
-    fig, axs = plt.subplots(len(cs), 2, figsize=(W_IN, W_IN * 0.52 * len(cs)), squeeze=False,
-                            gridspec_kw=dict(hspace=0.45, wspace=0.25))
+    cs = sorted(D, key=lambda c: -D[c]['meta']['cfo_hz'])
+    fig, axs = plt.subplots(len(cs), 3, figsize=(W_IN, W_IN / 3 * 1.12 * len(cs) + 0.3), squeeze=False,
+                            gridspec_kw=dict(hspace=0.5, wspace=0.12))
+    cmap = plt.get_cmap('viridis')
+    lab = 'abcdefghijkl'
     for i, c in enumerate(cs):
         d = D[c]
-        for j, (Z, lb, ev) in enumerate(((d['Zb'], 'trước bù', d['evb']), (d['Za'], 'sau bù', d['eva']))):
+        for j, (Z, lb, ev) in enumerate(((d['Zb'], 'trước bù', d['evb']),
+                                          (d['Za'], 'sau bù CFO', d['eva']),
+                                          (d['Zp'], 'sau bám pha pilot', d['evp']))):
             ax = axs[i, j]
-            cmap = plt.get_cmap('viridis')
-            for s in range(Z.shape[0]):
-                ax.plot(Z[s].real, Z[s].imag, '.', ms=1.5, color=cmap(s / 15.0))
-            ax.set_xlim(-2, 2); ax.set_ylim(-2, 2); ax.set_aspect('equal')
+            for k in range(Z.shape[0]):
+                ax.plot(Z[k].real, Z[k].imag, '.', ms=1.2, color=cmap(k / 15.0))
+            ax.set_xlim(-1.8, 1.8); ax.set_ylim(-1.8, 1.8); ax.set_aspect('equal')
+            ax.set_xticks([-1, 0, 1]); ax.set_yticks([-1, 0, 1])
             ax.axhline(0, color=C_GR, lw=0.5); ax.axvline(0, color=C_GR, lw=0.5)
-            ax.set_title('(%s) CFO %+g Hz, %s\nEVM %s dB' % ('abcdef'[2 * i + j], d['meta']['cfo_hz'], lb,
-                                                            vfmt(ev, 1)), fontsize=8)
-            ax.set_xlabel('I')
+            ax.set_title('(%s) %s\nEVM %s dB' % (lab[3 * i + j], lb, vfmt(ev, 1)), fontsize=7.5)
+            if j:
+                ax.tick_params(labelleft=False)
+            if i == len(cs) - 1:
+                ax.set_xlabel('I')
             if j == 0:
-                ax.set_ylabel('Q')
+                ax.set_ylabel('CFO %+g Hz\n\nQ' % d['meta']['cfo_hz'])
     sm = plt.cm.ScalarMappable(cmap='viridis', norm=plt.Normalize(1, 16))
-    cb = fig.colorbar(sm, ax=axs, shrink=0.6, pad=0.02)
+    cb = fig.colorbar(sm, ax=axs, orientation='horizontal', shrink=0.5, pad=0.07, aspect=40)
     cb.set_label('ký hiệu dữ liệu')
     save(fig, 'xsim2_cfo_const.png')
 
@@ -1160,7 +1218,7 @@ if __name__ == '__main__':
     if part in ('A', 'all'):
         part_A(cases('A', ['A1_tone', 'A2_ofdm']))
     if part in ('B', 'all'):
-        part_B(cases('B', ['B1_atan', 'B2_p20', 'B2_m50', 'B3_p20', 'B3_m50']))
+        part_B(cases('B', ['B1_atan', 'B2_p20', 'B2_m50', 'B3_p20', 'B3_m30', 'B3_m50']))
     if part in ('C', 'all'):
         part_C(cases('C', ['C1_25', 'C1_15', 'C1_10', 'C1_05', 'C2_noise', 'C3_rmin2000', 'C3_rmin500',
                            'C4_nb_on', 'C4_nb_off', 'C5_thr180', 'C5_thr150', 'C5_thr128']))

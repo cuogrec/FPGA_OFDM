@@ -266,6 +266,7 @@ hoặc chỉ số mẫu. Trên GUI, trục là thời gian mô phỏng.
 | `xsim_gui_B2_p20.png` | B2_p20 | Zoom Fit (0–610 µs) | nhóm 4–5: I/Q vào hình sin, phase răng cưa, I/Q ra phẳng |
 | `xsim_gui_B3_p20.png` | B3_p20 | 89–199 µs | nhóm 3–5; marker "n0 that" 129,1 µs, "d1"/"d2" (thời điểm tính độ đo), "kich hoat", "CFO", "xuat LTF"; cfo_phase = 2655 |
 | `xsim_gui_B3_m50.png` | B3_m50 | 89–199 µs | như B3_p20; cfo_phase = −6554 |
+| `xsim_gui_B3_m30.png` (tùy chọn) | B3_m30 | 89–199 µs | như B3_p20; cfo_phase = −3936 |
 | `xsim_gui_C1_10.png` | C1_10 | zoom đặt sẵn quanh "n0 that" | nhóm 3–4: `metric_x256` vượt 180, `above`, `plateau`, `trigger` |
 | `xsim_gui_C1_05.png` | C1_05 | 88,8–198,8 µs | `metric_x256` tối đa 174 < 180, `above` = 0 |
 | `xsim_gui_C3_rmin2000.png` | C3_rmin2000 | 89,1–199,1 µs | `R_h` dưới rmin 2000: `r_ge_rmin` = 0 khi `m_ge_thr` = 1 |
