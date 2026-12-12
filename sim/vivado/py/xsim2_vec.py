@@ -11,6 +11,12 @@
    Parts B3 / C (tb_sync_rot): bb.hex = {im, re} 8 kHz baseband = sim/mc/rtl_model.ddc_ip (bit-exact DDC)
                of an ADC stream (frame of the link, pure carrier offset applied to the analytic passband
                signal, AWGN with the in-band SNR of sim/mc, ADC -6 dBFS) + meta.json (true n0, CFO, ...)
+     B3_p20 / B3_m50 : CFO +20 / -50 Hz, SNR 25 dB
+     C1_25/15/10/05 : CFO 0, SNR 25/15/10/5 dB              C2_noise : noise only, 500 ms, peak -6 dBFS
+     C3_15 : SNR 15 dB, ADC scaled x0.011 (-45 dBFS) -> plateau R ~ 1500 (run with rmin 2000 and 500)
+     C4_tone : SNR 20 dB, 25 ms in-band tone burst (33.5 kHz = +500 Hz baseband, rms 2x the frame rms)
+               ending 150 ms before the SC preamble (run with nb on / off)
+     C5_06 : SNR 6 dB (run with thr 180 / 150 / 128)
 """
 import json, os, sys
 import numpy as np
@@ -109,6 +115,7 @@ def link_bb(seed, snr, df=0.0, pre=0, post=0, scale=1.0, burst=None, nframes=1, 
     tx = np.concatenate([np.zeros(pre)] + txs + [np.zeros(post)])
     if noise_only_ms is not None:
         tx = np.zeros(int(noise_only_ms * 96))
+        fr = np.zeros(0)
     nfr = len(fr)
     a0 = pre + int(round(MC.LEAD * MC.DEC)); a1 = a0 + nfr * MC.DEC
     if df:
@@ -165,10 +172,30 @@ def bbcase(seed, snr, df, desc, **kw):
     return f
 
 
+C5_SEED = 79          # illustration: first seed >= 70 where the model misses with thr 180 and detects with 150
+
+
+def tone_burst_case(out):
+    # preamble starts at a0 = pre + LEAD*12; burst [a0 - 175 ms, a0 - 150 ms)
+    pre = 9600
+    a0 = pre + 777 * 12
+    b0 = a0 - int(0.175 * FS); bl = int(0.025 * FS)
+    re, im, meta = link_bb(61, 20.0, 0.0, pre=pre, burst=(b0, bl, 33500.0, 2.0))
+    return write_bb(out, re, im, meta, 'frame SNR 20 dB + 25 ms tone burst 33.5 kHz (2x frame rms) 150 ms before the preamble')
+
+
 CASES = {'A1_tone': case_A1, 'A2_ofdm': case_A2, 'B1_atan': case_B1,
          'B2_p20': lambda o: case_B2(o, 20.0), 'B2_m50': lambda o: case_B2(o, -50.0),
          'B3_p20': bbcase(31, 25.0, 20.0, 'frame, CFO +20 Hz, SNR 25 dB'),
          'B3_m50': bbcase(32, 25.0, -50.0, 'frame, CFO -50 Hz, SNR 25 dB'),
+         'C1_25': bbcase(41, 25.0, 0.0, 'frame, SNR 25 dB'),
+         'C1_15': bbcase(42, 15.0, 0.0, 'frame, SNR 15 dB'),
+         'C1_10': bbcase(43, 10.0, 0.0, 'frame, SNR 10 dB'),
+         'C1_05': bbcase(44, 5.0, 0.0, 'frame, SNR 5 dB'),
+         'C2_noise': bbcase(45, None, 0.0, 'noise only, 500 ms, peak -6 dBFS', noise_only_ms=500),
+         'C3_15': bbcase(51, 15.0, 0.0, 'frame, SNR 15 dB, ADC x0.011 (-45 dBFS)', scale=0.011),
+         'C4_tone': tone_burst_case,
+         'C5_06': bbcase(C5_SEED, 6.0, 0.0, 'frame, SNR 6 dB'),
          }
 
 if __name__ == '__main__':

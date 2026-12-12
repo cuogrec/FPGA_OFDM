@@ -1,0 +1,319 @@
+{
+ "checks": [
+  {
+   "name": "C1_25 XSim = bit-exact model",
+   "ok": true,
+   "detail": "1 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C1_15 XSim = bit-exact model",
+   "ok": true,
+   "detail": "1 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C1_10 XSim = bit-exact model",
+   "ok": true,
+   "detail": "1 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C1_05 XSim = bit-exact model",
+   "ok": true,
+   "detail": "0 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C2_noise XSim = bit-exact model",
+   "ok": true,
+   "detail": "0 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C3_rmin2000 XSim = bit-exact model",
+   "ok": true,
+   "detail": "0 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C3_rmin500 XSim = bit-exact model",
+   "ok": true,
+   "detail": "1 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C4_nb_on XSim = bit-exact model",
+   "ok": true,
+   "detail": "1 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C4_nb_off XSim = bit-exact model",
+   "ok": true,
+   "detail": "1 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C5_thr180 XSim = bit-exact model",
+   "ok": true,
+   "detail": "0 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C5_thr150 XSim = bit-exact model",
+   "ok": true,
+   "detail": "1 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C5_thr128 XSim = bit-exact model",
+   "ok": true,
+   "detail": "1 frame(s), d1/d2/n0 identical"
+  },
+  {
+   "name": "C1 25 dB detects n0 within +-2",
+   "ok": true,
+   "detail": "n0 799, true 799"
+  },
+  {
+   "name": "C2 noise only: no detection, M below threshold",
+   "ok": true,
+   "detail": "frames 0, M max 0.375 < 0.703"
+  },
+  {
+   "name": "C3 rmin above the plateau R blocks, below detects",
+   "ok": true,
+   "detail": "plateau R ~ 1500: rmin 2000 -> missed, rmin 500 -> detected"
+  },
+  {
+   "name": "C4 tone burst: nb on rejects it, nb off false-triggers",
+   "ok": true,
+   "detail": "nb on: real True, false 0; nb off: real False, false 1 at n0 [223]"
+  }
+ ],
+ "table": [
+  {
+   "case": "C1_25",
+   "snr": 25.0,
+   "thr": 180,
+   "rmin": 4000,
+   "nb": "on",
+   "det": true,
+   "nfalse": 0,
+   "n0": 799,
+   "n0_true": 799,
+   "n0_err": 0,
+   "cfo_err": 0.4119873046875,
+   "plat": 81,
+   "false_n0": [],
+   "same": true,
+   "m_max": 1.0041868978431923,
+   "R_plat": 14770698,
+   "M_plat": 1.0041868978431923
+  },
+  {
+   "case": "C1_15",
+   "snr": 15.0,
+   "thr": 180,
+   "rmin": 4000,
+   "nb": "on",
+   "det": true,
+   "nfalse": 0,
+   "n0": 797,
+   "n0_true": 799,
+   "n0_err": -2,
+   "cfo_err": -1.4190673828125,
+   "plat": 75,
+   "false_n0": [],
+   "same": true,
+   "m_max": 0.9885730307795415,
+   "R_plat": 9699389,
+   "M_plat": 0.9885730307795415
+  },
+  {
+   "case": "C1_10",
+   "snr": 10.0,
+   "thr": 180,
+   "rmin": 4000,
+   "nb": "on",
+   "det": true,
+   "nfalse": 0,
+   "n0": 802,
+   "n0_true": 799,
+   "n0_err": 3,
+   "cfo_err": -0.79345703125,
+   "plat": 65,
+   "false_n0": [],
+   "same": true,
+   "m_max": 0.8806680076476071,
+   "R_plat": 7299944,
+   "M_plat": 0.8806680076476071
+  },
+  {
+   "case": "C1_05",
+   "snr": 5.0,
+   "thr": 180,
+   "rmin": 4000,
+   "nb": "on",
+   "det": false,
+   "nfalse": 0,
+   "n0": null,
+   "n0_true": 799,
+   "n0_err": null,
+   "cfo_err": null,
+   "plat": null,
+   "false_n0": [],
+   "same": true,
+   "m_max": 0.6773981303540602,
+   "R_plat": 4176428,
+   "M_plat": 0.6773981303540602
+  },
+  {
+   "case": "C2_noise",
+   "snr": null,
+   "thr": 180,
+   "rmin": 4000,
+   "nb": "on",
+   "det": false,
+   "nfalse": 0,
+   "n0": null,
+   "n0_true": null,
+   "n0_err": null,
+   "cfo_err": null,
+   "plat": null,
+   "false_n0": [],
+   "same": true,
+   "m_max": 0.37526017115946864
+  },
+  {
+   "case": "C3_rmin2000",
+   "snr": 15.0,
+   "thr": 180,
+   "rmin": 2000,
+   "nb": "on",
+   "det": false,
+   "nfalse": 0,
+   "n0": null,
+   "n0_true": 801,
+   "n0_err": null,
+   "cfo_err": null,
+   "plat": null,
+   "false_n0": [],
+   "same": true,
+   "m_max": 0.9528865295288653,
+   "R_plat": 1500,
+   "M_plat": 0.9528865295288653
+  },
+  {
+   "case": "C3_rmin500",
+   "snr": 15.0,
+   "thr": 180,
+   "rmin": 500,
+   "nb": "on",
+   "det": true,
+   "nfalse": 0,
+   "n0": 799,
+   "n0_true": 801,
+   "n0_err": -2,
+   "cfo_err": -0.701904296875,
+   "plat": 75,
+   "false_n0": [],
+   "same": true,
+   "m_max": 0.9528865295288653,
+   "R_plat": 1500,
+   "M_plat": 0.9528865295288653
+  },
+  {
+   "case": "C4_nb_on",
+   "snr": 20.0,
+   "thr": 180,
+   "rmin": 4000,
+   "nb": "on",
+   "det": true,
+   "nfalse": 0,
+   "n0": 1598,
+   "n0_true": 1599,
+   "n0_err": -1,
+   "cfo_err": -0.63323974609375,
+   "plat": 78,
+   "false_n0": [],
+   "same": true,
+   "m_max": 1.0062387868316052,
+   "R_plat": 11841009,
+   "M_plat": 1.0009120457244376
+  },
+  {
+   "case": "C4_nb_off",
+   "snr": 20.0,
+   "thr": 180,
+   "rmin": 4000,
+   "nb": "off",
+   "det": false,
+   "nfalse": 1,
+   "n0": null,
+   "n0_true": 1599,
+   "n0_err": null,
+   "cfo_err": null,
+   "plat": null,
+   "false_n0": [
+    223
+   ],
+   "same": true,
+   "m_max": 1.0062387868316052,
+   "R_plat": 11841009,
+   "M_plat": 1.0009120457244376
+  },
+  {
+   "case": "C5_thr180",
+   "snr": 6.0,
+   "thr": 180,
+   "rmin": 4000,
+   "nb": "on",
+   "det": false,
+   "nfalse": 0,
+   "n0": null,
+   "n0_true": 799,
+   "n0_err": null,
+   "cfo_err": null,
+   "plat": null,
+   "false_n0": [],
+   "same": true,
+   "m_max": 0.6977960904151216,
+   "R_plat": 5393912,
+   "M_plat": 0.6977960904151216
+  },
+  {
+   "case": "C5_thr150",
+   "snr": 6.0,
+   "thr": 150,
+   "rmin": 4000,
+   "nb": "on",
+   "det": true,
+   "nfalse": 0,
+   "n0": 808,
+   "n0_true": 799,
+   "n0_err": 9,
+   "cfo_err": 3.96728515625,
+   "plat": 50,
+   "false_n0": [],
+   "same": true,
+   "m_max": 0.6977960904151216,
+   "R_plat": 5393912,
+   "M_plat": 0.6977960904151216
+  },
+  {
+   "case": "C5_thr128",
+   "snr": 6.0,
+   "thr": 128,
+   "rmin": 4000,
+   "nb": "on",
+   "det": true,
+   "nfalse": 0,
+   "n0": 810,
+   "n0_true": 799,
+   "n0_err": 11,
+   "cfo_err": 3.96728515625,
+   "plat": 68,
+   "false_n0": [],
+   "same": true,
+   "m_max": 0.6977960904151216,
+   "R_plat": 5393912,
+   "M_plat": 0.6977960904151216
+  }
+ ],
+ "pd90": {
+  "180": 5.959568733153639,
+  "150": 3.878787878787879,
+  "128": 2.4676258992805757
+ }
+}

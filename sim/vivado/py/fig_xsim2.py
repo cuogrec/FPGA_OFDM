@@ -711,11 +711,10 @@ def sync_case(c):
     od = os.path.join(OUT, c)
     meta = json.load(open(os.path.join(VEC, c, 'meta.json')))
     args = dict(l.split(None, 1) for l in open(os.path.join(od, 'tb_args.txt')).read().splitlines() if l.strip())
-    ev = np.loadtxt(os.path.join(od, 'ev_log.txt'), dtype=np.int64, ndmin=2)
-    met = np.loadtxt(os.path.join(od, 'met_log.txt'), dtype=np.int64, ndmin=2)
     def ld(nm, k):
         p = os.path.join(od, nm)
         return np.loadtxt(p, dtype=np.int64, ndmin=2) if os.path.getsize(p) else np.zeros((0, k), np.int64)
+    ev = ld('ev_log.txt', 11); met = ld('met_log.txt', 6)
     cart = ld('cart_log.txt', 3); ph = ld('ph_log.txt', 1); rot = ld('rot_log.txt', 3)
     bb = np.array([int(l, 16) for l in open(os.path.join(VEC, c, 'bb.hex')) if l.strip()], np.int64)
     re_ = (bb & 0xFFFF); re_ = np.where(re_ >> 15, re_ - 65536, re_)
@@ -869,6 +868,288 @@ def fig_B_const(D):
     save(fig, 'xsim2_cfo_const.png')
 
 
+# ============================================================== part C: Schmidl-Cox at low SNR
+NOMINAL_N0 = 777 + 27
+
+
+def load_c(c):
+    d = sync_case(c)
+    a = d['args']
+    d.update(thr=int(a['thr']), rmin=int(a['rmin']), nb_off=int(a['nb_off']))
+    met = d['met']
+    md = met[:, 0].astype(np.int64)
+    md = np.where(md >= 2 ** 31, md - 2 ** 32, md)
+    d['md'] = md
+    d['M'] = np.where(met[:, 2] > 0, 2.0 * met[:, 1] / np.maximum(met[:, 2], 1), 0.0)
+    d['QP'] = np.where(met[:, 1] > 0, met[:, 3] / np.maximum(met[:, 1], 1), 0.0)
+    return d
+
+
+def c_frames(d):
+    ref = d['meta'].get('n0_true')
+    nom = ref if ref is not None else None
+    rows = []
+    for e in d['ev']:
+        d1, d2, n0, cp = int(e[1]), int(e[2]), int(e[3]), int(e[4])
+        real = nom is not None and abs(n0 - nom) <= 64
+        rows.append(dict(d1=d1, d2=d2, n0=n0, cp=cp, real=real, plat=d2 - d1 + 1))
+    return rows
+
+
+def part_C(cases):
+    import rtl_model as RM
+    rep = Report('C')
+    rep.add('xsim2 C -- ofdm_sync_sc (RTL) + cfo_atan + cfo_rot (IP) at low SNR, rmin gate, narrow-band rejection')
+    rep.add('stimulus: xsim2_vec.link_bb (frame of the link, AWGN in-band SNR, ADC -6 dBFS, bit-exact DDC), CFO 0')
+    D = {}
+    tab = []
+    for c in cases:
+        d = load_c(c); D[c] = d
+        fr = c_frames(d)
+        mdl = RM.sync(d['re'], d['im'], thr=d['thr'], rmin=d['rmin'], nb_off=d['nb_off'])
+        xs = [(f['d1'], f['d2'], f['n0']) for f in fr]
+        ms = [(f['d1'], f['d2'], f['n0']) for f in mdl]
+        same = xs == ms
+        real = [f for f in fr if f['real']]
+        false = [f for f in fr if not f['real']]
+        ref = d['meta'].get('n0_true')
+        m_hi = float(d['M'][d['md'] >= 0].max()) if len(d['M']) else float('nan')
+        rr = dict(case=c, snr=d['meta']['snr_db'], thr=d['thr'], rmin=d['rmin'], nb='off' if d['nb_off'] else 'on',
+                  det=bool(real), nfalse=len(false), n0=real[0]['n0'] if real else None, n0_true=ref,
+                  n0_err=(real[0]['n0'] - ref) if real else None,
+                  cfo_err=real[0]['cp'] * CFO_LSB if real else None, plat=real[0]['plat'] if real else None,
+                  false_n0=[f['n0'] for f in false], same=same, m_max=m_hi)
+        if ref is not None:
+            w = (d['md'] >= ref - 8 - 40) & (d['md'] <= ref - 8 + 40)
+            rr['R_plat'] = int(np.median(d['met'][w, 2])) if w.any() else None
+            rr['M_plat'] = float(d['M'][w].max()) if w.any() else None
+        tab.append(rr)
+        D[c]['row'] = rr
+        rep.add('')
+        rep.add('%s: %s; thr %d (%.3f), rmin %d, nb %s' % (c, d['meta']['desc'], d['thr'], d['thr'] / 256.0,
+                                                       d['rmin'], rr['nb']))
+        rep.add('  XSim frames %s | model %s -> %s' % (xs, ms, 'same' if same else 'DIFFERENT'))
+        if ref is not None:
+            rep.add('  true n0 %d; real frame %s%s; false frames %d %s; max M around the preamble %.3f, median R there %s'
+                    % (ref, 'detected' if real else 'MISSED',
+                       (' n0 %d (err %+d), plateau %d samples, CFO %+.2f Hz (true 0)' %
+                        (rr['n0'], rr['n0_err'], rr['plat'], rr['cfo_err'])) if real else '',
+                       len(false), rr['false_n0'], rr.get('M_plat') or 0, rr.get('R_plat')))
+        else:
+            rep.add('  noise only: frames %d; M max %.3f, mean %.3f, 99%% %.3f; R mean %.0f'
+                    % (len(fr), m_hi, d['M'][d['md'] >= 0].mean(), np.percentile(d['M'][d['md'] >= 0], 99),
+                       d['met'][d['md'] >= 0, 2].mean()))
+        rep.check('%s XSim = bit-exact model' % c, same, '%d frame(s), d1/d2/n0 identical' % len(fr))
+    R_ = {r['case']: r for r in tab}
+    if 'C1_25' in R_:
+        r = R_['C1_25']
+        rep.check('C1 25 dB detects n0 within +-2', r['det'] and abs(r['n0_err']) <= 2,
+                  'n0 %s, true %s' % (r['n0'], r['n0_true']))
+    if 'C2_noise' in R_:
+        r = R_['C2_noise']
+        rep.check('C2 noise only: no detection, M below threshold', r['nfalse'] == 0 and r['m_max'] < 180 / 256.0,
+                  'frames %d, M max %.3f < %.3f' % (r['nfalse'], r['m_max'], 180 / 256.0))
+    if 'C3_rmin2000' in R_ and 'C3_rmin500' in R_:
+        a, b = R_['C3_rmin2000'], R_['C3_rmin500']
+        rep.check('C3 rmin above the plateau R blocks, below detects', (not a['det']) and b['det'],
+                  'plateau R ~ %s: rmin 2000 -> %s, rmin 500 -> %s' % (b.get('R_plat'),
+                  'missed' if not a['det'] else 'detected', 'detected' if b['det'] else 'missed'))
+    if 'C4_nb_on' in R_ and 'C4_nb_off' in R_:
+        a, b = R_['C4_nb_on'], R_['C4_nb_off']
+        rep.check('C4 tone burst: nb on rejects it, nb off false-triggers', a['det'] and a['nfalse'] == 0 and b['nfalse'] > 0,
+                  'nb on: real %s, false %d; nb off: real %s, false %d at n0 %s'
+                  % (a['det'], a['nfalse'], b['det'], b['nfalse'], b['false_n0']))
+    rep.res['table'] = tab
+    pd = load_pd()
+    if pd is not None:
+        rep.add('')
+        rep.add('Pd vs SNR (bit-exact model, results/xsim2_pd.dat):')
+        for t in sorted(set(pd['thr']), reverse=True):
+            s = pd['thr'] == t
+            rep.add('  thr %d: ' % t + ', '.join('%d dB %.3f' % (a, b) for a, b in zip(pd['snr'][s], pd['pd'][s])))
+            x = cross_pd(pd['snr'][s], pd['pd'][s], 0.9)
+            rep.add('         Pd = 0.9 at %.2f dB' % x if x is not None else '         Pd = 0.9 not reached')
+            rep.res.setdefault('pd90', {})[int(t)] = x
+        # XSim decisions vs model decisions on the same vectors (single realisations, C1/C5)
+    rep.write()
+    if any(c.startswith('C1_') for c in D):
+        fig_C_snr({c: D[c] for c in D if c.startswith('C1_')})
+    if 'C2_noise' in D or 'C3_rmin2000' in D:
+        fig_C_noise_rmin(D)
+    if 'C4_nb_on' in D and 'C4_nb_off' in D:
+        fig_C_nb(D['C4_nb_on'], D['C4_nb_off'])
+    if pd is not None:
+        fig_C_pd(pd, R_)
+
+
+def load_pd():
+    p = os.path.join(RES, 'xsim2_pd.dat')
+    if not os.path.exists(p):
+        return None
+    a = np.loadtxt(p, comments='#', skiprows=2)
+    cols = 'snr thr n ndet pd pd_lo pd_hi nfalse n0err_std n0err_meanabs cfo_rms_hz plateau_mean'.split()
+    return {k: a[:, i] for i, k in enumerate(cols)}
+
+
+def cross_pd(x, y, t):
+    for i in range(1, len(x)):
+        if y[i - 1] < t <= y[i]:
+            return x[i - 1] + (x[i] - x[i - 1]) * (t - y[i - 1]) / (y[i] - y[i - 1])
+    return None
+
+
+def fig_C_snr(D):
+    cs = sorted(D, key=lambda c: -D[c]['meta']['snr_db'])
+    fig, axs = plt.subplots(len(cs), 1, figsize=(W_IN, 1.6 * len(cs) + 0.6), sharex=True,
+                            gridspec_kw=dict(hspace=0.42))
+    for ax, c in zip(np.atleast_1d(axs), cs):
+        d = D[c]; r = d['row']; ref = r['n0_true']
+        x = (d['md'] + 8 - ref) / FSB * 1e3                 # window start + CP/4 -> n0 scale
+        s = (x > -80) & (x < 80)
+        ax.fill_between(x[s], 0, 1.15, where=d['met'][s, 4] > 0, step='post', color='#d8efdc', lw=0)
+        ax.plot(x[s], d['M'][s], color=C_AUX, lw=0.8)
+        ax.axhline(d['thr'] / 256.0, color=C_MK, lw=0.7, ls='--')
+        ax.set_ylim(0, 1.15); ax.set_ylabel('M')
+        if r['det']:
+            ax.axvline((r['n0'] - ref) / FSB * 1e3, color=C_MK, lw=0.8)
+            txt = 'phát hiện: n0 = %d (sai %+d mẫu), plateau %d mẫu, CFO %s Hz' % (
+                r['n0'], r['n0_err'], r['plat'], vfmt(r['cfo_err'], 2))
+        else:
+            txt = ('KHÔNG phát hiện (M lớn nhất %s < ngưỡng %s)' % (vfmt(r['M_plat'], 2), vfmt(d['thr'] / 256.0, 2))
+                   if r['M_plat'] < d['thr'] / 256.0 else 'KHÔNG phát hiện')
+        ax.set_title('(%s) SNR %g dB: %s' % ('abcd'[cs.index(c)], r['snr'], txt), fontsize=8)
+    axs[-1].set_xlabel('thời gian so với n0 thật (ms); vùng xanh: above = 1; nét đứt: ngưỡng 180/256 = 0,70')
+    fig.align_ylabels()
+    save(fig, 'xsim2_sc_snr.png')
+
+
+def fig_C_noise_rmin(D):
+    fig = plt.figure(figsize=(W_IN, 7.0))
+    gs = fig.add_gridspec(4, 1, height_ratios=[1, 1.1, 1, 0.5], hspace=0.75)
+    if 'C2_noise' in D:
+        d = D['C2_noise']; s = d['md'] >= 0
+        ax = fig.add_subplot(gs[0])
+        ax.plot(d['md'][s] / FSB * 1e3, d['M'][s], color=C_AUX, lw=0.6)
+        ax.axhline(d['thr'] / 256.0, color=C_MK, lw=0.7, ls='--', label='ngưỡng 0,70')
+        ax.set_ylim(0, 1.0); ax.set_ylabel('M'); ax.legend(loc='upper right')
+        ax.set_title('(a) Chỉ có nhiễu (500 ms, đỉnh −6 dBFS): M trung bình %s, lớn nhất %s; không kích hoạt'
+                     % (vfmt(d['M'][s].mean(), 2), vfmt(d['M'][s].max(), 2)))
+        ax.set_xlabel('thời gian (ms)')
+    if 'C3_rmin2000' in D:
+        d = D['C3_rmin2000']; e = D.get('C3_rmin500'); ref = d['meta']['n0_true']
+        x = (d['md'] + 8 - ref) / FSB * 1e3
+        s = (x > -100) & (x < 60)
+        ax = fig.add_subplot(gs[1])
+        ax.semilogy(x[s], np.maximum(d['met'][s, 2], 1), color=C_RE, lw=0.8, label='R')
+        ax.axhline(2000, color=C_MK, lw=0.8, ls='--', label='rmin = 2000')
+        ax.axhline(500, color=C_HS, lw=0.8, ls='--', label='rmin = 500')
+        ax.set_ylabel('R'); ax.legend(loc='upper left', ncol=3, fontsize=6.5)
+        ax.set_title('(b) Tín hiệu yếu (ADC ×0,011 ≈ −45 dBFS, SNR 15 dB): R trên plateau ≈ %s < 2000'
+                     % d['row'].get('R_plat'))
+        ax.tick_params(labelbottom=False)
+        ax = fig.add_subplot(gs[2], sharex=ax)
+        ax.plot(x[s], d['M'][s], color=C_AUX, lw=0.8)
+        ax.axhline(d['thr'] / 256.0, color=C_MK, lw=0.7, ls='--')
+        ax.set_ylim(0, 1.15); ax.set_ylabel('M')
+        ax.set_title('(c) M vẫn vượt ngưỡng trên preamble (và chạm ngưỡng cả khi lặng, do lượng tử hóa): cổng rmin quyết định',
+                     fontsize=8)
+        ax.tick_params(labelbottom=False)
+        ax = fig.add_subplot(gs[3], sharex=ax)
+        ax.fill_between(x[s], 1.1, 1.1 + 0.8 * d['met'][s, 4], step='post', color=C_MK, lw=0)
+        if e is not None:
+            ax.fill_between(x[s], 0, 0.8 * e['met'][s, 4], step='post', color=C_HS, lw=0)
+        ax.set_yticks([0.4, 1.5]); ax.set_yticklabels(['rmin 500', 'rmin 2000'], fontdict=MONO)
+        ax.set_ylim(-0.1, 2.0); ax.grid(False)
+        ax.text(x[s][-1], 1.5, 'không có mẫu above → bỏ lỡ khung ', ha='right', va='center', fontsize=6.5, color=C_MK)
+        if e is not None and e['row']['det']:
+            ax.text(x[s][-1], 0.4, 'phát hiện, n0 = %d (sai %+d) ' % (e['row']['n0'], e['row']['n0_err']),
+                    ha='right', va='center', fontsize=6.5, color=C_HS)
+        ax.set_xlabel('thời gian so với n0 thật (ms)')
+    fig.align_ylabels()
+    save(fig, 'xsim2_sc_noise_rmin.png')
+
+
+def fig_C_nb(on, off):
+    ref = on['meta']['n0_true']; b0, b1 = on['meta']['burst_bb']
+    fig = plt.figure(figsize=(W_IN, 7.4))
+    gs = fig.add_gridspec(5, 1, height_ratios=[1, 1, 1, 0.45, 0.45], hspace=0.45)
+    tms = lambda k: np.asarray(k, float) / FSB * 1e3
+    ax0 = ax = fig.add_subplot(gs[0])
+    n = np.arange(len(on['re']))
+    ax.plot(tms(n), on['re'], color=C_RE, lw=0.35, label='I')
+    ax.plot(tms(n), on['im'], color=C_IM, lw=0.35, label='Q')
+    ax.axvspan(tms(b0), tms(b1), color='#fde3cf', zorder=0)
+    ax.set_ylabel('bb'); ax.legend(loc='upper right', ncol=2)
+    ax.set_title('(a) Băng gốc: chùm âm 33,5 kHz (+500 Hz, mạnh gấp 2 lần khung) 150 ms trước preamble')
+    s = on['md'] >= 0
+    ax = fig.add_subplot(gs[1], sharex=ax0)
+    ax.plot(tms(on['md'][s] + 8), on['M'][s], color=C_AUX, lw=0.7)
+    ax.axhline(180 / 256.0, color=C_MK, lw=0.7, ls='--')
+    ax.set_ylim(0, 1.15); ax.set_ylabel('M')
+    ax.set_title('(b) M = 2|P|/R ≈ 1 trên cả chùm âm và preamble')
+    ax = fig.add_subplot(gs[2], sharex=ax0)
+    ax.plot(tms(on['md'][s] + 8), np.minimum(on['QP'][s], 1.5), color=C_GR, lw=0.7)
+    ax.axhline(0.625, color=C_MK, lw=0.7, ls='--')
+    ax.set_ylim(0, 1.5); ax.set_ylabel('|P32|/|P|')
+    ax.set_title('(c) Kiểm tra băng hẹp: âm cho |P32| ≈ |P| (> 0,625), preamble ≈ 0,1–0,3')
+    for k, (d, lb, col) in enumerate(((off, 'nb_off = 1', C_MK), (on, 'nb_off = 0', C_HS))):
+        ax = fig.add_subplot(gs[3 + k], sharex=ax0)
+        ss = d['md'] >= 0
+        ax.fill_between(tms(d['md'][ss] + 8), 0, d['met'][ss, 4], step='post', color=col, lw=0)
+        for f in c_frames(d):
+            n_last = f['n0'] + 160 * 17 + 127
+            ax.axvspan(tms(f['n0']), tms(min(n_last, len(d['re']))), color=col, alpha=0.15, lw=0)
+            ax.text(tms(f['n0']) + 3, 0.5, ('khung giả n0 = %d → bận %d ms, bỏ lỡ preamble thật' %
+                    (f['n0'], (n_last - f['n0']) / 8)) if not f['real'] else ('khung thật n0 = %d (sai %+d)' %
+                    (f['n0'], f['n0'] - ref)), fontsize=6.5, va='center', color='black')
+        ax.set_ylim(0, 1.1); ax.set_yticks([]); label_left(ax, lb)
+        ax.grid(False)
+    for a in fig.axes:
+        a.axvline(tms(ref), color=C_MK, lw=0.6, ls=':')
+        if a is not fig.axes[-1]:
+            a.tick_params(labelbottom=False)
+    fig.axes[3].set_title('(d) Mẫu above và khung được xuất (vùng tô: ofdm_sync_sc đang xuất khung)', fontsize=8.5)
+    fig.axes[-1].set_xlabel('thời gian (ms), 8 kHz; chấm đỏ: n0 thật của khung')
+    fig.align_ylabels()
+    save(fig, 'xsim2_sc_nb.png')
+
+
+def fig_C_pd(pd, R_):
+    fig, axs = plt.subplots(1, 2, figsize=(W_IN, 2.9), gridspec_kw=dict(width_ratios=[1.35, 1], wspace=0.32))
+    ax = axs[0]
+    cols = {180: C_RE, 150: C_HS, 128: C_IM}
+    for t in (180, 150, 128):
+        s = pd['thr'] == t
+        x = pd['snr'][s]; y = pd['pd'][s]
+        ax.fill_between(x, pd['pd_lo'][s], pd['pd_hi'][s], color=cols[t], alpha=0.15, lw=0)
+        ax.plot(x, y, 'o-', ms=3, color=cols[t], label='thr %d (%s)' % (t, vfmt(t / 256.0, 2)))
+    mc = os.path.join(ROOT, 'sim', 'mc', 'results', 'sync.dat')
+    if os.path.exists(mc):
+        a = np.loadtxt(mc, skiprows=1)
+        a = a[a[:, 0] == 0]
+        ax.plot(a[:, 1], a[:, 2], 'k:', lw=1.0, label='sim/mc chuỗi đầy đủ, thr 180')
+    # XSim single realisations (detected = filled marker at its Pd height is meaningless): shown as ticks
+    for c, r in R_.items():
+        if c.startswith(('C1_', 'C5_')) and r['snr'] is not None and r['snr'] <= 10:
+            ax.plot(r['snr'], 1.06 if r['det'] else -0.06, 'v' if r['det'] else '^', ms=4,
+                    color=cols.get(r['thr'], C_GR), mfc=cols.get(r['thr'], C_GR) if r['det'] else 'white', clip_on=False)
+    ax.set_xlabel('SNR trong băng (dB)'); ax.set_ylabel('Pd')
+    ax.set_ylim(-0.1, 1.1); ax.set_xlim(-0.3, 10.3)
+    ax.set_title('(a) Xác suất phát hiện (mô hình bit-exact)')
+    ax.plot([], [], 'v', color=C_GR, ms=4, label='XSim: phát hiện (C1, C5)')
+    ax.plot([], [], '^', color=C_GR, mfc='white', ms=4, label='XSim: bỏ lỡ')
+    ax.legend(loc='lower right', fontsize=6.0)
+    ax = axs[1]
+    s = pd['thr'] == 180
+    ax.plot(pd['snr'][s], pd['cfo_rms_hz'][s], 'o-', ms=3, color=C_RE, label='CFO rms (Hz)')
+    ax.plot(pd['snr'][s], pd['n0err_std'][s], 's-', ms=3, color=C_AUX, label='σ(n0) (mẫu)')
+    ax.set_xlabel('SNR trong băng (dB)')
+    ax.set_title('(b) Sai số khi phát hiện, thr 180')
+    ax.legend(loc='upper right', fontsize=6.5)
+    ax.set_xlim(-0.3, 10.3)
+    save(fig, 'xsim2_sc_pd.png')
+
+
 # ============================================================== main
 if __name__ == '__main__':
     part = sys.argv[1] if len(sys.argv) > 1 else 'all'
@@ -880,3 +1161,6 @@ if __name__ == '__main__':
         part_A(cases('A', ['A1_tone', 'A2_ofdm']))
     if part in ('B', 'all'):
         part_B(cases('B', ['B1_atan', 'B2_p20', 'B2_m50', 'B3_p20', 'B3_m50']))
+    if part in ('C', 'all'):
+        part_C(cases('C', ['C1_25', 'C1_15', 'C1_10', 'C1_05', 'C2_noise', 'C3_rmin2000', 'C3_rmin500',
+                           'C4_nb_on', 'C4_nb_off', 'C5_thr180', 'C5_thr150', 'C5_thr128']))

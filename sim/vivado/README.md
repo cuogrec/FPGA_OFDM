@@ -220,6 +220,7 @@ Theo `docs/CLAUDE_TASK_XSIM2.md`. Kết quả, chú thích đề xuất và các
 vivado -mode batch -source sim/vivado/run_xsim2.tcl -tclargs part A      # A | B | C | all
        tùy chọn: cases A1_tone,A2_ofdm   reuse 1 (bỏ qua dựng IP/biên dịch)   fig 0 (không vẽ)
 python sim/vivado/py/fig_xsim2.py A        # chỉ vẽ lại hình + kiểm tra từ VCD đã có
+python sim/vivado/py/xsim2_pd.py 1000 2000  # phần C: Pd theo SNR (mô hình bit-exact, ~40 s), trước fig_xsim2.py C
 sim\vivado\open_wave.bat A1_tone           # mở .wdb + .wcfg trong Vivado GUI
 ```
 
@@ -232,6 +233,7 @@ sim\vivado\open_wave.bat A1_tone           # mở .wdb + .wcfg trong Vivado GUI
 | `waves/wave_xsim2.tcl` | `wv_make2`: như `wv_make` + marker + khung zoom |
 | `waves/wave_<tb>.tcl` | nhóm tín hiệu (`WAVE`), tín hiệu ghi VCD (`VCD`), marker (`MARK`: thanh ghi `mk_*` của testbench ghi `$time`), zoom (`ZOOM`) |
 | `py/xsim2_vec.py` | kích thích từng ca (A: tone 33,25 kHz, đoạn khung OFDM từ `sim/mc/mc_chain.py`; B: vectơ góc, âm có CFO + pha bù kiểu RTL, khung có CFO qua DDC bit-exact `sim/mc/rtl_model.ddc_ip`) |
+| `py/xsim2_pd.py` | phần C: Monte Carlo Pd theo SNR với thr 180/150/128 và báo động giả trên nhiễu, mô hình `sim/mc/rtl_model.sync` trên cùng kích thích với XSim → `results/xsim2_pd.dat`, `results/xsim2_pd_fa.txt` |
 | `py/fig_xsim2.py` | đọc VCD + log của testbench → PASS/FAIL, `results/xsim2_<phần>.txt/.json`, hình `fig_thesis/xsim2_*.png` (cần matplotlib: Python ngoài Vivado; đặt `OFDM_PYPLOT` nếu `python` trong PATH không có matplotlib) |
 | `open_wave.tcl`, `open_wave.bat` | mở `build/xsim2/out/<ca>/<ca>.wdb` + `wcfg/xsim2_<ca>.wcfg` trong Vivado GUI (`xsim -gui` bị crash trên máy này, xem trên) |
 | `wcfg/xsim2_<ca>.wcfg` | tạo lại mỗi lần chạy; commit được |
@@ -264,3 +266,9 @@ hoặc chỉ số mẫu. Trên GUI, trục là thời gian mô phỏng.
 | `xsim_gui_B2_p20.png` | B2_p20 | Zoom Fit (0–610 µs) | nhóm 4–5: I/Q vào hình sin, phase răng cưa, I/Q ra phẳng |
 | `xsim_gui_B3_p20.png` | B3_p20 | 89–199 µs | nhóm 3–5; marker "n0 that" 129,1 µs, "d1"/"d2" (thời điểm tính độ đo), "kich hoat", "CFO", "xuat LTF"; cfo_phase = 2655 |
 | `xsim_gui_B3_m50.png` | B3_m50 | 89–199 µs | như B3_p20; cfo_phase = −6554 |
+| `xsim_gui_C1_10.png` | C1_10 | zoom đặt sẵn quanh "n0 that" | nhóm 3–4: `metric_x256` vượt 180, `above`, `plateau`, `trigger` |
+| `xsim_gui_C1_05.png` | C1_05 | 88,8–198,8 µs | `metric_x256` tối đa 174 < 180, `above` = 0 |
+| `xsim_gui_C3_rmin2000.png` | C3_rmin2000 | 89,1–199,1 µs | `R_h` dưới rmin 2000: `r_ge_rmin` = 0 khi `m_ge_thr` = 1 |
+| `xsim_gui_C4_nb_off.png` | C4_nb_off | 20–80 µs | `qp_x256` ≈ 256 nhưng nb_off = 1 ⇒ kích hoạt nhầm ("kich hoat" 68,3 µs) |
+| `xsim_gui_C4_nb_on.png` | C4_nb_on | 20–80 µs và 216,8–326,8 µs | `nb_pass` = 0 trên chùm âm; khung thật |
+| `xsim_gui_C2_noise.png` | C2_noise | Zoom Fit | `metric_x256` < 100 |

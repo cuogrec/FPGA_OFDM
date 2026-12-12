@@ -1,0 +1,74 @@
+xsim2 C -- ofdm_sync_sc (RTL) + cfo_atan + cfo_rot (IP) at low SNR, rmin gate, narrow-band rejection
+stimulus: xsim2_vec.link_bb (frame of the link, AWGN in-band SNR, ADC -6 dBFS, bit-exact DDC), CFO 0
+
+C1_25: frame, SNR 25 dB; thr 180 (0.703), rmin 4000, nb on
+  XSim frames [(751, 831, 799)] | model [(751, 831, 799)] -> same
+  true n0 799; real frame detected n0 799 (err +0), plateau 81 samples, CFO +0.41 Hz (true 0); false frames 0 []; max M around the preamble 1.004, median R there 14770698
+PASS C1_25 XSim = bit-exact model: 1 frame(s), d1/d2/n0 identical
+
+C1_15: frame, SNR 15 dB; thr 180 (0.703), rmin 4000, nb on
+  XSim frames [(752, 826, 797)] | model [(752, 826, 797)] -> same
+  true n0 799; real frame detected n0 797 (err -2), plateau 75 samples, CFO -1.42 Hz (true 0); false frames 0 []; max M around the preamble 0.989, median R there 9699389
+PASS C1_15 XSim = bit-exact model: 1 frame(s), d1/d2/n0 identical
+
+C1_10: frame, SNR 10 dB; thr 180 (0.703), rmin 4000, nb on
+  XSim frames [(762, 826, 802)] | model [(762, 826, 802)] -> same
+  true n0 799; real frame detected n0 802 (err +3), plateau 65 samples, CFO -0.79 Hz (true 0); false frames 0 []; max M around the preamble 0.881, median R there 7299944
+PASS C1_10 XSim = bit-exact model: 1 frame(s), d1/d2/n0 identical
+
+C1_05: frame, SNR 5 dB; thr 180 (0.703), rmin 4000, nb on
+  XSim frames [] | model [] -> same
+  true n0 799; real frame MISSED; false frames 0 []; max M around the preamble 0.677, median R there 4176428
+PASS C1_05 XSim = bit-exact model: 0 frame(s), d1/d2/n0 identical
+
+C2_noise: noise only, 500 ms, peak -6 dBFS; thr 180 (0.703), rmin 4000, nb on
+  XSim frames [] | model [] -> same
+  noise only: frames 0; M max 0.375, mean 0.122, 99% 0.314; R mean 2047365
+PASS C2_noise XSim = bit-exact model: 0 frame(s), d1/d2/n0 identical
+
+C3_rmin2000: frame, SNR 15 dB, ADC x0.011 (-45 dBFS); thr 180 (0.703), rmin 2000, nb on
+  XSim frames [] | model [] -> same
+  true n0 801; real frame MISSED; false frames 0 []; max M around the preamble 0.953, median R there 1500
+PASS C3_rmin2000 XSim = bit-exact model: 0 frame(s), d1/d2/n0 identical
+
+C3_rmin500: frame, SNR 15 dB, ADC x0.011 (-45 dBFS); thr 180 (0.703), rmin 500, nb on
+  XSim frames [(754, 828, 799)] | model [(754, 828, 799)] -> same
+  true n0 801; real frame detected n0 799 (err -2), plateau 75 samples, CFO -0.70 Hz (true 0); false frames 0 []; max M around the preamble 0.953, median R there 1500
+PASS C3_rmin500 XSim = bit-exact model: 1 frame(s), d1/d2/n0 identical
+
+C4_nb_on: frame SNR 20 dB + 25 ms tone burst 33.5 kHz (2x frame rms) 150 ms before the preamble; thr 180 (0.703), rmin 4000, nb on
+  XSim frames [(1552, 1629, 1598)] | model [(1552, 1629, 1598)] -> same
+  true n0 1599; real frame detected n0 1598 (err -1), plateau 78 samples, CFO -0.63 Hz (true 0); false frames 0 []; max M around the preamble 1.001, median R there 11841009
+PASS C4_nb_on XSim = bit-exact model: 1 frame(s), d1/d2/n0 identical
+
+C4_nb_off: frame SNR 20 dB + 25 ms tone burst 33.5 kHz (2x frame rms) 150 ms before the preamble; thr 180 (0.703), rmin 4000, nb off
+  XSim frames [(154, 277, 223)] | model [(154, 277, 223)] -> same
+  true n0 1599; real frame MISSED; false frames 1 [223]; max M around the preamble 1.001, median R there 11841009
+PASS C4_nb_off XSim = bit-exact model: 1 frame(s), d1/d2/n0 identical
+
+C5_thr180: frame, SNR 6 dB; thr 180 (0.703), rmin 4000, nb on
+  XSim frames [] | model [] -> same
+  true n0 799; real frame MISSED; false frames 0 []; max M around the preamble 0.698, median R there 5393912
+PASS C5_thr180 XSim = bit-exact model: 0 frame(s), d1/d2/n0 identical
+
+C5_thr150: frame, SNR 6 dB; thr 150 (0.586), rmin 4000, nb on
+  XSim frames [(776, 825, 808)] | model [(776, 825, 808)] -> same
+  true n0 799; real frame detected n0 808 (err +9), plateau 50 samples, CFO +3.97 Hz (true 0); false frames 0 []; max M around the preamble 0.698, median R there 5393912
+PASS C5_thr150 XSim = bit-exact model: 1 frame(s), d1/d2/n0 identical
+
+C5_thr128: frame, SNR 6 dB; thr 128 (0.500), rmin 4000, nb on
+  XSim frames [(769, 836, 810)] | model [(769, 836, 810)] -> same
+  true n0 799; real frame detected n0 810 (err +11), plateau 68 samples, CFO +3.97 Hz (true 0); false frames 0 []; max M around the preamble 0.698, median R there 5393912
+PASS C5_thr128 XSim = bit-exact model: 1 frame(s), d1/d2/n0 identical
+PASS C1 25 dB detects n0 within +-2: n0 799, true 799
+PASS C2 noise only: no detection, M below threshold: frames 0, M max 0.375 < 0.703
+PASS C3 rmin above the plateau R blocks, below detects: plateau R ~ 1500: rmin 2000 -> missed, rmin 500 -> detected
+PASS C4 tone burst: nb on rejects it, nb off false-triggers: nb on: real True, false 0; nb off: real False, false 1 at n0 [223]
+
+Pd vs SNR (bit-exact model, results/xsim2_pd.dat):
+  thr 180: 0 dB 0.000, 1 dB 0.000, 2 dB 0.005, 3 dB 0.032, 4 dB 0.186, 5 dB 0.544, 6 dB 0.915, 7 dB 0.998, 8 dB 1.000, 9 dB 1.000, 10 dB 1.000
+         Pd = 0.9 at 5.96 dB
+  thr 150: 0 dB 0.034, 1 dB 0.111, 2 dB 0.313, 3 dB 0.668, 4 dB 0.932, 5 dB 0.996, 6 dB 1.000, 7 dB 1.000, 8 dB 1.000, 9 dB 1.000, 10 dB 1.000
+         Pd = 0.9 at 3.88 dB
+  thr 128: 0 dB 0.279, 1 dB 0.518, 2 dB 0.835, 3 dB 0.974, 4 dB 1.000, 5 dB 1.000, 6 dB 1.000, 7 dB 1.000, 8 dB 1.000, 9 dB 1.000, 10 dB 1.000
+         Pd = 0.9 at 2.47 dB

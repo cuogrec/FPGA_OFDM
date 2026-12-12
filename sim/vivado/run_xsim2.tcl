@@ -43,6 +43,18 @@ set CASES {
     {B2_m50       B  tb_cordic_ip    B2_m50       {mode rot gap 0}}
     {B3_p20       B  tb_sync_rot     B3_p20       {sp 16 thr 180 rmin 4000 nb_off 0}}
     {B3_m50       B  tb_sync_rot     B3_m50       {sp 16 thr 180 rmin 4000 nb_off 0}}
+    {C1_25        C  tb_sync_rot     C1_25        {sp 16 thr 180 rmin 4000 nb_off 0}}
+    {C1_15        C  tb_sync_rot     C1_15        {sp 16 thr 180 rmin 4000 nb_off 0}}
+    {C1_10        C  tb_sync_rot     C1_10        {sp 16 thr 180 rmin 4000 nb_off 0}}
+    {C1_05        C  tb_sync_rot     C1_05        {sp 16 thr 180 rmin 4000 nb_off 0}}
+    {C2_noise     C  tb_sync_rot     C2_noise     {sp 16 thr 180 rmin 4000 nb_off 0}}
+    {C3_rmin2000  C  tb_sync_rot     C3_15        {sp 16 thr 180 rmin 2000 nb_off 0}}
+    {C3_rmin500   C  tb_sync_rot     C3_15        {sp 16 thr 180 rmin 500 nb_off 0}}
+    {C4_nb_on     C  tb_sync_rot     C4_tone      {sp 16 thr 180 rmin 4000 nb_off 0}}
+    {C4_nb_off    C  tb_sync_rot     C4_tone      {sp 16 thr 180 rmin 4000 nb_off 1}}
+    {C5_thr180    C  tb_sync_rot     C5_06        {sp 16 thr 180 rmin 4000 nb_off 0}}
+    {C5_thr150    C  tb_sync_rot     C5_06        {sp 16 thr 150 rmin 4000 nb_off 0}}
+    {C5_thr128    C  tb_sync_rot     C5_06        {sp 16 thr 128 rmin 4000 nb_off 0}}
 }
 set sel {}
 foreach c $CASES {

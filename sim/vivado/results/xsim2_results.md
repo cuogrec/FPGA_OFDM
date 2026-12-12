@@ -139,3 +139,97 @@ từ khung của link. CFO là dịch tần thuần trên tín hiệu giải tí
 | `Images/xsim_gui_B2_p20.png` | `sim\vivado\open_wave.bat B2_p20` | Zoom Fit (0–610 µs) | nhóm 4–5: I/Q vào hình sin, phase răng cưa, I/Q ra phẳng; muốn nhìn trễ 25 clk thì dùng zoom đặt sẵn quanh marker "vao dau"/"ra dau" (0,415 / 0,665 µs) |
 | `Images/xsim_gui_B3_p20.png` | `sim\vivado\open_wave.bat B3_p20` | 89–199 µs (zoom đặt sẵn quanh "n0 that" 129,1 µs) | nhóm 3–4: M×256 vượt thr = 180, `above`, `plateau`, `trigger`; marker d1/d2 là thời điểm tính độ đo của cửa sổ kết thúc tại d + 127; nhóm 5: cfo_phase = 2655 |
 | `Images/xsim_gui_B3_m50.png` | `sim\vivado\open_wave.bat B3_m50` | như B3_p20 | cfo_phase = −6554 |
+
+## Phần C: Schmidl–Cox ở SNR thấp, cổng rmin, loại băng hẹp, đường Pd
+
+Testbench `tb/tb_sync_rot.v` (như B3): `rtl/ofdm_sync_sc.v` cùng `cfo_atan` và `cfo_rot` là IP thật.
+Kích thích lấy từ `py/xsim2_vec.py` (`link_bb`): khung của link, AWGN với SNR trong băng định nghĩa như
+`sim/mc`, ADC chuẩn −6 dBFS, rồi qua DDC bit-exact. Không có CFO. Tham số mặc định: thr 180 (0,703),
+nb on, rmin 4000. Mỗi ca XSim được so với mô hình bit-exact `sim/mc/rtl_model.sync` chạy trên cùng file
+`bb.hex`. Đường Pd lấy từ `py/xsim2_pd.py`: cũng mô hình bit-exact đó, cùng bộ sinh kích thích. Chạy:
+`vivado -mode batch -source sim/vivado/run_xsim2.tcl -tclargs part C`, sau đó
+`python sim/vivado/py/xsim2_pd.py 1000 2000` (37 s trên 14 tiến trình) và `python sim/vivado/py/fig_xsim2.py C`.
+
+| Ca | Kích thích | Tham số |
+|---|---|---|
+| C1_25 / 15 / 10 / 05 | khung, SNR 25 / 15 / 10 / 5 dB (seed 41–44, cố định trước khi chạy) | thr 180, rmin 4000, nb on |
+| C2_noise | chỉ có nhiễu, 500 ms, đỉnh −6 dBFS | như trên |
+| C3_rmin2000 / C3_rmin500 | khung SNR 15 dB, ADC ×0,011 (≈ −45 dBFS) ⇒ R trên plateau ≈ 1500 | rmin 2000 / 500 |
+| C4_nb_on / C4_nb_off | khung SNR 20 dB; chùm âm 33,5 kHz (+500 Hz băng gốc) dài 25 ms, rms gấp 2 lần khung, kết thúc 150 ms trước preamble | nb_off 0 / 1 |
+| C5_thr180 / 150 / 128 | khung SNR 6 dB, seed 79 (minh họa: seed đầu tiên ≥ 70 mà mô hình bỏ lỡ ở thr 180 nhưng bắt được ở thr 150) | thr 180 / 150 / 128 |
+
+### Tự kiểm (PASS/FAIL)
+
+| Tiêu chí | Kết quả |
+|---|---|
+| Mỗi ca: quyết định XSim (số khung, d1/d2/n0) = mô hình bit-exact | PASS 12/12 |
+| C1 25 dB: phát hiện, \|n0 − n0 thật\| ≤ 2 | PASS, n0 = 799 = n0 thật |
+| C2: không kích hoạt, M < ngưỡng | PASS, M lớn nhất 0,375 |
+| C3: rmin trên R của plateau thì chặn, rmin dưới thì bắt được | PASS (R plateau ≈ 1500: rmin 2000 bỏ lỡ, rmin 500 bắt được) |
+| C4: nb on bỏ qua chùm âm và bắt khung thật; nb off kích hoạt nhầm | PASS |
+
+### Bảng theo ca (XSim)
+
+| Ca | SNR | thr / rmin / nb | Phát hiện | Sai n0 (mẫu) | CFO ước lượng (thật 0) | Plateau (mẫu) | Ghi chú |
+|---|---|---|---|---|---|---|---|
+| C1_25 | 25 dB | 180 / 4000 / on | có | 0 | +0,41 Hz | 81 | M ≈ 1,00 |
+| C1_15 | 15 dB | 180 / 4000 / on | có | −2 | −1,42 Hz | 75 | M ≈ 0,99 |
+| C1_10 | 10 dB | 180 / 4000 / on | có | +3 | −0,79 Hz | 65 | M ≈ 0,88 |
+| C1_05 | 5 dB | 180 / 4000 / on | **không** | – | – | – | M lớn nhất 0,68 < 0,70 (Pd ở 5 dB = 0,54) |
+| C2_noise | – | 180 / 4000 / on | không (đúng) | – | – | – | M trung bình 0,12, 99 % 0,31, lớn nhất 0,38 |
+| C3_rmin2000 | 15 dB, −45 dBFS | 180 / 2000 / on | **không** | – | – | – | R plateau ≈ 1500 < rmin; M vẫn 0,95 |
+| C3_rmin500 | 15 dB, −45 dBFS | 180 / 500 / on | có | −2 | −0,70 Hz | 75 | |
+| C4_nb_on | 20 dB + âm | 180 / 4000 / on | có | −1 | −0,63 Hz | 78 | chùm âm bị loại (\|P32\|/\|P\| ≈ 1) |
+| C4_nb_off | 20 dB + âm | 180 / 4000 / off | **không** | – | – | – | khung giả n0 = 223 (trong chùm âm, plateau 124 mẫu), bận 355 ms, che mất preamble thật |
+| C5_thr180 | 6 dB | 180 / 4000 / on | không | – | – | – | M lớn nhất 0,698, sát ngưỡng 0,703 |
+| C5_thr150 | 6 dB | 150 / 4000 / on | có | +9 | +3,97 Hz | 50 | |
+| C5_thr128 | 6 dB | 128 / 4000 / on | có | +11 | +3,97 Hz | 68 | |
+
+### Số liệu
+
+* **Pd (mô hình bit-exact, 1000 lần thử mỗi điểm, chung một nhiễu cho cả ba ngưỡng):**
+  * thr 180: 0,005 / 0,032 / 0,186 / 0,544 / 0,915 / 0,998 ở 2 / 3 / 4 / 5 / 6 / 7 dB; **Pd = 0,9 ở 5,96 dB**.
+  * thr 150: Pd = 0,9 ở 3,88 dB.
+  * thr 128: Pd = 0,9 ở 2,47 dB.
+  * Như vậy hạ ngưỡng 180 → 150 được ≈ 2,1 dB, 180 → 128 được ≈ 3,5 dB.
+  * So với `sim/mc/results/sync.dat` (chuỗi đầy đủ, 300 lần thử, thr 180): hai đường trùng nhau trong
+    khoảng tin cậy. Ở 5 dB là 0,54 so với 0,61; ở 6 dB là 0,92 so với 0,91.
+* **Báo động giả** (`results/xsim2_pd_fa.txt`, 2000 × 500 ms = 1000 s nhiễu, đỉnh −6 dBFS):
+  * thr 180 và 150: 0 lần.
+  * thr 128: 1 lần, tức 3,6 lần/giờ.
+  * M lớn nhất trên nhiễu là 0,52, nằm giữa 0,50 (thr 128) và 0,59 (thr 150).
+* **Sai số khi phát hiện (thr 180):** CFO rms 3,1 Hz ở 5 dB, 2,0 Hz ở 8 dB, 1,6 Hz ở 10 dB.
+  σ(n0) 9,3 mẫu ở 5 dB, 2,6 mẫu từ 8 dB. Ở SNR thấp plateau ngắn lại: trung bình 21 mẫu ở 5 dB, 61 mẫu
+  ở 10 dB. Vì n0 là điểm giữa plateau, sai số n0 tăng khi plateau ngắn.
+* **C3, bài học từ bể nước:** khi tín hiệu yếu (−45 dBFS), M trên preamble vẫn 0,95. Nhưng R ≈ 1500 nhỏ
+  hơn rmin 2000 nên không có mẫu nào "above", khung bị bỏ lỡ dù SNR 15 dB. Ngược lại, trong khoảng lặng
+  M cũng chạm 0,70–0,74 (nhiễu lượng tử hóa của băng gốc chỉ vài LSB có tương quan). Ở đó chính cổng
+  rmin (R lặng ≈ 200–270 < 500) chặn kích hoạt nhầm. rmin phải đặt giữa R lúc lặng và R trên plateau.
+* **C4:** chùm âm cho M ≈ 1,00 và \|P32\|/\|P\| ≈ 1,0 (> 0,625); preamble cho \|P32\|/\|P\| ≈ 0,02–0,1.
+  * Với nb off: chùm âm 25 ms ngắn hơn MAXP = 256 mẫu (32 ms), nên plateau kết thúc và FSM xuất một khung
+    giả. Trong 355 ms xuất khung đó, preamble thật đến và bị bỏ lỡ.
+  * Với nb on: khung thật được bắt, n0 sai −1.
+  * Chùm âm dài hơn 32 ms không gây khung giả (FSM bỏ plateau quá dài), nhưng chặn bắt khung trong suốt
+    thời gian có âm.
+
+### Hình
+
+| File | Chú thích đề xuất | Số đọc trên hình |
+|---|---|---|
+| `fig_thesis/xsim2_sc_snr.png` | Độ đo Schmidl–Cox M = 2\|P\|/R của RTL (XSim) quanh preamble ở SNR 25, 15, 10, 5 dB, ngưỡng 180/256. Vùng xanh: mẫu thỏa cả ba điều kiện (M ≥ ngưỡng, R ≥ rmin, kiểm tra băng hẹp). Vạch đỏ: n0 ước lượng. | plateau 81 / 75 / 65 mẫu; sai n0 0 / −2 / +3; 5 dB: M lớn nhất 0,68 < 0,70, không phát hiện |
+| `fig_thesis/xsim2_sc_noise_rmin.png` | (a) Chỉ có nhiễu: M dao động quanh 0,12, không chạm ngưỡng. (b–d) Tín hiệu yếu −45 dBFS, SNR 15 dB: R trên plateau ≈ 1500 nằm dưới rmin = 2000 nên khung bị bỏ lỡ dù M = 0,95. Với rmin = 500 khung được bắt, đồng thời các đoạn lặng có M chạm ngưỡng vẫn bị chặn vì R ≈ 250. | M nhiễu: trung bình 0,12, lớn nhất 0,38; R lặng 200–270, R plateau ≈ 1500 |
+| `fig_thesis/xsim2_sc_nb.png` | Loại nhiễu băng hẹp: chùm âm 25 ms mạnh gấp 2 lần khung, kết thúc 150 ms trước preamble. Cả âm và preamble cho M ≈ 1, nhưng chỉ âm có \|P32\|/\|P\| ≈ 1. Khi tắt kiểm tra (nb_off = 1), bộ đồng bộ kích hoạt nhầm trên âm và bận 355 ms nên bỏ lỡ khung thật. Khi bật, khung thật được bắt đúng. | n0 giả 223; n0 thật 1599, ước lượng 1598 |
+| `fig_thesis/xsim2_sc_pd.png` | (a) Xác suất phát hiện theo SNR trong băng của mô hình bit-exact `ofdm_sync_sc` với ngưỡng 180, 150, 128 (1000 lần thử mỗi điểm, dải tin cậy Wilson 95 %). Nét chấm: kết quả `sim/mc` của chuỗi đầy đủ. Tam giác: quyết định của các ca XSim C1, C5 (trùng mô hình). (b) CFO rms và độ lệch chuẩn n0 khi phát hiện, thr 180. | Pd = 0,9 ở 5,96 / 3,88 / 2,47 dB |
+
+### Ảnh GUI cần chụp (phần C)
+
+Mỗi mẫu băng gốc là 160 ns thời gian mô phỏng.
+
+| Ảnh | Lệnh mở | Cửa sổ thời gian (mô phỏng) | Ghi chú |
+|---|---|---|---|
+| `Images/xsim_gui_C1_10.png` | `sim\vivado\open_wave.bat C1_10` | zoom đặt sẵn quanh "n0 that" | nhóm 3–4: `metric_x256` (analog) vượt thr = 180, `above`, `plateau`, `trigger` |
+| `Images/xsim_gui_C1_05.png` | `sim\vivado\open_wave.bat C1_05` | 88,8–198,8 µs (zoom đặt sẵn, "n0 that" 128,8 µs) | `metric_x256` đạt tối đa 174 < 180, `above` luôn 0 |
+| `Images/xsim_gui_C3_rmin2000.png` | `sim\vivado\open_wave.bat C3_rmin2000` | 89,1–199,1 µs | `R_h` (analog) dưới `rmin` = 2000, `r_ge_rmin` = 0 trong khi `m_ge_thr` = 1 |
+| `Images/xsim_gui_C4_nb_off.png` | `sim\vivado\open_wave.bat C4_nb_off` | 20–80 µs (kéo chọn quanh marker "d1" 45,9 µs, "kich hoat" 68,3 µs) | `qp_x256` ≈ 256 > 160 nhưng `nb_off` = 1 ⇒ `above` = 1, kích hoạt nhầm |
+| `Images/xsim_gui_C4_nb_on.png` | `sim\vivado\open_wave.bat C4_nb_on` | 20–80 µs cho chùm âm (`nb_pass` = 0); zoom đặt sẵn 216,8–326,8 µs cho khung thật | |
+| `Images/xsim_gui_C2_noise.png` | `sim\vivado\open_wave.bat C2_noise` | Zoom Fit | `metric_x256` < 100, `above` luôn 0 |
