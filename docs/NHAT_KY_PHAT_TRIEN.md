@@ -2,6 +2,12 @@
 
 Nội dung dưới đây là README gốc trước khi tổng hợp lại ngày 16/12/2026, giữ nguyên văn: tham số hệ thống, thanh ghi, kết quả đo chặng 1–3.
 
+> **Ghi chú 16/12/2026 — bitstream thực tế trên board.** Bitstream build ngày 12/11/2026 (cả bản trong platform Vitis lẫn bản trong project Vivado) có hwh ngày 29/10/2026 và dùng kết quả tổng hợp OOC của `u_sync`, `u_eq` từ 29/10/2026: block design không có `sl_nboff`, `sl_ltf`, nên PL **không có** chống nhiễu băng hẹp (`nb_off`) và lặp LTF (`ltf_rep`). Hệ quả:
+>
+> - Mục 8 (bitstream rev 2): câu "bitstream rev 2 đang chạy và có tác dụng" là sai. Chênh lệch BẬT/TẮT trong `test_nb.m` nhiều khả năng do app (rev 3.4) đổi luật `rmin` theo `nb`, không phải do RTL.
+> - Mục 9 (bitstream rev 3): `ltf_rep` chưa từng được kiểm trên board; mọi kết quả chỉ là mô phỏng.
+> - Các kết quả mô phỏng RTL (Icarus, XSim) vẫn đúng với RTL trong repo.
+
 ## OFDM thủy âm 33 kHz – Bộ thu ZCU104 (Vivado 2024.2)
 
 ### 1. Tham số hệ thống
