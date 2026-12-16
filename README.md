@@ -21,10 +21,10 @@ Tham số chi tiết, sơ đồ khối, bản đồ thanh ghi GPIO và toàn b�
 | Thành phần | Phiên bản |
 |---|---|
 | App PS | **rev 3.9** (`sw/ofdm33_app.c`, 08/12/2026): thêm khung REP2 và tự nhận 3 kiểu khung |
-| Bitstream | build 12/11/2026, nhưng khối PL (`ofdm_sync_sc`, `ofdm_eq_ctrl`) tổng hợp từ RTL ngày 29/10/2026: **chưa có `nb_off` và `ltf_rep`**, lệnh `p` và `f` không tác dụng lên PL (kiểm 16/12/2026 qua hwh trong XSA và log tổng hợp OOC) |
+| Bitstream | **rev 4** (build 16/12/2026 từ `tcl/build.tcl`): có chống nhiễu băng hẹp (`nb_off`, gpio_cfg bit 27) và lặp LTF (`ltf_rep`, bit 31:28). Báo cáo build, tài nguyên, timing: [`docs/build_rev4/`](docs/build_rev4/BUILD_REV4.md). Chưa đo lại trên board (kịch bản `docs/build_rev4/TEST_REV4.md`) |
 | Công cụ | Vivado / Vitis 2024.2, MATLAB, Python 3 |
 
-RTL và `tcl/ofdm33_rx_bd.tcl` trong repo đã có `nb_off` (bit 27) và `ltf_rep` (bit 31:28); muốn có trên board phải build lại block design từ đầu. App rev 3.8–3.9 không đổi PL. File `.bit` và `.xsa` không commit; build lại bằng lệnh ở mục Build.
+Bitstream trước đó (build 12/11/2026) có PL tổng hợp từ RTL ngày 29/10/2026, không có `nb_off`/`ltf_rep`; các kết quả đo trên board trước 16/12/2026 đều dùng bản này (xem ghi chú đầu `docs/NHAT_KY_PHAT_TRIEN.md`). App rev 3.8–3.9 không đổi PL. File `.bit` và `.xsa` không commit; build lại bằng lệnh ở mục Build.
 
 ## Cấu trúc thư mục
 
@@ -51,6 +51,8 @@ Hướng dẫn đo: [`TEST_LOOPBACK.md`](TEST_LOOPBACK.md) (nối dây Focusrite
 vivado -mode batch -source tcl/build.tcl                 # chỉ tạo project + block design
 vivado -mode batch -source tcl/build.tcl -tclargs impl   # + tổng hợp, bitstream, XSA trong vivado/
 ```
+
+**Bitstream rev 4 + app đã build sẵn:** workspace Vitis `C:\vitis_ws3` (tạo bằng `docs/build_rev4/mk_ws3.py`); cách nạp và cách quay về bản cũ: [`docs/build_rev4/HUONG_DAN_VITIS.md`](docs/build_rev4/HUONG_DAN_VITIS.md).
 
 **App:** làm theo `sw/README_SW.md`.
 

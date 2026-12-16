@@ -7,6 +7,7 @@ Nội dung dưới đây là README gốc trước khi tổng hợp lại ngày 
 > - Mục 8 (bitstream rev 2): câu "bitstream rev 2 đang chạy và có tác dụng" là sai. Chênh lệch BẬT/TẮT trong `test_nb.m` nhiều khả năng do app (rev 3.4) đổi luật `rmin` theo `nb`, không phải do RTL.
 > - Mục 9 (bitstream rev 3): `ltf_rep` chưa từng được kiểm trên board; mọi kết quả chỉ là mô phỏng.
 > - Các kết quả mô phỏng RTL (Icarus, XSim) vẫn đúng với RTL trong repo.
+> - 16/12/2026: build lại thành **bitstream rev 4** có `nb_off` và `ltf_rep` (`docs/build_rev4/BUILD_REV4.md`); đo lại theo `docs/build_rev4/TEST_REV4.md`.
 
 ## OFDM thủy âm 33 kHz – Bộ thu ZCU104 (Vivado 2024.2)
 
