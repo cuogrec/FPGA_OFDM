@@ -1,0 +1,7 @@
+# false alarms: noise only at the ADC (no frame), thr 180 (2|P|/R >= 0.703), rmin 4000
+level sigma_adc_lsb seconds detections rate_per_hour samples_above max_metric mean_R
+"as SNR 0 dB" 889592.2 300 0 0 0 0.4717 1750711
+"as SNR 10 dB" 720544.3 300 0 0 0 0.5012 1148559
+"as SNR 20 dB" 325976.3 300 0 0 0 0.4670 235488
+"as SNR 30 dB" 112171.5 300 0 0 0 0.4815 27959
+"noise peak -6 dBFS" 838860.8 300 0 0 0 0.4851 1557054

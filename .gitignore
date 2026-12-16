@@ -60,3 +60,6 @@ matlab/data/session.log
 # XSim: database dang song / VCD (tao lai: sim/vivado/run_unit.tcl, run_chain.tcl, run_xsim2.tcl)
 sim/vivado/**/*.wdb
 sim/vivado/**/*.vcd
+
+# sim/mc (mo hinh bit-exact, Monte Carlo)
+sim/mc/**/__pycache__/

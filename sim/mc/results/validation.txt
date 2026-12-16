@@ -1,0 +1,47 @@
+Validation of the Monte Carlo receiver model (2026-12-01 17:55)
+================================================================================================
+V1  Python chain (rtl_model) on the ADC vectors of the XSim runs (sim/vivado/build/chain)
+    case               frame  n0 py/xsim   cfo_phase py/xsim  words diff  bits diff  raw err py/xsim
+    c1_60dB_m500ppm        0    804/804      -2152/-2153         0/56        0        0/0     ok
+    c1_60dB_m500ppm        1   4086/4086     -2153/-2154         0/56        0        0/0     ok
+    c2_30dB_p300ppm        0    803/803       1267/1268          0/56        0        0/0     ok
+    c2_30dB_p300ppm        1   4082/4082      1254/1254          0/56        0        0/0     ok
+    c3_25dB_p40ppm         0    803/803        249/249           0/56        0        0/0     ok
+    c3_25dB_p40ppm         1   4083/4083       198/198           0/56        0        0/0     ok
+    c4_20dB_p100ppm        0    804/804        455/455           0/56        0        7/7     ok
+    c4_20dB_p100ppm        1   4083/4083       449/449           0/56        0        2/2     ok
+    c5_15dB_p40ppm         0    806/806        343/343           1/56        1       53/52    ok
+    c5_15dB_p40ppm         1   4088/4088       214/214           0/56        0       34/34    ok
+    criterion: n0 equal, |cfo_phase diff| <= 1, |raw error diff| <= 5 bits per frame
+    V1 PASS
+
+V2  genie receiver, AWGN 1 path, 0 ppm, 300 frames per point (1792 bits/frame)
+    theory: BER = Q(sqrt(SNR)), SNR = in-band SNR (4 kHz) = Es/N0 of every subcarrier:
+    all 64 active subcarriers carry the same power (QPSK data |x|=1, pilots 1, LTF +-1,
+    SC preamble 32 even bins x sqrt2), the CP has the same power as the symbol and the
+    signal power is averaged over the whole frame, so Es/N0 = SNR * (4000 Hz * 16 ms) / 64 = SNR.
+    (pilot and CP overhead only reduce the bit rate, not the per-subcarrier SNR.)
+    SNR dB   BER genie    errors   BER theory   SNR_eff dB  loss dB
+      6.0   2.276e-02    12234    2.301e-02       6.02     -0.02 (outside 1e-2..1e-4)
+      7.0   1.269e-02     6821    1.259e-02       6.99     +0.01 (outside 1e-2..1e-4)
+      8.0   6.034e-03     3244    6.004e-03       7.99     +0.01 ok
+      9.0   2.383e-03     1281    2.413e-03       9.01     -0.01 ok
+     10.0   8.147e-04      438    7.827e-04       9.97     +0.03 ok
+     11.0   1.804e-04       97    1.940e-04      11.05     -0.05 ok
+     12.0   2.046e-05       11    3.430e-05      12.26     -0.26 (outside 1e-2..1e-4)
+    criterion: |SNR loss| <= 0.3 dB where the theoretical BER is in 1e-2..1e-4
+    V2 PASS
+
+V3  FEC (fec.py = matlab/ofdm_fec_frame.m + sw/ofdm33_app.c fec_decode)
+    noiseless: 300 frames, info identical True, CRC ok 300/300, corrected bits all 0: True
+      0 channel errors: python CRC True  corrected   0 | MATLAB CRC True  corrected   0 | info identical
+     20 channel errors: python CRC True  corrected  20 | MATLAB CRC True  corrected  20 | info identical
+     40 channel errors: python CRC True  corrected  40 | MATLAB CRC True  corrected  40 | info identical
+     60 channel errors: python CRC True  corrected  60 | MATLAB CRC True  corrected  60 | info identical
+     80 channel errors: python CRC True  corrected  80 | MATLAB CRC True  corrected  80 | info identical
+    100 channel errors: python CRC True  corrected 100 | MATLAB CRC True  corrected 100 | info identical
+    140 channel errors: python CRC False corrected 138 | MATLAB CRC False corrected 138 | info identical
+    200 channel errors: python CRC False corrected 192 | MATLAB CRC False corrected 192 | info identical
+    V3 PASS (MATLAB cross-check identical)
+
+RESULT: V1 PASS, V2 PASS, V3 PASS  (17 s)
