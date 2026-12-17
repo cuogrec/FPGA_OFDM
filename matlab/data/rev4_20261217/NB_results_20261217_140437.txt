@@ -1,0 +1,13 @@
+Thiet lap: AGC tat, gain_shift 4, rmin 1450 (sqrt(R_noise 405 x R_signal 5193)), thr 180, FEC, amp 0.30, 60 khung/o
+nb BAT | khongtone :  60/ 60 khung dung (100.0%), bat nham 0, bit sua TB 0.1
+nb BAT | tone+00   :  59/ 59 khung dung (100.0%), bat nham 1, bit sua TB 20.2
+nb BAT | tone+06   :   0/  0 khung dung (  0.0%), bat nham 0, bit sua TB NaN
+nb BAT | tone+10   :   0/  0 khung dung (  0.0%), bat nham 0, bit sua TB NaN
+nb BAT | chi tone +6 dB 30 s: 0 lan phat hien nham
+nb BAT | im lang 30 s: 0 lan phat hien nham
+nb TAT | khongtone :  60/ 60 khung dung (100.0%), bat nham 0, bit sua TB 0.0
+nb TAT | tone+00   :   0/ 59 khung dung (  0.0%), bat nham 0, bit sua TB 228.2
+nb TAT | tone+06   :   0/  0 khung dung (  0.0%), bat nham 0, bit sua TB NaN
+nb TAT | tone+10   :   0/  1 khung dung (  0.0%), bat nham 0, bit sua TB 226.0
+nb TAT | chi tone +6 dB 30 s: 0 lan phat hien nham
+nb TAT | im lang 30 s: 0 lan phat hien nham

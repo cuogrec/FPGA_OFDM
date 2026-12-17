@@ -1,0 +1,104 @@
+# CLAUDE_TASK_SOFT – Giai đoạn 3: đường giá trị mềm + Viterbi mềm (app rev 4.0)
+
+Repo: `C:\Users\npcuo\Documents\ofdm33`. Trả lời bằng tiếng Việt.
+Tạo nhánh mới **`soft`** từ `ben` (đầu nhánh hiện tại 97ff361). Commit theo từng pha, **không push, không merge** cho tới khi người dùng duyệt.
+
+Tài liệu thiết kế gốc: **`docs/ben_soft_design.md`** mục 1 (đường mềm). Làm đúng theo đó, chỗ nào lệch phải nói rõ lý do.
+Phạm vi lần này: **chỉ mục 1 (S0/R2s)**. Mục 2 (D1 abort, D2 xcorr, D3) **chưa làm**. Riêng D1 mức 1 (phép thử Q + bộ đếm `q_reject`, không abort) là **tùy chọn** ở pha B – chỉ làm nếu không làm phức tạp thêm timing/kiểm thử; nếu làm thì mặc định tắt và tách commit.
+
+## Vì sao làm (số đo thật 09/12, `docs/MEAS_20261209_REP2.md`)
+- REP2 cứng (rev 3.9) ở bể không ampli: A = 0,3 → 148/150 đúng (BER kênh 9,3 %); A = 0,2 → 23/150 (BER kênh 20,6 %).
+- Ở A = 0,2 vẫn phát hiện đủ 150/150 khung → giới hạn là **giải mã**, không phải phát hiện. Khung đúng có 197–321 cặp bị xóa / 896, khung hỏng 245–493.
+- Mô phỏng (`ben_results`): R2s lợi thêm 1,6–3,0 dB so với R2h (đồng bộ thật); S0 lợi 3,3–4,5 dB so với B0. Mục tiêu: A = 0,2 lên mức ≥ 90 % khung đúng.
+
+## Ràng buộc chung
+- **Tương thích hai chiều bắt buộc:**
+  - Bitstream mới + app rev 3.9: `soft_en = 0` (bit 7 = 0, rmin < 2^28) → xuất bit cứng y như cũ, 224 byte/khung.
+  - App rev 4.0 + bitstream cũ: app phát hiện qua số byte DMA nhận được (`got`) hoặc thanh ghi phiên bản, tự về chế độ cứng, in cảnh báo một lần.
+- Không đổi khung TX, không đổi `run_tx.m` (giá trị mềm chỉ là chuyện bộ thu). Không commit `matlab/run_tx.m` (đang có sửa riêng của người dùng).
+- Không ghi đè workspace Vitis `C:\vitis_ws2` hay bitstream/platform đang dùng. Build ra thư mục riêng; người dùng tự copy/nạp.
+- Dòng in UART giữ định dạng rev 3.9 (GUI, `rx_log`, `test_ho` đọc được); chỉ thêm trường/tag như mô tả dưới.
+- Mỗi pha xong: **dừng, báo cáo**, chờ người dùng duyệt rồi mới sang pha sau.
+
+---
+
+## Pha A – Mô phỏng và mô hình bit-exact (chưa đụng RTL/app)
+
+1. **Mô hình λ bit-exact** trong `sim/mc` (đã có mô hình bit-exact của chuỗi): thêm `dre`/`dim` 41 bit và `λ = sat8(d >>> (psh + SOFT_SH))`, bão hòa [−127, +127], dấu như bit cứng (λ < 0 ⇔ bit 1). Có hai biến thể `psh` theo symbol và `psh_frame` (chốt từ symbol dữ liệu đầu tiên của khung).
+2. **Quét `SOFT_SH`** trên awgn, be, ho, ho_var, SNR 6–16 dB: phân bố |λ|, tỉ lệ bão hòa. Chọn `SOFT_SH` sao cho < 1 % bão hòa ở 16 dB kênh be và giá trị điển hình ở 8 dB ≥ 8 LSB. Báo giá trị đề xuất + giá trị mặc định cho app.
+3. **`ben_sim` thêm S0q và R2sq** (λ 8 bit, cả `psh` theo symbol lẫn `psh_frame`). Chấp nhận: lệch ≤ 0,3 dB so với S0/R2s float ở FER 1 %. Nếu lệch quá: thử λ = sign·√|D| hoặc chuẩn hóa theo `msb(|C|)` như thiết kế mục 1.7.3, báo phương án chọn.
+4. **Nhiễu xung:** thêm vào `ben_sim` một kịch bản xung (ví dụ 1–3 xung/khung, mỗi xung vài ms, biên độ 10–20 dB trên nền) để so R2h vs R2sq. Thử thêm kẹp λ trên A53 theo trung vị |λ| của khung (λ ≤ k·median, k ∈ {3, 4, 6}); báo có nên bật mặc định hay không.
+5. **Kiểm với dữ liệu thật 09/12:** không có giá trị mềm trên board nên chỉ kiểm được bit cứng; nếu có dump `raw.bin`/`dump` (I/Q sau DDC) trong các phiên `gui_2026120*` thì chạy qua mô hình bit-exact để lấy λ, giải R2h vs R2sq, so số khung đúng. Không có thì ghi rõ.
+
+Kết quả lưu `matlab/ben_results/soft/` + `README.md`. Commit: `soft: phase A – bit-exact lambda model, SOFT_SH sweep, S0q/R2sq sim`.
+**Dừng, báo cáo bảng: SNR cần cho FER ≤ 1 % của R2h / R2s float / R2sq / S0q trên từng kênh, SOFT_SH chọn, có cần psh_frame không, kết luận kẹp xung.**
+
+---
+
+## Pha B – RTL `ofdm_qpsk_demap` + testbench + bitstream
+
+Theo `ben_soft_design.md` mục 1.2–1.4:
+
+1. **Cấu hình:** `gpio_cfg` kênh 1 bit 7 = `soft_en`; `SOFT_SH` 4 bit = `rmin[31:28]` (gpio_cfg kênh 2). `ofdm_sync_sc` phải dùng `rmin[27:0]` (kiểm và sửa chỗ nối nếu đang dùng đủ 32 bit).
+2. **Demap:** `soft_en = 0` giữ nguyên hoàn toàn. `soft_en = 1`: λI/λQ 8 bit, đóng gói `{λQ(f2), λI(f2), λQ(f1), λI(f1)}`, 28 word/symbol, 448 word/khung, TLAST ở word cuối. Chỉ số byte n = 112·s + 2·i + q trùng chỉ số bit cứng. `psh_frame` ở chế độ mềm (nếu pha A kết luận cần).
+3. **Phiên bản:** thêm cách cho app biết PL có `soft_en` (ví dụ một bit/hằng trong `gpio_stat` hoặc thanh ghi phiên bản sẵn có). Ghi rõ đã dùng gì.
+4. **Testbench:**
+   - `tb_qpsk_demap`: chế độ mềm so từng byte với mô hình bit-exact pha A.
+   - `tb_chain`: chạy cả hai chế độ; bit dấu chế độ mềm phải trùng 100 % bit cứng chế độ cứng.
+   - Chạy lại toàn bộ testbench cũ, phải pass như trước.
+5. **(Tùy chọn) D1 mức 1:** Q = |Σ Zp| / Σ |Zp|₁ trên 8 pilot ở symbol dữ liệu đầu; `qthr` cấu hình; Q < qthr thì bỏ khung khỏi DMA và tăng `q_reject` (đọc qua `gpio_stat`). Mặc định **tắt** (`qthr = 0`). Commit riêng.
+6. **Build bitstream** bằng Vivado batch nếu có sẵn trên máy (tcl hiện có `tcl/ofdm33_rx_bd.tcl`), ra thư mục mới (ví dụ `build_soft/`), không ghi đè bitstream đang dùng. Báo utilization (LUT/FF/DSP/BRAM) và WNS. Nếu không chạy được Vivado batch: dừng ở testbench, liệt kê từng bước để người dùng tự build, export XSA và cập nhật platform.
+
+Commit: `soft: phase B – demap soft_en 8-bit lambda output, tb bit-exact` (+ `soft: optional Q test / q_reject` nếu làm).
+**Dừng, báo cáo:** kết quả testbench, tài nguyên/timing, đường dẫn bitstream/XSA, các bước người dùng phải làm trong Vitis.
+
+---
+
+## Pha C – App rev 4.0 (A53)
+
+Theo `ben_soft_design.md` mục 1.5, sửa `sw/ofdm33_app.c`:
+
+1. **Nhận khung:** `FRAME_SOFT_BYTES = 1792`, `bits_buf` đủ chỗ (giữ hệ số ×4), `dma_arm` theo chế độ, kiểm `got` theo chế độ. App mới + bitstream cũ → tự về cứng (mục ràng buộc).
+2. **Khử trắng mềm:** bit PN9 = 1 thì λ[n] = −λ[n]. Bit cứng h[n] = (λ[n] < 0) để chạy lại toàn bộ đường cũ (`frame_try` 0/1/2) làm dự phòng.
+3. **Viterbi mềm** dùng chung lưới K = 7 hiện có: metric tương quan cực đại hóa, pm int32 (không cần chuẩn hóa), quy tắc hòa giữ nhánh từ s0 như `fec_decode`.
+   - FEC (S0): 1792 λ khử xen kẽ → 896 bước.
+   - REP2 (R2s): λk = λ[pos1] + λ[pos2] (int16, MRC) → 448 bước.
+   - Không mã: quyết định cứng như cũ.
+   - Kẹp xung theo trung vị (nếu pha A khuyên): cấu hình được, mặc định theo kết luận pha A.
+4. **Thứ tự thử:** mềm của loại `expect` trước → các loại khác (mềm trước, cứng nếu mềm sai CRC). Có cờ biên dịch để bỏ bước thử cứng nếu thiếu thời gian.
+5. **Thời gian:** đo bằng XTime mỗi lần giải và tổng mỗi khung; in trong dòng dừng `g` (trung bình/lớn nhất, ms). Nếu tổng > 100 ms thì bật `__attribute__((optimize("O2")))` cho riêng khối FEC.
+6. **Lệnh và dòng in:**
+   - Lệnh mới `o`: soft on/off (bật/tắt `soft_en`); `s` thêm `soft 0|1` và `ssh <SOFT_SH>`; lệnh đặt `SOFT_SH` (ví dụ `k <0..15>`), ghi vào `rmin[31:28]` mà không làm hỏng rmin hiện tại. Lệnh `r` đặt rmin phải giữ nguyên 4 bit cao.
+   - Mặc định sau khi nạp: **soft 1** nếu PL hỗ trợ, `SOFT_SH` = giá trị pha A.
+   - Dòng `F` giữ 9 trường như rev 3.9. Ở chế độ mềm REP2, trường 9 = số λk sau cộng có |λk| ≤ 2 (độ tin thấp, tương đương "xóa mềm") – ghi rõ định nghĩa trong changelog. `fixed` = số bit dấu khác từ mã mã hóa lại.
+   - Khung giải bằng đường mềm thêm tag `  soft`; giải bằng dự phòng cứng thêm `  hard`.
+   - Dòng dừng `g` thêm: số khung giải bằng mềm / cứng, thời gian giải, `q_reject` (nếu có).
+   - Help/banner in `app rev 4.0`.
+7. **Kiểm thử bit-exact C/MATLAB** như `test_rep2.m`: trích khối Viterbi mềm (`FEC_BEGIN..FEC_END`), so với MATLAB trên λ từ mô hình pha A cho cả S0 và R2s, nhiều SNR; phải trùng từng bit.
+8. Biên dịch app (như lần rev 3.8/3.9, ra ELF riêng, không ghi đè `C:\vitis_ws2`). Ghi changelog rev 4.0.
+
+Commit: `app rev 4.0: soft Viterbi (S0, R2s), soft_en/SOFT_SH commands, decode timing`.
+**Dừng, báo cáo:** kết quả bit-exact, ước tính/đo thời gian, các bước người dùng copy source/ELF và nạp.
+
+---
+
+## Pha D – Công cụ MATLAB
+
+1. `app_parse_line`, `app_rev_detect` (nhận `app rev 4.0`, `soft 1`), `ofdm33_gui` (hiện chế độ soft, `ssh`, tag soft/hard, thời gian giải; nút/ô bật soft và đặt SOFT_SH; preset không đổi soft/loại khung).
+2. `rx_log`, `test_ho`: đọc được dòng rev 4.0; `test_ho` thêm `T.soft = true` và ghi chế độ vào metadata/`h3_summary.csv`; H3 có thể chạy `T.h3_modes = {'rep2','fec'}` với soft bật.
+3. `ofdm_decode_dma` nhận dump 1792 byte/khung; `ofdm_rx_ref` thêm `opt.soft = 8`.
+4. Chạy lại log rev 3.9 qua GUI/parser: vẫn đúng như trước (không hồi quy).
+
+Commit: `tools: rev 4.0 soft mode in parser, GUI, test_ho, decode_dma`.
+
+---
+
+## Kế hoạch thử ở bể (viết vào `docs/TEST_SOFT.md` để người dùng làm)
+- Cùng cấu hình 09/12: không ampli, Focusrite max, cắt đỉnh 7 dB, gain 4, thr 180, 150 khung/lượt.
+- REP2: A = 0,3 / 0,25 / 0,2 / 0,15, mỗi mức chạy `soft 0` rồi `soft 1` liền nhau (cùng rmin: 1200 / 1000 / 800 / 800). FEC: A = 0,45 / 0,3 với `soft 0` / `soft 1`.
+- Mỗi rmin mới kiểm `g` im lặng 30 s.
+- Bảng kết quả mẫu: A, rmin, chế độ, soft, phát hiện, đúng, BER kênh, thời gian giải.
+- Tiêu chí đạt: REP2 soft ở A = 0,2 ≥ 90 % khung đúng; không hồi quy ở A ≥ 0,3; thời gian giải lớn nhất < 200 ms.
+
+## Báo cáo cuối mỗi pha
+Danh sách file thêm/sửa, commit hash, bảng kết quả, chỗ lệch so với thiết kế, việc người dùng phải làm (build/nạp/thử). Nhắc: chưa push, chưa merge.

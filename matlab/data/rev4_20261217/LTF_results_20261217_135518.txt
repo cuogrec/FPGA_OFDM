@@ -1,0 +1,6 @@
+Thiet lap: AGC tat, gain_shift 4, rmin 1200, thr 180, FEC, nb bat, amp 0.30, 60 khung/luot
+yen      3a       TX 0 / board 0:  57/ 60 khung dung ( 95.0%), nhan 60 dong, bat nham 3, bit kenh sai TB 38.2, max 65
+yen      3b       TX 4 / board 4:  55/ 60 khung dung ( 91.7%), nhan 60 dong, bat nham 5, bit kenh sai TB 43.8, max 77
+yen      3c       TX 8 / board 8:  59/ 60 khung dung ( 98.3%), nhan 60 dong, bat nham 1, bit kenh sai TB 44.0, max 76
+yen      3d_lech  TX 4 / board 0:   0/ 60 khung dung (  0.0%), nhan 60 dong, bat nham 0, bit kenh sai TB 218.4, max 227
+KET LUAN: PL dung ltf_rep (TX 4 / board 4: 92%, lech TX 4 / board 0: 0%).
