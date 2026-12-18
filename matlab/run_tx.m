@@ -14,7 +14,7 @@ S.mode        = 'text';        % 'text' van ban | 'test' khung thu (dem bit loi)
 S.fec         = true;          % true = ma chap 1/2 + xen ke (board: lenh e -> "FEC ON"). Van ban 106 byte/khung
                                % 'rep2' = ma 1/2 + lap x2 theo tan so (ben vung, board rev 3.9: e -> "FEC REP2"),
                                %   van ban 50 byte/khung; false = khong ma (219 byte/khung)
-S.test_frames = 50;            % so khung moi lan phat o che do 'test' (seq 0..49, toi da 256)
+S.test_frames = 250;            % so khung moi lan phat o che do 'test' (seq 0..49, toi da 256)
 S.text        = 'Hello ZCU104! Thu nghiem OFDM thuy am 33khz, WICOMLAB E715 NGAY 18/11/2026. Có những mối quan hệ kết thúc không phải vì hết yêu, mà vì yêu đến đâu cũng không thể có 1 cái kết. Đau nhất là lúc phải tự tay buông người mình vẫn còn thương trong khi trái tim mình van xin được ở lại. Mình biết chấm dứt là đúng nhưng trong lòng chẳng có gì là nhẹ nhõm cả. Chỉ là từ hôm đó mỗi ngày đều phải học cách sống tiếp với 1 người mình vẫn còn yêu';
 S.repeat      = 3;             % so lan lap lai toan bo ban tin
 S.ltf_rep     = 0;             % chen lai LTF sau moi N symbol du lieu: 0 = khong (khung cu), 4 hoac 8.
@@ -22,8 +22,8 @@ S.ltf_rep     = 0;             % chen lai LTF sau moi N symbol du lieu: 0 = khon
 S.gap_ms      = 50;            % khoang lang giua cac khung (ms). A8 12/11: 150/50/20 deu 100% trong xo;
                                % 50 ms -> 2,07 kbit/s chu co FEC. Moi truong lon tieng vang dai: tra ve 150
 S.preroll_ms  = 300;           % im lang dau file (card am thanh khoi dong)
-S.amp         = 1;           % bien do dinh (0..1 full scale). Tang dan neu thu yeu
-S.papr_clip_db= Inf;           % cat dinh baseband, vd 8 (dB tren RMS); Inf = tat
+S.amp         = 0.9;           % bien do dinh (0..1 full scale). Tang dan neu thu yeu
+S.papr_clip_db= 7;           % cat dinh baseband, vd 8 (dB tren RMS); Inf = tat
 S.rep2_clip_db= 7;            % cat dinh dung khi S.fec = 'rep2' (thay S.papr_clip_db); [] = theo S.papr_clip_db.
                                %   7 dB: ben_results/peak (cung bien do dinh, kenh ho / be)
 S.fc          = P.fc;          % song mang - FPGA co dinh 33 kHz, chi doi de thu nghiem
