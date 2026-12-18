@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="tb_chain_wave.wdb" id="1">
+         <top_modules>
+            <top_module name="tb_chain" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+      <ZoomStartTime time="0.000000 us"></ZoomStartTime>
+      <ZoomEndTime time="2660.000000 us"></ZoomEndTime>
+      <Cursor1Time time="0.000000 us"></Cursor1Time>
+   </zoom_setting>
+   <column_width_setting>
+      <NameColumnWidth column_width="235"></NameColumnWidth>
+      <ValueColumnWidth column_width="125"></ValueColumnWidth>
+   </column_width_setting>
+   <WVObjectSize size="15" />
+   <wvobject fp_name="/tb_chain/adc_L" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">40</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">adc_L[23:0]</obj_property>
+      <obj_property name="ObjectShortName">adc_L[23:0]</obj_property>
+      <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+      <obj_property name="label">adc_L</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/bb_re" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">40</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">bb_re[15:0]</obj_property>
+      <obj_property name="ObjectShortName">bb_re[15:0]</obj_property>
+      <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+      <obj_property name="label">bb_re</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/dut/u_sync/pabs" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">40</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">pabs[48:0]</obj_property>
+      <obj_property name="ObjectShortName">pabs[48:0]</obj_property>
+      <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      <obj_property name="label">|P|</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/dut/u_sync/R" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">40</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">R[47:0]</obj_property>
+      <obj_property name="ObjectShortName">R[47:0]</obj_property>
+      <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      <obj_property name="label">R</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/dut/u_sync/above" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">above</obj_property>
+      <obj_property name="ObjectShortName">above</obj_property>
+      <obj_property name="label">above</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/dut/u_sync/n0" type="array">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">n0[31:0]</obj_property>
+      <obj_property name="ObjectShortName">n0[31:0]</obj_property>
+      <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      <obj_property name="label">n0</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/dut/cfo_phase" type="array">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">cfo_phase[15:0]</obj_property>
+      <obj_property name="ObjectShortName">cfo_phase[15:0]</obj_property>
+      <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+      <obj_property name="label">cfo_phase</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/dut/cart_tlast" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">cart_tlast</obj_property>
+      <obj_property name="ObjectShortName">cart_tlast</obj_property>
+      <obj_property name="label">cart_tlast</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/rot_re" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">40</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">rot_re[15:0]</obj_property>
+      <obj_property name="ObjectShortName">rot_re[15:0]</obj_property>
+      <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+      <obj_property name="label">rot_re</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/fft_re" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">40</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">fft_re[23:0]</obj_property>
+      <obj_property name="ObjectShortName">fft_re[23:0]</obj_property>
+      <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+      <obj_property name="label">fft_re</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/dut/fft_tlast" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">fft_tlast</obj_property>
+      <obj_property name="ObjectShortName">fft_tlast</obj_property>
+      <obj_property name="label">fft_tlast</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/z_re" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">40</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">z_re[23:0]</obj_property>
+      <obj_property name="ObjectShortName">z_re[23:0]</obj_property>
+      <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+      <obj_property name="label">z_re</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/w_v" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">w_v</obj_property>
+      <obj_property name="ObjectShortName">w_v</obj_property>
+      <obj_property name="label">m_axis_bits_tvalid</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/w_l" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">w_l</obj_property>
+      <obj_property name="ObjectShortName">w_l</obj_property>
+      <obj_property name="label">m_axis_bits_tlast</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_chain/w_d" type="array">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">w_d[31:0]</obj_property>
+      <obj_property name="ObjectShortName">w_d[31:0]</obj_property>
+      <obj_property name="Radix">HEXRADIX</obj_property>
+      <obj_property name="label">m_axis_bits_tdata</obj_property>
+   </wvobject>
+</wave_config>

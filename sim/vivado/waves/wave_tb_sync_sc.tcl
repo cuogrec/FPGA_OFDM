@@ -7,12 +7,7 @@ set WAVE [list \
   [list "2. Baseband input (8 kHz IQ)" [list \
      [list $T/bb_v - - "s_axis_tvalid"] [list $T/bb_re dec analog "bb_re"] [list $T/bb_im dec analog "bb_im"] \
      [list $T/si unsigned - "sample index"] [list $U/ncnt unsigned - "ncnt"] ]] \
-  [list "3. Metric (P, R, Q)" [list \
-     [list $T/P_abs - analog "|P| (approx max+min/2)"] [list $T/R_r - analog "R (energy 2L)"] \
-     [list $T/Q_abs - analog "|Q| (lag L/2)"] [list $T/metric - analog "2|P|/R"] [list $T/thr_line - - "thr/256"] \
-     [list $U/Pr dec - "Pr"] [list $U/Pi dec - "Pi"] [list $U/R dec - "R"] [list $U/Qr dec - "Qr"] [list $U/Qi dec - "Qi"] \
-     [list $U/met_valid - - "met_valid"] [list $U/met_d unsigned - "met_d"] ]] \
-  [list "4. Detection FSM" [list \
+  [list "3. Metric (P, R, Q)" [list      [list $U/pabs unsigned analog "|P| (approx max+min/2)"] [list $U/R unsigned analog "R (energy 2L)"]      [list $U/qabs unsigned analog "|Q| (lag L/2)"] [list $T/metric_x256 unsigned analog "2|P|/R x256 (thr 180)"]      [list $U/Pr dec - "Pr"] [list $U/Pi dec - "Pi"] [list $U/Qr dec - "Qr"] [list $U/Qi dec - "Qi"]      [list $U/met_valid - - "met_valid"] [list $U/met_d unsigned - "met_d"] ]]   [list "4. Detection FSM" [list \
      [list $U/above - - "above"] [list $U/nb_ok - - "nb_ok (|Q|<0.625|P|)"] [list $U/dst unsigned - "dst (0 WAITLOW 1 ARM 2 PLAT 3 NORM 4 CFO 5 PHI 6 OUT)"] \
      [list $U/below_cnt unsigned - "below_cnt"] [list $U/d1 unsigned - "d1"] [list $U/d2 unsigned - "d2"] \
      [list $U/n0 unsigned - "n0"] [list $U/pbest unsigned - "pbest"] [list $U/Pbr dec - "Pbr"] [list $U/Pbi dec - "Pbi"] ]] \

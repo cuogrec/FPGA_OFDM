@@ -1,0 +1,44 @@
+Anh dang song XSim cho do an (Vivado 2024.2 GUI: open_wave_database + open_wave_config), chup 2026-12-02
+PNG: C:\Users\npcuo\OneDrive\Desktop\DATN_LATEX\Images\  (1833 px ngang, Wave window phong to, man hinh 1920x1200)
+Giao dien: nen trang, net/chu toi (waveform/wv.ini), Vivado Settings > Display > Scaling "User defined 150 %".
+Anh chi gom cot Name/Value + vung dang song co truc thoi gian (da cat menu, thanh cong cu, tieu de khung).
+Bus mau: analog, noi suy Hold (bac thang, dung voi du lieu lay mau); bus chi so/trang thai: thap phan;
+tu du lieu: hex. Cursor dat o mep trai cua so -> cot Value la gia tri tai thoi diem dau truc.
+Zoom: keo chuot tren vung dang song, khoang thuc te doc lai bang save_wave_config (ZoomStart/ZoomEnd), sai so <= 0,2 % be rong.
+Moc thoi gian anh 6-9 lay tu build/chain/tb_chain_frame0.vcd (cung truong hop/khung), da doi chieu tren truc anh 8.
+
+#  anh                    wdb                                  wcfg                                  khoang thuc te tren truc
+1  vivado_i2s.png         build/unit/tb_i2s_ch_sel.wdb          wcfg/tb_i2s_ch_sel_paper.wcfg          128.110 - 150.015 us
+   gain_shift (dec), ch_sel, s_axis_tvalid, left 24 bit = smp_L (analog, dec), m_axis_tvalid,
+   out_re (analog, dec), saturated = sat_flag, drop_cnt (dec)
+2  vivado_sync.png        build/unit/tb_sync_sc.wdb             wcfg/tb_sync_sc_paper.wcfg             660.654 - 1260.275 us
+   bb_re, |P| = u_sync/pabs, R = u_sync/R, |Q| = u_sync/qabs, metric_x256 (5 bus analog), above, nb_ok,
+   dst, d1, d2, n0 (dec), cfo_phase (dec co dau), out_go, cart_tlast = cart_l, cart_re (analog)
+3  vivado_eq.png          build/unit/tb_eq_ctrl.wdb             wcfg/tb_eq_ctrl_paper.wcfg             0.0968 - 4.2260 us
+   s_axis_tvalid/tready/tlast, is_ltf = u_eq/is_ltf, Y re = y_re (analog), sh = u_eq/sh (dec),
+   A tvalid, B tvalid, A tuser = a_u (hex: {last_symbol, 0, i[5:0]}), A re, B re, B im (analog)
+4  vivado_demap.png       build/unit/tb_qpsk_demap.wdb          wcfg/tb_qpsk_demap_paper.wcfg          0.0976 - 5.9472 us
+   s_axis_tvalid/tready/tlast, tuser = s_u (hex: {last_symbol, 0, i[5:0]}), Z re, Z im, C re, C im (analog),
+   bit_i, bit_q, m_axis_tvalid, m_axis_tdata (hex)
+5  vivado_tap.png         build/unit/tb_axis_tap_pkt.wdb        wcfg/tb_axis_tap_pkt_paper.wcfg        111.8804 - 112.3004 us
+   enable, s_axis_tvalid, m_axis_tvalid, word index = inpkt_cnt cua testbench (dec; chi so cua tu dang o
+   m_axis, = 4095 dung luc m_axis_tlast; u_tap/cnt la bo dem tu ke tiep nen lech 1), m_axis_tlast, drop_cnt (dec)
+6  vivado_chain.png       build/chain/tb_chain_wave.wdb         wcfg/tb_chain_paper.wcfg               3.753 - 2664.974 us
+   (c1_60dB_m500ppm, khung dau: preamble ~600 us, m_axis_bits_tlast 2644.965 us)
+   adc_L, bb_re, |P|, R (analog), above, n0 (dec), cfo_phase (dec co dau), cart_tlast, rot_re, fft_re (analog),
+   fft_tlast, z_re (analog), m_axis_bits_tvalid/tlast = w_v/w_l, m_axis_bits_tdata = w_d (hex)
+7  vivado_chain_ddc.png   build/chain/tb_chain_wave.wdb         wcfg/tb_chain_ddc_paper.wcfg           1050.011 - 1060.009 us
+   (trong ky hieu du lieu thu 2 sau LTF: cart_tlast 1019.255 -> 1134.455 us)
+   adc_L, mix_re, bb_re, bb_im (analog), bb_tvalid = dut/bb_tvalid
+8  vivado_chain_end.png   build/chain/tb_chain_wave.wdb         wcfg/tb_chain_end_paper.wcfg           2629.064 - 2645.979 us
+   (cart_tlast cuoi 2632.055 us - 3 us ... m_axis_bits_tlast 2644.965 us + 1 us)
+   bb_tvalid, cart_tvalid, cart_tlast, rot_re/im (analog), fft_tvalid, fft_re/im (analog), z_tvalid,
+   z_re/im (analog), m_axis_bits_tvalid, m_axis_bits_tlast
+9  vivado_chain_out.png   build/chain/tb_chain_wave.wdb         wcfg/tb_chain_out_paper.wcfg           2641.629 - 2645.469 us
+   (mau FFT dau tien cua ky hieu cuoi 2641.625 us ... m_axis_bits_tlast + 0.5 us)
+   fft_tuser (xk_index, dec), fft_re/im, z_re/im (analog), m_axis_bits_tvalid, m_axis_bits_tdata (hex),
+   m_axis_bits_tlast
+
+Duong dan day du: tb_* = /tb_<ten>/..., chuoi: /tb_chain/{adc_L,mix_re,bb_re,bb_im,rot_re,rot_im,fft_re,fft_im,z_re,z_im,w_v,w_l,w_d},
+/tb_chain/dut/{bb_tvalid,cart_tvalid,cart_tlast,fft_tvalid,fft_tlast,fft_tuser,z_tvalid,cfo_phase},
+/tb_chain/dut/u_sync/{pabs,R,above,n0}.

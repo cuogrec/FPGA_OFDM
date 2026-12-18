@@ -14,7 +14,7 @@ set WAVE [list \
      [list $D/bb_tvalid - - "FIR m_axis tvalid"] [list $D/bb_tready - - "FIR m_axis tready"] \
      [list $T/bb_re dec analog "bb re"] [list $T/bb_im dec analog "bb im"] [list $T/nbb unsigned - "bb sample index"] ]] \
   [list "5. Sync (Schmidl & Cox) + CORDIC translate" [list \
-     [list $T/P_abs - analog "|P|"] [list $T/R_r - analog "R"] [list $T/metric - analog "2|P|/R (thr 180/256 = 0.70)"] \
+     [list $D/u_sync/pabs unsigned analog "|P| (approx max+min/2)"] [list $D/u_sync/R unsigned analog "R (energy 2L)"] \
      [list $D/u_sync/above - - "above"] [list $D/u_sync/dst unsigned - "dst"] [list $D/u_sync/d1 unsigned - "d1"] \
      [list $D/u_sync/d2 unsigned - "d2"] [list $D/u_sync/n0 unsigned - "n0"] \
      [list $D/cfo_tvalid - - "CORDIC transl. in valid"] [list $D/cfo_tdata hex - "CORDIC in {Y,X}"] \

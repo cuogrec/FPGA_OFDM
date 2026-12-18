@@ -99,6 +99,12 @@ module tb_sync_sc;
         metric = (u_sync.R > 0) ? 2.0 * P_abs / R_r : 0.0;     // 2|P|/R, compared with thr/256
     end
 
+    // integer copy of the metric for the waveform viewer (XSim does not draw 'real' as analog):
+    // 2|P|/R * 256, compared by the RTL with thr (180)
+    reg [15:0] metric_x256 = 0;
+    always @(posedge clk) if (u_sync.met_valid)
+        metric_x256 <= (u_sync.R > 0) ? ((u_sync.pabs * 512) / u_sync.R) : 16'd0;
+
     // ---------------- checks ----------------
     integer nerr = 0, nfr = 0, nc = 0, np = 0, cmis = 0, pmis = 0, lmis = 0;
     integer dn0, dphi;

@@ -1,4 +1,4 @@
-XSim unit testbenches  (2026-12-01 13:19:09, Vivado 2024.2)
+XSim unit testbenches  (2026-12-01 15:14:31, Vivado 2024.2)
 python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
 
 == vectors: seed 1, SNR 30 dB, 40 ppm, 2 frames (sim/gen_vectors.py) ==
@@ -40,11 +40,11 @@ python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
    frames detected 2 (ref 2), frame_cnt=2
    cart words 4352 (ref 4352) mismatches 0, tlast mismatches 0
    phase words 4352 (ref 4352) mismatches 0
-   WAVE_CFG: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_sync_sc.wcfg (53 signals, 0 missing, 8 analog)
+   WAVE_CFG: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_sync_sc.wcfg (51 signals, 0 missing, 8 analog)
    RESULT tb_sync_sc: PASS
    wdb : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_sync_sc.wdb
    wcfg: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_sync_sc.wcfg
-   vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_sync_sc_preamble.vcd  (5336 kB)
+   vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_sync_sc_preamble.vcd  (5342 kB)
    time: 0 min 09 s
 
 == tb_eq_ctrl ==
@@ -84,7 +84,7 @@ python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
    wdb : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_axis_tap_pkt.wdb
    wcfg: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_axis_tap_pkt.wcfg
    vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_axis_tap_pkt_tlast.vcd  (32 kB)
-   time: 0 min 06 s
+   time: 0 min 05 s
 
 == SUMMARY ==
    tb_i2s_ch_sel      PASS 
@@ -92,7 +92,7 @@ python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
    tb_eq_ctrl         PASS 
    tb_qpsk_demap      PASS 
    tb_axis_tap_pkt    PASS 
-   total time 0 min 34 s
+   total time 0 min 33 s
 
 Open a waveform (from C:\Users\npcuo\Documents\ofdm33\sim\vivado\build\unit):
    xsim <tb> -gui -view ../../wcfg/<tb>.wcfg     (re-simulates the snapshot)

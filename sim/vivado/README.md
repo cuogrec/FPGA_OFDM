@@ -22,6 +22,7 @@ Chạy từ thư mục gốc repo (nếu `vivado` chưa có trong PATH, Vivado n
 sim/vivado/
   run_unit.tcl          Giai đoạn 1: vector -> xvlog -> xelab -> xsim, PASS/FAIL, .wdb, .wcfg, .vcd
   run_chain.tcl         Giai đoạn 2: project + IP thật + 5 trường hợp kênh (song song) + kiểm tra
+  dump_chain_vcd.tcl    VCD một khung của chuỗi tích hợp (34 tín hiệu chọn lọc)
   common.tcl            hàm Tcl chung (gọi xvlog/xelab/xsim, python)
   ip_from_bd.tcl        đọc mkip/cfg trong tcl/ofdm33_rx_bd.tcl -> create_ip + CONFIG (kiểm tra nghiêm)
   tb/                   tb_i2s_ch_sel, tb_sync_sc, tb_eq_ctrl, tb_qpsk_demap, tb_axis_tap_pkt,
@@ -132,34 +133,44 @@ Tùy chọn khác của `run_chain.tcl`: `frames <n>`, `cases c1_60dB_m500ppm,c3
 
 ## Mở dạng sóng
 
-Từ `sim/vivado/build/unit`:
+**Lưu ý:** trên máy này GUI độc lập `xsim -gui ...` bị crash ngay khi khởi động
+(`Abnormal program termination (EXCEPTION_ACCESS_VIOLATION)`, kể cả khi không nạp .wcfg),
+trong khi GUI Vivado chạy bình thường. Vì vậy hãy mở database bằng Vivado:
 
 ```
-xsim -gui tb_sync_sc.wdb -view ../../wcfg/tb_sync_sc.wcfg      (mở database đã lưu, nhanh)
-xsim tb_sync_sc -gui -view ../../wcfg/tb_sync_sc.wcfg          (chạy lại snapshot; bấm Run All)
+vivado -mode gui
+# trong Tcl Console của Vivado:
+open_wave_database C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_sync_sc.wdb
+open_wave_config   C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_sync_sc.wcfg
 ```
 
-Chuỗi tích hợp (database ghi cả 2 khung của trường hợp 60 dB, −500 ppm), từ `sim/vivado`:
+Tương tự với `build/unit/<tb>.wdb` + `wcfg/<tb>.wcfg`, và với chuỗi tích hợp
+`build/chain/tb_chain_wave.wdb` + `wcfg/tb_chain.wcfg` (cả 2 khung của trường hợp 60 dB, −500 ppm).
+Trên máy mà `xsim -gui` chạy được: `xsim -gui build/unit/tb_sync_sc.wdb -view wcfg/tb_sync_sc.wcfg`.
 
-```
-xsim -gui build/chain/tb_chain_wave.wdb -view wcfg/tb_chain.wcfg
-```
+`wcfg/tb_chain_shot.wcfg` và `wcfg/tb_sync_sc_shot.wcfg` là bản rút gọn (15–16 tín hiệu chính,
+vừa một màn hình) dùng cho các ảnh `xsim_chain_gui.png` / `xsim_sync_gui.png` của đồ án.
+Vivado không có lệnh Tcl để zoom và bỏ qua `ZoomEndTime` trong .wcfg (chỉ dùng điểm bắt đầu),
+nên để chọn khoảng thời gian: nhấn *Zoom Fit*, rồi kéo chuột chéo xuống-phải trên vùng dạng sóng
+qua khoảng thời gian cần xem.
 
-Chạy lại snapshot trong GUI (khung đầu của trường hợp 1, tham số trong `tb_chain_args.txt`):
+Tín hiệu analog trong .wcfg đều là số nguyên (`pabs`, `qabs`, `R`, `metric_x256` = 2|P|/R·256 so
+với thr = 180): biến `real` của testbench không được vẽ ở chế độ analog (chỉ ra đường phẳng).
+Nếu cần chỉnh: chuột phải → *Waveform Style → Analog*, *Analog Settings → Y Range: Auto*.
 
-```
-cd build/chain/proj/sim_chain.sim/sim_1/behav/xsim
-xsim tb_chain_behav -gui -view ../../../../../../../wcfg/tb_chain.wcfg      (rồi Run All)
-```
+### VCD một khung của chuỗi tích hợp
 
-Các tín hiệu `|P|`, `R`, `2|P|/R`, mẫu ADC, băng gốc, Y, Z… đã được đặt kiểu analog trong
-.wcfg; nếu cần chỉnh: chuột phải → *Waveform Style → Analog*, *Analog Settings → Y Range: Auto*.
+`vivado -mode batch -source sim/vivado/dump_chain_vcd.tcl` (≈ 5,5 phút, cần chạy `run_chain.tcl`
+trước) chạy lại trường hợp 60 dB, −500 ppm, 1 khung, SAMPLE_PERIOD 6 trên snapshot debug và ghi
+`build/chain/tb_chain_frame0.vcd` (≈ 7,5 MB, 34 tín hiệu: ADC, i2s_ch_sel, mix, FIR, các tín hiệu
+của ofdm_sync_sc, cfo_rot, fft128, eq_mult, ofdm_qpsk_demap). Danh sách đường dẫn và ý nghĩa:
+`results/chain_vcd_signals.txt`.
 
 ### Danh sách ảnh nên chụp
 
 | Ảnh | File | Nhóm / tín hiệu | Cửa sổ thời gian |
 |---|---|---|---|
-| Đồng bộ preamble | `tb_sync_sc.wcfg` | nhóm 2–4: `bb_re`, `|P|`, `R`, `2|P|/R` + `thr/256`, `above`, `dst`, `d1`, `d2`, `n0` | 0,65–1,25 ms (khung 1) |
+| Đồng bộ preamble | `tb_sync_sc.wcfg` | nhóm 2–4: `bb_re`, `|P|`, `R`, `2|P|/R x256`, `above`, `dst`, `d1`, `d2`, `n0` | 0,65–1,25 ms (khung 1) |
 | Ước lượng CFO | `tb_sync_sc.wcfg` | nhóm 5: handshake CORDIC translate, `cfo_phase`, `inc`, `out_go` | quanh 1,18 ms |
 | Luồng ra có TLAST | `tb_sync_sc.wcfg` | nhóm 6: `oidx`, `cart_re`, `phase`, `cart_tlast`, TREADY ngẫu nhiên | 1,2–1,3 ms |
 | Ước lượng kênh LTF | `tb_eq_ctrl.wcfg` | nhóm 2–3: `Y re/im`, `is_ltf`, `ai`, `neg`, `max|H|`, `sh` | 0–1,7 µs |

@@ -3,7 +3,7 @@
    <wave_state>
    </wave_state>
    <db_ref_list>
-      <db_ref path="C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/chain/tb_chain_wave.wdb" id="1">
+      <db_ref path="tb_chain_wave.wdb" id="1">
          <top_modules>
             <top_module name="glbl" />
             <top_module name="tb_chain" />
@@ -170,29 +170,23 @@
    <wvobject fp_name="group25" type="group">
       <obj_property name="label">5. Sync (Schmidl &amp; Cox) + CORDIC translate</obj_property>
       <obj_property name="DisplayName">label</obj_property>
-      <wvobject fp_name="/tb_chain/P_abs" type="other">
+      <wvobject fp_name="/tb_chain/dut/u_sync/pabs" type="array">
          <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
          <obj_property name="CellHeight">110</obj_property>
          <obj_property name="DisplayName">label</obj_property>
-         <obj_property name="ElementShortName">P_abs</obj_property>
-         <obj_property name="ObjectShortName">P_abs</obj_property>
-         <obj_property name="label">|P|</obj_property>
+         <obj_property name="ElementShortName">pabs[48:0]</obj_property>
+         <obj_property name="ObjectShortName">pabs[48:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">|P| (approx max+min/2)</obj_property>
       </wvobject>
-      <wvobject fp_name="/tb_chain/R_r" type="other">
+      <wvobject fp_name="/tb_chain/dut/u_sync/R" type="array">
          <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
          <obj_property name="CellHeight">110</obj_property>
          <obj_property name="DisplayName">label</obj_property>
-         <obj_property name="ElementShortName">R_r</obj_property>
-         <obj_property name="ObjectShortName">R_r</obj_property>
-         <obj_property name="label">R</obj_property>
-      </wvobject>
-      <wvobject fp_name="/tb_chain/metric" type="other">
-         <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
-         <obj_property name="CellHeight">110</obj_property>
-         <obj_property name="DisplayName">label</obj_property>
-         <obj_property name="ElementShortName">metric</obj_property>
-         <obj_property name="ObjectShortName">metric</obj_property>
-         <obj_property name="label">2|P|/R (thr 180/256 = 0.70)</obj_property>
+         <obj_property name="ElementShortName">R[47:0]</obj_property>
+         <obj_property name="ObjectShortName">R[47:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">R (energy 2L)</obj_property>
       </wvobject>
       <wvobject fp_name="/tb_chain/dut/u_sync/above" type="logic">
          <obj_property name="DisplayName">label</obj_property>
@@ -269,7 +263,7 @@
          <obj_property name="label">sync frames</obj_property>
       </wvobject>
    </wvobject>
-   <wvobject fp_name="group40" type="group">
+   <wvobject fp_name="group39" type="group">
       <obj_property name="label">6. CORDIC rotate (CFO correction)</obj_property>
       <obj_property name="DisplayName">label</obj_property>
       <wvobject fp_name="/tb_chain/dut/cart_tvalid" type="logic">
@@ -343,7 +337,7 @@
          <obj_property name="label">rot im</obj_property>
       </wvobject>
    </wvobject>
-   <wvobject fp_name="group51" type="group">
+   <wvobject fp_name="group50" type="group">
       <obj_property name="label">7. FFT 128 (unscaled, natural order)</obj_property>
       <obj_property name="DisplayName">label</obj_property>
       <wvobject fp_name="/tb_chain/dut/fft_tvalid" type="logic">
@@ -397,7 +391,7 @@
          <obj_property name="label">events {..,tlast_missing,tlast_unexp,frame_started}</obj_property>
       </wvobject>
    </wvobject>
-   <wvobject fp_name="group59" type="group">
+   <wvobject fp_name="group58" type="group">
       <obj_property name="label">8. Equaliser (H from LTF, Y*conj(H))</obj_property>
       <obj_property name="DisplayName">label</obj_property>
       <wvobject fp_name="/tb_chain/dut/u_eq/is_ltf" type="logic">
@@ -472,7 +466,7 @@
          <obj_property name="label">Z im</obj_property>
       </wvobject>
    </wvobject>
-   <wvobject fp_name="group70" type="group">
+   <wvobject fp_name="group69" type="group">
       <obj_property name="label">9. Bits out (ofdm_qpsk_demap)</obj_property>
       <obj_property name="DisplayName">label</obj_property>
       <wvobject fp_name="/tb_chain/dut/u_demap/st" type="array">

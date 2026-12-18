@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="tb_qpsk_demap.wdb" id="1">
+         <top_modules>
+            <top_module name="tb_qpsk_demap" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+      <ZoomStartTime time="0.095000 us"></ZoomStartTime>
+      <ZoomEndTime time="5.944000 us"></ZoomEndTime>
+      <Cursor1Time time="0.095000 us"></Cursor1Time>
+   </zoom_setting>
+   <column_width_setting>
+      <NameColumnWidth column_width="190"></NameColumnWidth>
+      <ValueColumnWidth column_width="125"></ValueColumnWidth>
+   </column_width_setting>
+   <WVObjectSize size="12" />
+   <wvobject fp_name="/tb_qpsk_demap/s_v" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">s_v</obj_property>
+      <obj_property name="ObjectShortName">s_v</obj_property>
+      <obj_property name="label">s_axis_tvalid</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/s_r" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">s_r</obj_property>
+      <obj_property name="ObjectShortName">s_r</obj_property>
+      <obj_property name="label">s_axis_tready</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/s_l" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">s_l</obj_property>
+      <obj_property name="ObjectShortName">s_l</obj_property>
+      <obj_property name="label">s_axis_tlast</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/s_u" type="array">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">s_u[7:0]</obj_property>
+      <obj_property name="ObjectShortName">s_u[7:0]</obj_property>
+      <obj_property name="Radix">HEXRADIX</obj_property>
+      <obj_property name="label">tuser</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/z_re" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">71</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">z_re[23:0]</obj_property>
+      <obj_property name="ObjectShortName">z_re[23:0]</obj_property>
+      <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+      <obj_property name="label">Z re</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/z_im" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">71</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">z_im[23:0]</obj_property>
+      <obj_property name="ObjectShortName">z_im[23:0]</obj_property>
+      <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+      <obj_property name="label">Z im</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/c_re" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">71</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">c_re[15:0]</obj_property>
+      <obj_property name="ObjectShortName">c_re[15:0]</obj_property>
+      <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+      <obj_property name="label">C re</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/c_im" type="array">
+      <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
+      <obj_property name="CellHeight">71</obj_property>
+      <obj_property name="AnalogInterpolation">ANALOG_INTERPOLATION_HOLD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">c_im[15:0]</obj_property>
+      <obj_property name="ObjectShortName">c_im[15:0]</obj_property>
+      <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+      <obj_property name="label">C im</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/bit_i" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">bit_i</obj_property>
+      <obj_property name="ObjectShortName">bit_i</obj_property>
+      <obj_property name="label">bit_i</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/bit_q" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">bit_q</obj_property>
+      <obj_property name="ObjectShortName">bit_q</obj_property>
+      <obj_property name="label">bit_q</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/w_v" type="logic">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">w_v</obj_property>
+      <obj_property name="ObjectShortName">w_v</obj_property>
+      <obj_property name="label">m_axis_tvalid</obj_property>
+   </wvobject>
+   <wvobject fp_name="/tb_qpsk_demap/w_d" type="array">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">w_d[31:0]</obj_property>
+      <obj_property name="ObjectShortName">w_d[31:0]</obj_property>
+      <obj_property name="Radix">HEXRADIX</obj_property>
+      <obj_property name="label">m_axis_tdata</obj_property>
+   </wvobject>
+</wave_config>

@@ -71,43 +71,41 @@
    <wvobject fp_name="group10" type="group">
       <obj_property name="label">3. Metric (P, R, Q)</obj_property>
       <obj_property name="DisplayName">label</obj_property>
-      <wvobject fp_name="/tb_sync_sc/P_abs" type="other">
+      <wvobject fp_name="/tb_sync_sc/u_sync/pabs" type="array">
          <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
          <obj_property name="CellHeight">110</obj_property>
          <obj_property name="DisplayName">label</obj_property>
-         <obj_property name="ElementShortName">P_abs</obj_property>
-         <obj_property name="ObjectShortName">P_abs</obj_property>
+         <obj_property name="ElementShortName">pabs[48:0]</obj_property>
+         <obj_property name="ObjectShortName">pabs[48:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
          <obj_property name="label">|P| (approx max+min/2)</obj_property>
       </wvobject>
-      <wvobject fp_name="/tb_sync_sc/R_r" type="other">
+      <wvobject fp_name="/tb_sync_sc/u_sync/R" type="array">
          <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
          <obj_property name="CellHeight">110</obj_property>
          <obj_property name="DisplayName">label</obj_property>
-         <obj_property name="ElementShortName">R_r</obj_property>
-         <obj_property name="ObjectShortName">R_r</obj_property>
+         <obj_property name="ElementShortName">R[47:0]</obj_property>
+         <obj_property name="ObjectShortName">R[47:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
          <obj_property name="label">R (energy 2L)</obj_property>
       </wvobject>
-      <wvobject fp_name="/tb_sync_sc/Q_abs" type="other">
+      <wvobject fp_name="/tb_sync_sc/u_sync/qabs" type="array">
          <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
          <obj_property name="CellHeight">110</obj_property>
          <obj_property name="DisplayName">label</obj_property>
-         <obj_property name="ElementShortName">Q_abs</obj_property>
-         <obj_property name="ObjectShortName">Q_abs</obj_property>
+         <obj_property name="ElementShortName">qabs[48:0]</obj_property>
+         <obj_property name="ObjectShortName">qabs[48:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
          <obj_property name="label">|Q| (lag L/2)</obj_property>
       </wvobject>
-      <wvobject fp_name="/tb_sync_sc/metric" type="other">
+      <wvobject fp_name="/tb_sync_sc/metric_x256" type="array">
          <obj_property name="WaveformStyle">STYLE_ANALOG</obj_property>
          <obj_property name="CellHeight">110</obj_property>
          <obj_property name="DisplayName">label</obj_property>
-         <obj_property name="ElementShortName">metric</obj_property>
-         <obj_property name="ObjectShortName">metric</obj_property>
-         <obj_property name="label">2|P|/R</obj_property>
-      </wvobject>
-      <wvobject fp_name="/tb_sync_sc/thr_line" type="other">
-         <obj_property name="DisplayName">label</obj_property>
-         <obj_property name="ElementShortName">thr_line</obj_property>
-         <obj_property name="ObjectShortName">thr_line</obj_property>
-         <obj_property name="label">thr/256</obj_property>
+         <obj_property name="ElementShortName">metric_x256[15:0]</obj_property>
+         <obj_property name="ObjectShortName">metric_x256[15:0]</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         <obj_property name="label">2|P|/R x256 (thr 180)</obj_property>
       </wvobject>
       <wvobject fp_name="/tb_sync_sc/u_sync/Pr" type="array">
          <obj_property name="DisplayName">label</obj_property>
@@ -122,13 +120,6 @@
          <obj_property name="ObjectShortName">Pi[47:0]</obj_property>
          <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
          <obj_property name="label">Pi</obj_property>
-      </wvobject>
-      <wvobject fp_name="/tb_sync_sc/u_sync/R" type="array">
-         <obj_property name="DisplayName">label</obj_property>
-         <obj_property name="ElementShortName">R[47:0]</obj_property>
-         <obj_property name="ObjectShortName">R[47:0]</obj_property>
-         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
-         <obj_property name="label">R</obj_property>
       </wvobject>
       <wvobject fp_name="/tb_sync_sc/u_sync/Qr" type="array">
          <obj_property name="DisplayName">label</obj_property>
@@ -158,7 +149,7 @@
          <obj_property name="label">met_d</obj_property>
       </wvobject>
    </wvobject>
-   <wvobject fp_name="group23" type="group">
+   <wvobject fp_name="group21" type="group">
       <obj_property name="label">4. Detection FSM</obj_property>
       <obj_property name="DisplayName">label</obj_property>
       <wvobject fp_name="/tb_sync_sc/u_sync/above" type="logic">
@@ -230,7 +221,7 @@
          <obj_property name="label">Pbi</obj_property>
       </wvobject>
    </wvobject>
-   <wvobject fp_name="group34" type="group">
+   <wvobject fp_name="group32" type="group">
       <obj_property name="label">5. CFO (CORDIC translate)</obj_property>
       <obj_property name="DisplayName">label</obj_property>
       <wvobject fp_name="/tb_sync_sc/cfo_v" type="logic">
@@ -285,7 +276,7 @@
          <obj_property name="label">out_go</obj_property>
       </wvobject>
    </wvobject>
-   <wvobject fp_name="group43" type="group">
+   <wvobject fp_name="group41" type="group">
       <obj_property name="label">6. Output to CORDIC rotate</obj_property>
       <obj_property name="DisplayName">label</obj_property>
       <wvobject fp_name="/tb_sync_sc/u_sync/ost" type="array">
@@ -365,7 +356,7 @@
          <obj_property name="label">phase</obj_property>
       </wvobject>
    </wvobject>
-   <wvobject fp_name="group55" type="group">
+   <wvobject fp_name="group53" type="group">
       <obj_property name="label">7. Status / check</obj_property>
       <obj_property name="DisplayName">label</obj_property>
       <wvobject fp_name="/tb_sync_sc/fcnt" type="array">
