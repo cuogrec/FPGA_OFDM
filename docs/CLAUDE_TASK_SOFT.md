@@ -84,13 +84,13 @@ Theo `ben_soft_design.md` mục 1.5, sửa `sw/ofdm33_app.c`:
 4. **Thứ tự thử:** mềm của loại `expect` trước → các loại khác (mềm trước, cứng nếu mềm sai CRC). Có cờ biên dịch để bỏ bước thử cứng nếu thiếu thời gian.
 5. **Thời gian:** đo bằng XTime mỗi lần giải và tổng mỗi khung; in trong dòng dừng `g` (trung bình/lớn nhất, ms). Nếu tổng > 100 ms thì bật `__attribute__((optimize("O2")))` cho riêng khối FEC.
 6. **Lệnh và dòng in:**
-   - Lệnh mới `o`: soft on/off (bật/tắt `soft_en`); `s` thêm `soft 0|1`. (Sau pha A: **bỏ** `ssh <SOFT_SH>` và lệnh đặt `SOFT_SH` `k <0..15>` – SOFT_SH là hằng trong RTL; lệnh `r` ghi rmin đủ 32 bit như rev 3.9.)
+   - Lệnh mới `o`: soft on/off (bật/tắt `soft_en`); `s` thêm `soft 0|1`. → **rev 4.0 dùng phím `S`** (`o` đã là toffs từ rev 2, giữ nguyên) và `K` = bật/tắt kẹp; `s` in `soft 0|1  clamp 0|1  pl 5|4`. (Sau pha A: **bỏ** `ssh <SOFT_SH>` và lệnh đặt `SOFT_SH` `k <0..15>` – SOFT_SH là hằng trong RTL; lệnh `r` ghi rmin đủ 32 bit như rev 3.9.)
    - Mặc định sau khi nạp: **soft 1** nếu PL hỗ trợ (phát hiện bằng bit 15 gpio_stat kênh 2, mục "Quyết định sau pha A", 4).
    - Dòng `F` giữ 9 trường như rev 3.9. Ở chế độ mềm REP2, trường 9 = số λk sau cộng có |λk| ≤ 2 (độ tin thấp, tương đương "xóa mềm") – ghi rõ định nghĩa trong changelog. `fixed` = số bit dấu khác từ mã mã hóa lại.
    - Khung giải bằng đường mềm thêm tag `  soft`; giải bằng dự phòng cứng thêm `  hard`.
    - Dòng dừng `g` thêm: số khung giải bằng mềm / cứng, thời gian giải, `q_reject` (nếu có).
    - Help/banner in `app rev 4.0`.
-7. **Kiểm thử bit-exact C/MATLAB** như `test_rep2.m`: trích khối Viterbi mềm (`FEC_BEGIN..FEC_END`), so với MATLAB trên λ từ mô hình pha A cho cả S0 và R2s, nhiều SNR; phải trùng từng bit.
+7. **Kiểm thử bit-exact C/MATLAB** (→ `matlab/test_soft_dec.m` + mô hình `ofdm_soft_decode.m`, kết quả `docs/build_rev5/test_soft_dec.txt`) như `test_rep2.m`: trích khối Viterbi mềm (`FEC_BEGIN..FEC_END`), so với MATLAB trên λ từ mô hình pha A cho cả S0 và R2s, nhiều SNR; phải trùng từng bit.
 8. Biên dịch app (như lần rev 3.8/3.9, ra ELF riêng, không ghi đè `C:\vitis_ws2`). Ghi changelog rev 4.0.
 
 Commit: `app rev 4.0: soft Viterbi (S0, R2s), soft_en command, decode timing`.

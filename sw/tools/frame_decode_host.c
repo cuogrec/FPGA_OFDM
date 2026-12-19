@@ -18,7 +18,11 @@
 typedef uint8_t  u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
+typedef int8_t   s8;      /* rev 4.0: the block also holds the soft decoder (soft_decode_host.c) */
+typedef int16_t  s16;
+typedef int32_t  s32;
 #define FRAME_BYTES 224
+#define FRAME_BITS  1792
 #define TEST_MARK   0xE5
 static int popcount8(u8 v) { int n = 0; while (v) { n += v & 1; v >>= 1; } return n; }
 
@@ -41,6 +45,6 @@ int main(int argc, char **argv)
         printf("\n");
     }
     fclose(f);
-    (void)fec_test_biterr; (void)rep2_test_biterr;
+    (void)fec_test_biterr; (void)rep2_test_biterr; (void)frame_decode_soft; (void)make_whiten;
     return 0;
 }

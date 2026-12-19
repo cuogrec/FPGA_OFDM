@@ -15,9 +15,35 @@
  *    d  capture raw baseband, dump over UART (for MATLAB read_uart_dump.m)
  *    D  capture raw baseband into DDR only, print "RAWMEM <addr> <words>" (read with XSCT)
  *    g  run receiver: print every decoded frame (any key stops)
+ *    S  soft decision on/off (rev 4.0, bitstream rev 5)   K  clamp of the soft values on/off
  *    a  auto level on/off: AGC picks gain_shift and rmin from the measured level
  *    + / -  gain_shift up / down      t  threshold   o  timing offset
  *    b  bb_shift                      c  ADC channel L/R     r  rmin
+ *
+ *  Rev 4.0 (19/12/2026), needs bitstream rev 5 for the soft mode (runs on rev 4 with hard decision only):
+ *    * soft decision (docs/CLAUDE_TASK_SOFT.md phase C, docs/ben_soft_design.md 1.5): with soft_en
+ *      (gpio_cfg ch 1 bit 7) the PL sends 1792 bytes per frame, one 8-bit lambda per channel bit, instead
+ *      of 224 bytes of hard bits. FEC frames: soft Viterbi on the 1792 de-interleaved values (S0); REP2:
+ *      both copies added, soft Viterbi (R2s); uncoded: hard decision. Clamp of |lambda| at 4 x median of the
+ *      frame before the Viterbi (impulse noise, phase A), default on. If no CRC matches, the coded types
+ *      are tried again with the rev 3.9 hard decoders on the sign bits (hard fallback). Details and the
+ *      exact definitions at frame_decode_soft(); bit-exact MATLAB model ofdm_soft_decode.m.
+ *    * PL detection: soft_en inverts bit 15 of the demap frame counter (gpio_stat ch 2) on bitstream rev 5.
+ *      At start the app writes bit 7 = 0 / 1 and compares; soft is on by default when the PL has it.
+ *      Rev 4 PL: hard only, one '#' warning, 'S' answers "PL khong ho tro". Every reading of the demap
+ *      counter keeps bits [14:0].
+ *    * new commands: 'S' soft on/off, 'K' clamp on/off ('o' stays toffs). 's' adds "soft 0|1  clamp 0|1
+ *      pl 5|4" (pl 5 = PL with soft output).
+ *    * the bits DMA is always armed for 1792 bytes; the length received (S2MM_LEN) says hard (224) or soft
+ *      (1792), so the first frame after a mode change is decoded correctly whatever the PL latched.
+ *    * frame lines: soft frames (1792 bytes) end with "  soft" (soft Viterbi) or "  hard" (hard decision:
+ *      uncoded frame or hard fallback); hard frames are printed exactly as rev 3.9. For soft frames
+ *      "fixed <n>" / F field 8 = channel bits whose sign differs from the codeword re-encoded from the
+ *      decoded info (= channel bit errors, both REP2 copies counted) and REP2 "erased <n>" / F field 9 =
+ *      coded bits with |lambda1 + lambda2| <= 2 ("soft erasures"). The "fec:" summary adds nraw as is.
+ *      'g' prints "SOFT ON (...)" after the FEC line; the stop line adds
+ *      "| soft <n>, hard <n> | decode avg <ms> ms, max <ms> ms" (frames decoded OK by the soft Viterbi /
+ *      by hard decision among the soft frames; decode time of every frame, XTime).
  *
  *  Rev 3.9 (08/12/2026):
  *    * new robust frame type REP2 (docs/CLAUDE_TASK_BEN.md, phase 2; PL/bitstream unchanged):
@@ -99,6 +125,11 @@
 #include "xil_cache.h"
 #include "xuartps_hw.h"
 #include "sleep.h"
+#if defined(__has_include) && __has_include("xiltimer.h")
+#  include "xiltimer.h"                /* Vitis Unified (SDT): XTime_GetTime, COUNTS_PER_SECOND */
+#else
+#  include "xtime_l.h"                 /* classic Vitis */
+#endif
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -161,10 +192,10 @@
 #define DF            62.5            /* subcarrier spacing Hz                 */
 #define FIR_GAIN      0.50            /* DC gain of FIR Compiler (approx.)     */
 
-static u8  bits_buf[FRAME_BYTES * 4]          __attribute__((aligned(64)));
+#define FRAME_SOFT_BYTES 1792         /* rev 4.0: soft frame = 1792 lambda bytes (PL rev 5, soft_en)   */
+static u8  bits_buf[FRAME_SOFT_BYTES * 4]     __attribute__((aligned(64)));   /* always armed for 1792 */
 static u32 raw_buf[RAW_PKT * RAW_NPKT_MAX]    __attribute__((aligned(64)));
 static u32 drain_buf[RAW_PKT]                 __attribute__((aligned(64)));   /* scratch for dma_drain */
-static u8  whiten[FRAME_BYTES];
 
 /* ---------------- settings (gpio_cfg) ------------------------------------- */
 static struct {
@@ -182,13 +213,20 @@ static struct {
     unsigned nboff;     /* 1 = narrow-band (lag-32) rejection in ofdm_sync_sc off */
     unsigned ltf;       /* rev 3.5: extra LTF after every 'ltf' data symbols (0 = none); needs bitstream rev 3 */
     unsigned verbose;   /* rev 3.6: 1 = print text and '#' info lines in 'g' (0 = compact display) */
-} S = { 2, 0, 1, 0, 180, 0, 2, 4000, 0, 1, 1, 0, 0, 0 };
+    unsigned soft;      /* rev 4.0: 1 = soft decision (soft_en, gpio_cfg bit 7); only written when pl_soft */
+    unsigned clamp;     /* rev 4.0: 1 = clamp |lambda| at 4 x median of the frame before the soft Viterbi */
+} S = { 2, 0, 1, 0, 180, 0, 2, 4000, 0, 1, 1, 0, 0, 0, 0, 1 };
+static unsigned pl_soft;   /* rev 4.0: 1 = the PL has soft_en (bitstream rev 5), found by pl_soft_probe() */
 
+static u32 cfg_value(void)                 /* gpio_cfg ch 1 without soft_en (bit 7) */
+{
+    return (S.gain & 15) | ((S.ch & 1) << 4) | ((S.sync_en & 1) << 5) |
+           ((S.tap_en & 1) << 6) | ((S.thr & 255) << 8) |
+           (((u32)S.toffs & 255) << 16) | ((S.bbsh & 7) << 24) | ((S.nboff & 1u) << 27) | ((S.ltf & 15u) << 28);
+}
 static void cfg_write(void)
 {
-    u32 v = (S.gain & 15) | ((S.ch & 1) << 4) | ((S.sync_en & 1) << 5) |
-            ((S.tap_en & 1) << 6) | ((S.thr & 255) << 8) |
-            (((u32)S.toffs & 255) << 16) | ((S.bbsh & 7) << 24) | ((S.nboff & 1u) << 27) | ((S.ltf & 15u) << 28);
+    u32 v = cfg_value() | ((u32)((S.soft && pl_soft) ? 1u : 0u) << 7);   /* rev 4.0: bit 7 = soft_en */
     Xil_Out32(GPIO_CFG + GPIO_DATA, v);
     Xil_Out32(GPIO_CFG + GPIO2_DATA, S.rmin);
 }
@@ -260,17 +298,7 @@ static u32 rmin_sat(double r)
     return (u32)r;
 }
 
-/* ---------------- payload: de-whitening, CRC, text ------------------------ */
-static void make_whiten(void)            /* PN9 x^9+x^5+1, seed 0x155, LSB first */
-{
-    unsigned s = 0x155;
-    memset(whiten, 0, sizeof whiten);
-    for (int k = 0; k < FRAME_BITS; k++) {
-        unsigned fb = ((s >> 8) ^ (s >> 4)) & 1;
-        if (s & 1) whiten[k >> 3] |= (u8)(1u << (k & 7));
-        s = ((s << 1) | fb) & 0x1FF;
-    }
-}
+/* ---------------- payload: CRC, text (de-whitening: FEC block) ----------- */
 static u16 crc16(const u8 *b, int n)     /* CRC-16/CCITT-FALSE */
 {
     u16 c = 0xFFFF;
@@ -450,16 +478,40 @@ static void cmd_dump_mem(void)
            (unsigned long)(UINTPTR)raw_buf, n);
 }
 
+/* rev 4.0: bit 15 of the demap frame counter (gpio_stat ch 2 [15:0]) is inverted by soft_en on bitstream
+ * rev 5 (version probe), so every reading of that counter keeps bits [14:0] only. */
+#define DEMAP_CNT_MASK 0x7FFFu
+/* rev 4.0: write soft_en (gpio_cfg bit 7) = 0, then 1, read gpio_stat ch 2 after each: the PL has the soft
+ * output when only bit 15 of [15:0] differs (bitstream rev 5). Called with the frame detector off (sync_en 0),
+ * so the counter does not move; 3 tries must all agree. Leaves bit 7 at 0. */
+static unsigned pl_soft_probe(void)
+{
+    u32 base = cfg_value();
+    int ok = 1;
+    for (int i = 0; i < 3; i++) {
+        Xil_Out32(GPIO_CFG + GPIO_DATA, base);
+        usleep(10);
+        u32 a = Xil_In32(GPIO_STAT + GPIO2_DATA);
+        Xil_Out32(GPIO_CFG + GPIO_DATA, base | (1u << 7));
+        usleep(10);
+        u32 b = Xil_In32(GPIO_STAT + GPIO2_DATA);
+        if (((a ^ b) & 0xFFFFu) != 0x8000u) ok = 0;
+    }
+    Xil_Out32(GPIO_CFG + GPIO_DATA, base);
+    return ok ? 1u : 0u;
+}
+
 static void cmd_status(void)
 {
     u32 s1 = Xil_In32(GPIO_STAT + GPIO_DATA), s2 = Xil_In32(GPIO_STAT + GPIO2_DATA);
     s16 ph = (s16)(s1 >> 16);
     printf("sync frames %lu, demap frames %lu, I2S drops %lu, last CFO %+.2f Hz\r\n",
-           (unsigned long)(s1 & 0xFFFF), (unsigned long)(s2 & 0xFFFF),
+           (unsigned long)(s1 & 0xFFFF), (unsigned long)(s2 & DEMAP_CNT_MASK),
            (unsigned long)(s2 >> 16), ph / 8192.0 * DF);
-    printf("gain_shift %u  ch %c  sync_en %u  thr %u (%.2f)  toffs %d  bb_shift %u  rmin %lu  test %u  fec %u  agc %u  nb %u  ltf %u  verbose %u\r\n",
+    printf("gain_shift %u  ch %c  sync_en %u  thr %u (%.2f)  toffs %d  bb_shift %u  rmin %lu  test %u  fec %u  agc %u  nb %u  ltf %u  verbose %u  soft %u  clamp %u  pl %u\r\n",
            S.gain, S.ch ? 'R' : 'L', S.sync_en, S.thr, S.thr / 256.0, S.toffs, S.bbsh,
-           (unsigned long)S.rmin, S.test, S.fec, S.agc, S.nboff ? 0u : 1u, S.ltf, S.verbose);
+           (unsigned long)S.rmin, S.test, S.fec, S.agc, S.nboff ? 0u : 1u, S.ltf, S.verbose,
+           (S.soft && pl_soft) ? 1u : 0u, S.clamp, pl_soft ? 5u : 4u);
 }
 
 /* ---------------- auto level: AGC + rmin from the raw tap ------------------
@@ -613,7 +665,28 @@ static int test_biterr(const u8 *p)
     return e;
 }
 
+/* rev 4.0: -DFEC_O2 (UserConfig.cmake USER_COMPILE_DEFINITIONS) compiles the decoders below with -O2 even
+ * in a -O0 debug build; only needed if the 'g' stop line shows a decode time above ~100 ms. */
+#if defined(FEC_O2) && defined(__GNUC__)
+#pragma GCC push_options
+#pragma GCC optimize ("O2")
+#endif
 /* FEC_BEGIN ------------------------------------------------------------------
+ * (rev 4.0: the whitening table is part of this block, the soft decoder needs it; host test
+ *  harnesses sw/tools/frame_decode_host.c and soft_decode_host.c compile this block.) */
+static u8  whiten[FRAME_BYTES];
+static void make_whiten(void)            /* PN9 x^9+x^5+1, seed 0x155, LSB first */
+{
+    unsigned s = 0x155;
+    memset(whiten, 0, sizeof whiten);
+    for (int k = 0; k < FRAME_BITS; k++) {
+        unsigned fb = ((s >> 8) ^ (s >> 4)) & 1;
+        if (s & 1) whiten[k >> 3] |= (u8)(1u << (k & 7));
+        s = ((s << 1) | fb) & 0x1FF;
+    }
+}
+
+/* ----------------------------------------------------------------------------
  * Rate-1/2 K=7 convolutional code, generators 133/171 (octal), tail-terminated.
  * Must match MATLAB ofdm_fec_frame.m / ofdm_fec_unframe.m:
  *   111 info bytes -> 888 bits (LSB first) + 2 pad + 6 tail = 896 bits
@@ -779,7 +852,182 @@ static int frame_decode(const u8 *d, int expect, u8 *p, int *type, int *nraw, in
     *type = expect;
     return 0;
 }
+
+/* ---------------- rev 4.0: soft decision (bitstream rev 5, soft_en = gpio_cfg bit 7) ------------
+ * DMA frame = 1792 signed bytes: byte n = lambda of channel bit n (n = 112 s + 2 i + q, the index of
+ * the hard bit), lambda = sat8(d >>> sh) in -127..127, lambda < 0 <=> hard bit 1 (ofdm_qpsk_demap,
+ * SOFT_SH = 16, 'nrmf'; docs/ben_soft_design.md 1.3). Bit-exact MATLAB model: ofdm_soft_decode.m,
+ * test matlab/test_soft_dec.m (C here = MATLAB on lambda from the phase A model, S0 and R2s).
+ *   hard bits   : h[n] = (lambda[n] < 0) XOR PN9[n]  (= the rev 3.9 de-whitened frame d[]; computed
+ *                 BEFORE the clamp, so the hard fallback sees exactly the bits of soft_en = 0)
+ *   clamp       : c = floor(SOFT_CLAMP_K x median |lambda|) over the 1792 values of the frame (median of
+ *                 an even count = mean of the 896th and 897th smallest), lambda -> [-c, c] ('K', default on)
+ *   de-whitening: PN9[n] = 1 -> lambda[n] = -lambda[n]; then > 0 means bit 0
+ *   S0  (FEC)   : coded bit k <- lambda[(k % 112) * 16 + k / 112], 896 trellis steps
+ *   R2s (REP2)  : coded bit k <- lambda[pos1] + lambda[pos1 + 56] (int16, both copies added), 448 steps
+ *   Viterbi     : same K=7 trellis as fec_decode; branch metric = sum of (out bit ? -lambda : +lambda),
+ *                 maximised, int32 path metrics (start: state 0 = 0, others SV_NEG), ties keep the
+ *                 branch from s0 (m1 > m0 to take s1), trace back from state 0.
+ *   reported    : nraw   = channel bits whose hard bit differs from the codeword re-encoded from the
+ *                          decoded info bytes (pad / tail 0, as the transmitter) = channel bit errors
+ *                          (FEC: same meaning as the hard path metric; REP2: counts both copies)
+ *                 nerase = REP2 only: coded bits with |lambda1 + lambda2| <= SOFT_LOWCONF ("soft erasure")
+ *                 The same definitions are used for a frame that the hard fallback decoded. */
+#define SOFT_BYTES      1792
+#define SOFT_CLAMP_K    4
+#define SOFT_LOWCONF    2
+#define SV_NEG          (-(1 << 28))
+static s16 sl_d[SOFT_BYTES];                 /* de-whitened, clamped lambda per channel bit */
+static s16 sv_c[FEC_CODED_BITS];             /* soft value per coded bit (> 0 -> 0) */
+static int soft_clip = -1;                   /* clamp level of the last frame (-1 = clamp off) */
+
+/* lam: 1792 bytes from the DMA. d: 224 de-whitened hard bytes. Fills sl_d. Returns the clamp level or -1. */
+static int soft_prep(const s8 *lam, int clamp, u8 *d)
+{
+    int c = -1;
+    if (clamp) {
+        unsigned h[129], cum = 0;
+        int a = -1, b = -1;
+        memset(h, 0, sizeof h);
+        for (int n = 0; n < SOFT_BYTES; n++) { int v = lam[n]; h[v < 0 ? -v : v]++; }
+        for (int v = 0; v <= 128; v++) {
+            cum += h[v];
+            if (a < 0 && cum >= SOFT_BYTES / 2) a = v;               /* 896th smallest */
+            if (cum >= SOFT_BYTES / 2 + 1) { b = v; break; }         /* 897th smallest */
+        }
+        c = (SOFT_CLAMP_K * (a + b)) >> 1;                           /* floor(K x (a + b) / 2), a + b >= 0 */
+    }
+    memset(d, 0, FRAME_BYTES);
+    for (int n = 0; n < SOFT_BYTES; n++) {
+        int v = lam[n];
+        unsigned w = (whiten[n >> 3] >> (n & 7)) & 1u;
+        d[n >> 3] |= (u8)((((unsigned)(v < 0)) ^ w) << (n & 7));
+        if (c >= 0) { if (v > c) v = c; else if (v < -c) v = -c; }
+        sl_d[n] = (s16)(w ? -v : v);
+    }
+    soft_clip = c;
+    return c;
+}
+static void sv_decode(int steps, u8 *out, int nbytes)
+{
+    s32 pm[64], npm[64];
+    for (int st = 0; st < 64; st++) pm[st] = st ? SV_NEG : 0;
+    for (int t = 0; t < steps; t++) {
+        s32 a = sv_c[2 * t], b = sv_c[2 * t + 1];
+        unsigned long long sv = 0;
+        for (unsigned ns = 0; ns < 64; ns++) {
+            unsigned bin = ns >> 5, s0 = (ns & 31u) << 1, s1 = s0 | 1u;
+            unsigned r0 = (bin << 6) | s0, r1 = (bin << 6) | s1;
+            s32 m0 = pm[s0] + (fec_o0[r0] ? -a : a) + (fec_o1[r0] ? -b : b);
+            s32 m1 = pm[s1] + (fec_o0[r1] ? -a : a) + (fec_o1[r1] ? -b : b);
+            if (m1 > m0) { npm[ns] = m1; sv |= 1ULL << ns; } else npm[ns] = m0;
+        }
+        fec_surv[t] = sv;
+        for (int st = 0; st < 64; st++) pm[st] = npm[st];
+    }
+    unsigned st = 0;
+    for (int t = steps - 1; t >= 0; t--) {
+        fec_u[t] = (u8)(st >> 5);
+        st = ((st & 31u) << 1) | (unsigned)((fec_surv[t] >> st) & 1ULL);
+    }
+    for (int i = 0; i < nbytes; i++) {
+        u8 v = 0;
+        for (int bt = 0; bt < 8; bt++) v |= (u8)(fec_u[8 * i + bt] << bt);
+        out[i] = v;
+    }
+}
+/* REP2: soft erasures of the current sl_d (|lambda1 + lambda2| <= SOFT_LOWCONF); fills sv_c */
+static int r2_soft_values(void)
+{
+    int nl = 0;
+    for (int k = 0; k < R2_CODED_BITS; k++) {
+        int n = r2_pos[k], v = sl_d[n] + sl_d[n + 56];
+        sv_c[k] = (s16)v;
+        if (v <= SOFT_LOWCONF && v >= -SOFT_LOWCONF) nl++;
+    }
+    return nl;
+}
+/* channel bits of the de-whitened hard frame d that differ from the codeword of info q (type 1 / 2) */
+static int chan_err(int t, const u8 *q, const u8 *d)
+{
+    int ninfo = t == 1 ? 8 * FEC_INFO_BYTES : 8 * R2_INFO_BYTES, steps = t == 1 ? FEC_STEPS : R2_STEPS, e = 0;
+    unsigned st = 0;
+    for (int i = 0; i < steps; i++) {
+        unsigned b = i < ninfo ? (unsigned)((q[i >> 3] >> (i & 7)) & 1u) : 0u, reg = (b << 6) | st;
+        unsigned c[2];
+        c[0] = fec_o0[reg]; c[1] = fec_o1[reg];
+        st = reg >> 1;
+        for (int j = 0; j < 2; j++) {
+            int k = 2 * i + j;
+            if (t == 1) {
+                int n = (k % 112) * 16 + k / 112;
+                e += (int)(((d[n >> 3] >> (n & 7)) & 1u) != c[j]);
+            } else {
+                int n = r2_pos[k], m = n + 56;
+                e += (int)(((d[n >> 3] >> (n & 7)) & 1u) != c[j]) + (int)(((d[m >> 3] >> (m & 7)) & 1u) != c[j]);
+            }
+        }
+    }
+    return e;
+}
+/* soft decode of the prepared frame (sl_d) as coded type t (1 FEC, 2 REP2); d = hard frame (for nraw) */
+static int soft_try(int t, const u8 *d, u8 *p, int *nraw, int *nerase)
+{
+    u8 q[FEC_INFO_BYTES];
+    int ok;
+    memset(p, 0, FRAME_BYTES);
+    if (t == 1) {
+        for (int k = 0; k < FEC_CODED_BITS; k++) sv_c[k] = sl_d[(k % 112) * 16 + k / 112];
+        sv_decode(FEC_STEPS, q, FEC_INFO_BYTES); memcpy(p, q, FEC_INFO_BYTES);
+        ok = crc16(q, 109) == (u16)((q[109] << 8) | q[110]);
+        *nerase = -1;
+    } else {
+        *nerase = r2_soft_values();
+        sv_decode(R2_STEPS, q, R2_INFO_BYTES); memcpy(p, q, R2_INFO_BYTES);
+        ok = crc16(q, 53) == (u16)((q[53] << 8) | q[54]);
+    }
+    *nraw = chan_err(t, q, d);
+    return ok;
+}
+/* rev 4.0: one soft frame (1792 lambda bytes). Order: the type 'expect' first, then the others as
+ * frame_decode (0, 1, 2); coded types soft, uncoded = CRC of the hard bits. If no CRC matched (and
+ * SOFT_NO_HARD_FALLBACK is not defined): the coded types again with the rev 3.9 hard decoders on the
+ * hard bits (erasure Viterbi for REP2), same order. None: 'expect' again (soft if coded) for the printout.
+ * *path = 1 soft Viterbi, 0 hard decision. p, *type, *nraw, *nerase as frame_decode (definitions above). */
+static int frame_decode_soft(const s8 *lam, int expect, int clamp, u8 *p, int *type, int *nraw, int *nerase, int *path)
+{
+    u8 d[FRAME_BYTES];
+    int order[3];
+    order[0] = expect;
+    order[1] = (expect == 0) ? 1 : 0;
+    order[2] = (expect == 2) ? 1 : 2;
+    soft_prep(lam, clamp, d);
+    for (int i = 0; i < 3; i++) {
+        int t = order[i];
+        if (t == 0) {
+            if (frame_try(d, 0, p, nraw, nerase)) { *type = 0; *path = 0; return 1; }
+        } else if (soft_try(t, d, p, nraw, nerase)) { *type = t; *path = 1; return 1; }
+    }
+#ifndef SOFT_NO_HARD_FALLBACK
+    for (int i = 0; i < 3; i++) {
+        int t = order[i];
+        if (t == 0) continue;
+        if (frame_try(d, t, p, nraw, nerase)) {
+            *nraw = chan_err(t, p, d);
+            *nerase = (t == 2) ? r2_soft_values() : -1;
+            *type = t; *path = 0; return 1;
+        }
+    }
+#endif
+    *type = expect;
+    if (expect == 0) { frame_try(d, 0, p, nraw, nerase); *path = 0; }
+    else             { soft_try(expect, d, p, nraw, nerase); *path = 1; }
+    return 0;
+}
 /* FEC_END -------------------------------------------------------------------- */
+#if defined(FEC_O2) && defined(__GNUC__)
+#pragma GCC pop_options
+#endif
 
 static void cmd_run(void)
 {
@@ -794,6 +1042,10 @@ static void cmd_run(void)
     int agc_cnt[3] = { 0, 0, 0 };
     unsigned long pend_t = 0, clip_t = 0, ok_t = 0;     /* ok_t: time of the last good frame */
     double pend_pk = 0, pend_cr = 0, pk_max = 0, pk_last = 0, cr_last = 0;
+    /* rev 4.0: frames decoded OK by the soft Viterbi / by hard decision (soft frames only), decode time */
+    static s8 lam[FRAME_SOFT_BYTES];
+    int nsoft = 0, nhard = 0, ndec = 0;
+    XTime dec_sum = 0, dec_max = 0;
 
     memset(have, 0, sizeof have);
     S.sync_en = 0; S.tap_en = 0; cfg_write();
@@ -807,10 +1059,15 @@ static void cmd_run(void)
            (unsigned long)S.rmin, S.gain, S.test ? "  TEST MODE" : "");
     if (S.fec == 1) printf("FEC ON (rate 1/2, Viterbi)\r\n");
     if (S.fec == 2) printf("FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)\r\n");
+    if (S.soft && pl_soft)
+        printf("SOFT ON (8-bit lambda, soft Viterbi%s, hard fallback)\r\n", S.clamp ? ", clamp 4 x median" : "");
     if (S.agc && S.verbose) printf("# auto level ON: gain_shift and rmin follow the signal ('a' = off)\r\n");
     if (!S.test && !S.verbose) printf("(compact display: 'v' in the menu shows text per frame and AGC info)\r\n");
     if (S.test) printf("F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err\r\n");
-    dma_arm(DMA_BITS, bits_buf, FRAME_BYTES);
+    /* rev 4.0: always armed for a soft frame (1792 bytes); a hard frame ends early (TLAST) and
+     * S2MM_LEN tells which one came. The PL latches soft_en at the first data symbol of a frame, so
+     * after 'S' the first frame may still have the old length: each frame is decoded by its length. */
+    dma_arm(DMA_BITS, bits_buf, FRAME_SOFT_BYTES);
     dma_arm(DMA_RAW, raw_buf, RAW_PKT * 4);             /* arm before enabling the tap */
     S.sync_en = 1; S.tap_en = 1; cfg_write();
     while (!key_ready()) {
@@ -867,19 +1124,27 @@ static void cmd_run(void)
         }
         int r = dma_done(DMA_BITS);
         if (r < 0) { printf("DMA error SR=0x%08lx\r\n", (unsigned long)Xil_In32(DMA_BITS + S2MM_SR));
-                     dma_reset(DMA_BITS); dma_arm(DMA_BITS, bits_buf, FRAME_BYTES); continue; }
+                     dma_reset(DMA_BITS); dma_arm(DMA_BITS, bits_buf, FRAME_SOFT_BYTES); continue; }
         if (r == 0) {
             if (!pend || now_ms() - pend_t <= 600) continue;
             /* a gain change is pending and no frame came for 0.6 s: change now */
         } else {
-            Xil_DCacheInvalidateRange((UINTPTR)bits_buf, FRAME_BYTES);
+            Xil_DCacheInvalidateRange((UINTPTR)bits_buf, FRAME_SOFT_BYTES);
             u32 got = Xil_In32(DMA_BITS + S2MM_LEN);
+            int sfr = (got == FRAME_SOFT_BYTES);            /* rev 4.0: soft frame (lambda bytes) */
             u8 d[FRAME_BYTES], p[FRAME_BYTES];
-            for (int k = 0; k < FRAME_BYTES; k++) d[k] = bits_buf[k] ^ whiten[k];
-            dma_arm(DMA_BITS, bits_buf, FRAME_BYTES);       /* re-arm early */
+            if (sfr) memcpy(lam, bits_buf, FRAME_SOFT_BYTES);
+            else for (int k = 0; k < FRAME_BYTES; k++) d[k] = bits_buf[k] ^ whiten[k];
+            dma_arm(DMA_BITS, bits_buf, FRAME_SOFT_BYTES);  /* re-arm early */
 
-            int ftype = 0, nraw = -1, nerase = -1;
-            int ok = frame_decode(d, (int)S.fec, p, &ftype, &nraw, &nerase) && (got == FRAME_BYTES);
+            int ftype = 0, nraw = -1, nerase = -1, path = 0, ok;
+            XTime ta, tb;
+            XTime_GetTime(&ta);
+            if (sfr) ok = frame_decode_soft(lam, (int)S.fec, (int)S.clamp, p, &ftype, &nraw, &nerase, &path);
+            else     ok = frame_decode(d, (int)S.fec, p, &ftype, &nraw, &nerase) && (got == FRAME_BYTES);
+            XTime_GetTime(&tb);
+            dec_sum += tb - ta; if (tb - ta > dec_max) dec_max = tb - ta; ndec++;
+            if (ok && sfr) { if (path) nsoft++; else nhard++; }
             int maxlen = ftype == 1 ? FEC_TEXT_BYTES : ftype == 2 ? R2_TEXT_BYTES : 219;
             s16 ph = (s16)(Xil_In32(GPIO_STAT + GPIO_DATA) >> 16);
             int len = p[2] > maxlen ? maxlen : p[2];
@@ -891,8 +1156,8 @@ static void cmd_run(void)
                 int e = ftype == 1 ? fec_test_biterr(p) : ftype == 2 ? rep2_test_biterr(p) : test_biterr(p);
                 berr += (unsigned long)e;
                 bits += ftype == 1 ? FEC_TEST_BITS : ftype == 2 ? R2_TEST_BITS : TEST_BITS;
-                if (nraw >= 0) {
-                    rawerr += (unsigned long)(nerase >= 0 ? nerase + 2 * nraw : nraw);
+                if (nraw >= 0) {                             /* soft frame: nraw = channel bit errors (rev 4.0) */
+                    rawerr += (unsigned long)(sfr ? nraw : nerase >= 0 ? nerase + 2 * nraw : nraw);
                     rawbits += FEC_CODED_BITS;
                 }
                 if (nerase >= 0)                             /* REP2: 9th field = erased coded bits */
@@ -913,6 +1178,7 @@ static void cmd_run(void)
                 if (nraw >= 0) printf("  fixed %d", nraw);
                 if (nerase >= 0) printf("  erased %d", nerase);
                 if (ok && ftype != (int)S.fec) printf("  (%s frame)", ftype == 1 ? "FEC" : ftype == 2 ? "REP2" : "uncoded");
+                if (sfr) printf(path ? "  soft" : "  hard");          /* rev 4.0: soft frames only */
                 printf("\r\n");
                 if (ok && p[1] > 0 && p[0] < p[1]) {        /* assemble multi-frame text */
                     if (!have[p[0]]) { have[p[0]] = 1; memcpy(seg[p[0]], &p[3], len); seglen[p[0]] = (u8)len; nfr_msg++; }
@@ -955,9 +1221,11 @@ static void cmd_run(void)
     key_get();
     S.sync_en = 0; S.tap_en = 0; cfg_write();           /* detector idle in the menu */
     u32 e1 = Xil_In32(GPIO_STAT + GPIO_DATA), e2 = Xil_In32(GPIO_STAT + GPIO2_DATA);
-    printf("stopped: %d OK, %d CRC errors | detected %u, demapped %u, I2S drops %u\r\n",
-           nok, nbad, (unsigned)((e1 - st1) & 0xFFFF), (unsigned)((e2 - st2) & 0xFFFF),
-           (unsigned)(((e2 >> 16) - (st2 >> 16)) & 0xFFFF));
+    double tps = (double)COUNTS_PER_SECOND / 1000.0;   /* XTime ticks per ms */
+    printf("stopped: %d OK, %d CRC errors | detected %u, demapped %u, I2S drops %u | soft %d, hard %d | decode avg %.2f ms, max %.2f ms\r\n",
+           nok, nbad, (unsigned)((e1 - st1) & 0xFFFF), (unsigned)((e2 - st2) & DEMAP_CNT_MASK),
+           (unsigned)(((e2 >> 16) - (st2 >> 16)) & 0xFFFF), nsoft, nhard,
+           ndec ? (double)dec_sum / (double)ndec / tps : 0.0, (double)dec_max / tps);
     if (S.test && bits)
         printf("test: %lu bit errors / %lu bits, BER %.2e, frames with errors %d of %d\r\n",
                berr, bits, (double)berr / (double)bits, nbad, nok + nbad);
@@ -981,6 +1249,8 @@ static void help(void)
            " p narrow-band rejection on/off (needs bitstream rev 2: tone / DC in the gap no longer triggers)\r\n"
            " f LTF repeat: extra LTF every N data symbols (0 = off, 4 or 8; needs bitstream rev 3, TX must match)\r\n"
            " v display in 'g': compact (default) / verbose (text per frame, AGC info)\r\n"
+           " S soft decision on/off (8-bit lambda + soft Viterbi; needs bitstream rev 5)\r\n"
+           " K clamp of the soft values at 4 x median |lambda| on/off (default on)\r\n"
            " g receive frames    +/- gain_shift   t thr   r rmin   o toffs   b bb_shift   c L/R\r\n"
            " (frame detector runs only inside 'g'; counters are printed when 'g' stops)\r\n");
 }
@@ -996,7 +1266,7 @@ static void agc_manual(const char *cmd)
 int main(void)
 {
     Xil_DCacheEnable();
-    printf("\r\n\r\nOFDM33 RX app rev 3.9 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
+    printf("\r\n\r\nOFDM33 RX app rev 4.0 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
            (unsigned long)I2S_BASE, (unsigned long)DMA_BITS, (unsigned long)DMA_RAW,
            (unsigned long)GPIO_CFG, (unsigned long)GPIO_STAT);
     make_whiten();
@@ -1007,6 +1277,11 @@ int main(void)
     dma_reset(DMA_BITS); dma_reset(DMA_RAW);
     usleep(100000);
     S.sync_en = 0; cfg_write();          /* frame detector runs only inside 'g' */
+    pl_soft = pl_soft_probe();           /* rev 4.0: soft output in the PL? (bitstream rev 5) */
+    S.soft = pl_soft;                    /* default: soft on when the PL has it */
+    cfg_write();
+    if (!pl_soft)
+        printf("# PL without soft output (bitstream rev 4 or older): hard decision only, 'S' is not available\r\n");
     help(); cmd_status();
     while (1) {
         printf("> "); fflush(stdout);
@@ -1038,6 +1313,12 @@ int main(void)
             case 'o': S.toffs = read_int("toffs (samples, signed)", S.toffs); cfg_write(); break;
             case 'b': S.bbsh = (unsigned)read_int("bb_shift 0..7", S.bbsh) & 7; cfg_write(); break;
             case 'c': S.ch ^= 1; cfg_write(); printf("ADC channel %c\r\n", S.ch ? 'R' : 'L'); break;
+            case 'S': if (!pl_soft) { printf("soft mode: PL khong ho tro (bitstream rev 4 or older, needs rev 5)\r\n"); break; }
+                      S.soft ^= 1u; cfg_write();
+                      printf("soft mode %s\r\n", S.soft ? "ON (8-bit lambda, soft Viterbi, hard fallback)" : "off (hard bits, as rev 3.9)");
+                      break;
+            case 'K': S.clamp ^= 1u;
+                      printf("soft clamp %s\r\n", S.clamp ? "ON (|lambda| <= 4 x median of the frame)" : "off"); break;
             case 'k': S.test ^= 1u;
                       printf("test mode %s (MATLAB run_tx.m: S.mode = 'test')\r\n", S.test ? "ON" : "off"); break;
             case 'e': S.fec = (S.fec + 1u) % 3u;           /* rev 3.9: off -> FEC -> REP2 -> off */

@@ -1,0 +1,18 @@
+Tao khung lambda (ben_sim lamgen: awgn/ho/be, SNR [2 4 6 8 10 12 16] dB, 6 khung/loai/diem)...
+
+Ti le khung dung (expect = loai that, kep bat) -- mem app 4.0 / cung app 3.9:
+kenh   loai               2        4        6        8       10       12       16   (SNR dB)
+awgn   S0 (FEC)       0/0     0/0     0/0     0/0     6/5     6/6     6/6 
+awgn   R2s (REP2)     0/0     0/0     0/0     4/4     6/6     6/6     6/6 
+ho     S0 (FEC)       0/0     0/0     0/0     1/0     4/1     6/4     6/5 
+ho     R2s (REP2)     0/0     0/0     0/0     3/2     6/6     6/6     6/6 
+be     S0 (FEC)       0/0     0/0     0/0     0/0     0/0     3/0     6/6 
+be     R2s (REP2)     0/0     0/0     0/0     3/0     6/4     6/6     6/6 
+
+================ test_soft_dec: PASS/FAIL ================
+Giai mem ofdm_soft_decode = viterbi() ben_sim (S0q / R2sq, kep k4 / khong) PASS  251/251 khung trung
+Bit-exact frame_decode_soft() C (app rev 4.0) = ofdm_soft_decode.m     PASS  669/669 ban ghi khop (CRC dung: khong ma 10, FEC 146, REP2 249; sai 264; dung qua mem 345, cung 60; kep < 127: 211)
+Mem >= cung (tong khung dung tren moi kenh/SNR)                        PASS  mem 108, cung 91 khung
+Thoi gian giai tren PC: 794 us/khung trung binh (tham khao)
+So ban ghi: 669 (khung 200, nhieu xung 133)
+==> TAT CA PASS

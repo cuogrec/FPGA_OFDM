@@ -36,6 +36,10 @@ function R = ben_sim(opt, outd)
 %   opt.impulse = [nmin nmax ms_min ms_max db_min db_max]: nhieu xung Gauss phuc (so xung / khung,
 %     do dai ms, cong suat dB tren nen nhieu) cong vao bang goc truoc luong tu; opt.tag them vao ten file.
 %   ben_sim('lamstats', opt): phan bo |lambda| / ti le bao hoa theo kenh, SNR, mode, SOFT_SH (pha A muc 2).
+%   F = ben_sim('lamgen', opt): khung lambda 8 bit nhu DMA cua bitstream rev 5 (nrmf, SOFT_SH 16, chua bo lam
+%     trang) cho test_soft_dec.m: opt.channels, opt.snr, opt.nfr (moi loai, moi diem), opt.types ([0 1 2]).
+%     F(i): .lam (1792 int8) .type .info .snr .channel .ref1 / .ref0 (byte tin do viterbi() cua ben_sim giai
+%     mem, co / khong kep 4 x trung vi -- de doi chieu bo giai app voi mo phong pha A).
 if nargin < 1, opt = struct(); end
 here = fileparts(mfilename('fullpath'));
 if ischar(opt)
@@ -53,14 +57,13 @@ if ischar(opt)
         case 'softreport'
             if nargin < 2, outd = fullfile(here, 'ben_results', 'soft'); end
             R = soft_report(outd);
+        case 'lamgen'
+            if nargin < 2, outd = struct(); end
+            R = lamgen(outd, here);
     end
     return;
 end
-d = struct('channels', {{'awgn', '4tap', 'ho', 'be', 'be_rand', 'ho_var'}}, 'snr', -2:25, ...
-           'nfr', 200, 'nfr_min', 50, 'nfr_max', 600, 'schemes', {{'B0', 'B1', 'S0', 'E1', 'E2', 'R2h', 'R2s', 'C3'}}, ...
-           'sync', 'real', 'seed', 1, 'out', fullfile(here, 'ben_results'), 'h_smooth', 5, 'clip_db', 7, ...
-           'ppm', 40, 'cfo_max', 1, 'lsb_rms', 45, 'peak_q', 0.99, 'r2map', 'spread', 'save', true, 'verbose', true, ...
-           'soft_mode', 'nrm', 'soft_sh', 18, 'soft_sh_d', 16, 'soft_lim', 127, 'impulse', [], 'tag', '');
+d = ben_defaults(here);
 f = fieldnames(d);
 for i = 1:numel(f), if ~isfield(opt, f{i}), opt.(f{i}) = d.(f{i}); end, end
 if ~exist(opt.out, 'dir'), mkdir(opt.out); end
@@ -78,6 +81,62 @@ for ic = 1:numel(opt.channels)
         save(fullfile(opt.out, sprintf('ben_%s%s_%s.mat', chn, opt.tag, opt.sync)), 'r', '-v7');
     end
     R.(matlab.lang.makeValidName(chn)) = r;
+end
+end
+
+function d = ben_defaults(here)
+d = struct('channels', {{'awgn', '4tap', 'ho', 'be', 'be_rand', 'ho_var'}}, 'snr', -2:25, ...
+           'nfr', 200, 'nfr_min', 50, 'nfr_max', 600, 'schemes', {{'B0', 'B1', 'S0', 'E1', 'E2', 'R2h', 'R2s', 'C3'}}, ...
+           'sync', 'real', 'seed', 1, 'out', fullfile(here, 'ben_results'), 'h_smooth', 5, 'clip_db', 7, ...
+           'ppm', 40, 'cfo_max', 1, 'lsb_rms', 45, 'peak_q', 0.99, 'r2map', 'spread', 'save', true, 'verbose', true, ...
+           'soft_mode', 'nrm', 'soft_sh', 18, 'soft_sh_d', 16, 'soft_lim', 127, 'impulse', [], 'tag', '');
+end
+
+function F = lamgen(o, here)
+% khung lambda nhu DMA rev 5 (pha C, test_soft_dec): phat khung loai t (0 khong ma 222 + CRC, 1 FEC, 2 REP2)
+% -> kenh -> ofdm_rx_ref -> ofdm_soft_q(FFT nguyen, 16, 'nrmf') (chua bo lam trang)
+d = ben_defaults(here);
+d.channels = {'awgn', 'ho', 'be'};  d.snr = [2 4 6 8 10 12 16];  d.nfr = 6;  d.types = [0 1 2];
+d.soft_mode = 'nrmf';  d.soft_sh = 16;  d.seed = 11;  d.verbose = false;
+f = fieldnames(d);
+for i = 1:numel(f), if ~isfield(o, f{i}), o.(f{i}) = d.(f{i}); end, end
+P = ofdm_params();  K = codec_tables(o.r2map);
+F = struct('lam', {}, 'type', {}, 'info', {}, 'snr', {}, 'channel', {}, 'ref1', {}, 'ref0', {});
+pre = 300;  post = 400;
+for ic = 1:numel(o.channels)
+    rng(o.seed + 1000 * ic, 'twister');
+    CH = make_channel(o.channels{ic}, P, here);
+    for snr = o.snr
+        for t = o.types
+            for k = 1:o.nfr
+                switch t
+                    case 0, info = rand_info(224);  bits = ofdm_payload_to_bits(info, P);
+                    case 1, info = rand_info(111);  bits = ofdm_payload_to_bits(ofdm_fec_frame(info), P);
+                    case 2, info = rand_info(55);   bits = enc_rep2(info, P, K);
+                end
+                x = ofdm_build_frame(bits, P);  x = x / sqrt(mean(abs(x).^2));
+                h = CH.draw();  cfo = (2 * rand - 1) * o.cfo_max;
+                w = (randn(pre + post + 3240, 1) + 1j * randn(pre + post + 3240, 1)) / sqrt(2);
+                [y, ~, ~, meta] = channel_rx(x, h, cfo, o, P, snr, w, pre, post, []);
+                rx = receive(y, P, o, meta, struct());
+                if isempty(rx), continue; end
+                lam = ofdm_soft_q(fftq(y, rx, P), o.soft_sh, o.soft_mode, o.soft_lim);
+                ref = cell(1, 2);
+                for kc = 0:1
+                    l = lam;
+                    if kc, c = floor(4 * median(abs(l)));  l = min(max(l, -c), c); end
+                    l = l .* (1 - 2 * P.whiten);
+                    switch t
+                        case 0, ref{kc + 1} = [];
+                        case 1, u = viterbi(reshape(l(K.il16), 2, []), K.o2);  ref{kc + 1} = bits2bytes(u(1:888));
+                        case 2, u = viterbi(reshape(l(K.rep1) + l(K.rep2), 2, []), K.o2);  ref{kc + 1} = bits2bytes(u(1:440));
+                    end
+                end
+                F(end + 1) = struct('lam', int8(lam), 'type', t, 'info', info, 'snr', snr, ...
+                                    'channel', o.channels{ic}, 'ref1', ref{2}, 'ref0', ref{1}); %#ok<AGROW>
+            end
+        end
+    end
 end
 end
 

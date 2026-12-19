@@ -23,6 +23,7 @@ Lúc khởi động app in ra địa chỉ các khối và thanh ghi I2S. Kiểm
 | `g` | chạy bộ thu: xả khung cũ trong FIFO, bật bộ phát hiện, in từng khung `[OK]/[BAD]`, ghép văn bản; phím bất kỳ để dừng (in bộ đếm của lần chạy) |
 | `+` `-` | gain_shift |
 | `t` `o` `b` `r` `c` | ngưỡng thr, toffs, bb_shift, rmin, kênh ADC L/R |
+| `S` `K` | (rev 4.0) quyết định mềm bật/tắt (cần bitstream rev 5), kẹp λ theo trung vị bật/tắt |
 
 ## Khởi tạo I2S Receiver (PG308)
 `0x08 = 0` → `0x30 = 1` (kênh 0/1) → `0x20 = 2` (SCLK = MCLK / (2·2) = 6.144 MHz = 64 fs) → `0x08 = 1`.
@@ -96,3 +97,18 @@ Mặc định sau khi nạp: `gain_shift 2`, `thr 180`, `fec 1`, `agc 1`. Dòng 
   - `rmin` không bao giờ dưới **4·Rn** của gói gần nhất (Rn = cửa sổ 128 mẫu yên nhất), ngoài sàn 1500. Mức sàn này được kiểm ở mọi gói khi tự động mức bật, kể cả lúc luật "im lặng" chưa được dùng. Luật im lặng `1,1·Rn` (nb 1) vì thế thực tế thành `4·Rn`.
 - Dòng `# rmin ...` (chế độ `v`) in thêm lý do (`frame` / `silence` / `noise floor`) và Rn, Rs của gói.
 - Dòng chào in `rev 3.7`. Không đổi RTL hay bitstream.
+
+## rev 4.0 (19/12/2026, nhánh `soft`)
+Cần bitstream rev 5 (`build_soft/ofdm33_rx_rev5.bit`, xsa cùng thư mục) cho chế độ mềm; chạy được trên bitstream rev 4, khi đó chỉ có quyết định cứng. Workspace riêng `C:\vitis_ws5` (platform `ofdm33_plat_r5`): tạo bằng `docs/build_rev5/mk_ws5.py`, build lại sau khi sửa source bằng `docs/build_rev5/build_app_ws5.py`. Quy trình đo ở bể: `docs/TEST_SOFT.md`.
+- **Quyết định mềm** (`soft_en` = gpio_cfg bit 7): PL gửi 1792 byte/khung, mỗi bit kênh một λ 8 bit (λ < 0 ⇔ bit 1). FEC: Viterbi mềm trên 1792 λ đã khử xen kẽ (S0). REP2: cộng λ của hai bản sao rồi Viterbi mềm (R2s). Khung không mã: quyết định cứng. Trước Viterbi, |λ| được kẹp ở 4 × trung vị của khung (chống nhiễu xung, mặc định bật, lệnh `K`). Nếu không loại nào đúng CRC thì giải lại các loại có mã bằng bộ giải cứng 3.9 trên bit dấu (dự phòng cứng).
+- **Nhận biết PL**: khi `soft_en` = 1, bitstream rev 5 đảo bit 15 của bộ đếm khung demap (gpio_stat kênh 2). Lúc khởi động app ghi bit 7 = 0 rồi 1 và so sánh. Mặc định `soft 1` nếu PL hỗ trợ. Trên PL rev 4: in một dòng `# PL without soft output ...`, lệnh `S` trả lời `soft mode: PL khong ho tro ...`. Mọi chỗ đọc bộ đếm demap chỉ lấy bit [14:0].
+- **Lệnh mới**: `S` bật/tắt mềm, `K` bật/tắt kẹp. Phím `o` vẫn là toffs như cũ. Dòng `s` thêm `soft 0|1  clamp 0|1  pl 5|4` (`pl 5` = PL có ngõ ra mềm).
+- **DMA** luôn chờ 1792 byte; độ dài nhận được (224 hay 1792) cho biết khung cứng hay mềm. Vì vậy khung đầu tiên sau khi đổi chế độ vẫn giải đúng, dù PL chốt chế độ nào ở đầu khung.
+- **Dòng in**:
+  - Khung cứng (224 byte) in y như 3.9.
+  - Khung mềm (1792 byte) thêm tag `  soft` (giải bằng Viterbi mềm) hoặc `  hard` (khung không mã hoặc dự phòng cứng) ở cuối dòng.
+  - Với khung mềm, `fixed` (trường 8 của dòng `F`) là số bit kênh có dấu khác từ mã mã hoá lại từ byte tin đã giải. Đây chính là số bit kênh sai; với REP2 đếm cả hai bản sao.
+  - Với REP2, `erased` (trường 9) là số bit mã có |λ1 + λ2| ≤ 2 ("xoá mềm").
+  - Đầu `g` in thêm `SOFT ON (...)`. Dòng dừng thêm `| soft <n>, hard <n> | decode avg <ms> ms, max <ms> ms` (số khung giải đúng bằng mềm / bằng cứng trong các khung mềm; thời gian giải mỗi khung đo bằng XTime).
+- **Kiểm thử**: `matlab/test_soft_dec.m` so `frame_decode_soft()` (dịch trên PC từ khối `FEC_BEGIN..FEC_END`, `sw/tools/soft_decode_host.c`) với mô hình MATLAB `ofdm_soft_decode.m` trên λ của mô hình pha A. `test_rep2.m` vẫn kiểm bộ giải cứng.
+- Nếu dòng dừng `g` báo thời gian giải trên ~100 ms: thêm `FEC_O2` vào `USER_COMPILE_DEFINITIONS` trong `UserConfig.cmake`; khối giải mã sẽ được dịch `-O2` trong bản build `-O0`.

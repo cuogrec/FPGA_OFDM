@@ -1,6 +1,6 @@
 # mk_ws5.py -- workspace Vitis moi cho bitstream rev 5 (khong dong vao C:\vitis_ws2, C:\vitis_ws3)
 #   C:\Xilinx2\Vitis\2024.2\bin\vitis.bat -s docs\build_rev5\mk_ws5.py
-# App: sw/ofdm33_app.c hien tai (rev 3.9 -> chay rev 5 voi soft_en = 0, phai giong rev 4).
+# App: sw/ofdm33_app.c hien tai (rev 4.0: soft mac dinh bat khi PL co soft_en; xem docs/TEST_SOFT.md).
 import os, re, sys, vitis
 WS  = "C:/vitis_ws5"
 XSA = "C:/Users/npcuo/Documents/ofdm33/build_soft/ofdm33_rx_rev5.xsa"
