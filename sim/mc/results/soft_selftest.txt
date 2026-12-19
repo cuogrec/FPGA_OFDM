@@ -1,4 +1,4 @@
-soft_model self test (2026-12-19 11:17): 21 frames, 37632 channel bits, modes ('sym', 'frame', 'nrm', 'nrmf'), SS (8, 12, 16, 20)
+soft_model self test (2026-12-19 12:20): 33 frames, 59136 channel bits, modes ('sym', 'frame', 'nrm', 'nrmf'), SS (8, 12, 16, 20)
 T1 sign(lam) == hard, T2 packing/TLAST, T3 hard unchanged: PASS
 
 awgn   20 dB  ADC scale 2^+0  bb rms    325.0 LSB  psh 3..3  m 15..15  raw BER 0.000
@@ -22,5 +22,17 @@ awgn   14 dB  ADC scale 2^-4  bb rms     19.5 LSB  psh 0..0  m 7..8  raw BER 0.0
 4tap    6 dB  ADC scale 2^-5  bb rms      6.1 LSB  psh 0..0  m 3..4  raw BER 0.206
 4tap    6 dB  ADC scale 2^-5  bb rms      6.3 LSB  psh 0..0  m 4..5  raw BER 0.184
 4tap    6 dB  ADC scale 2^-5  bb rms      6.3 LSB  psh 0..0  m 4..5  raw BER 0.193
+awgn   10 dB  ADC scale   L45  bb rms     45.0 LSB  psh 0..0  m 9..10  raw BER 0.026
+awgn   10 dB  ADC scale   L45  bb rms     45.0 LSB  psh 0..0  m 9..10  raw BER 0.013
+awgn   10 dB  ADC scale   L45  bb rms     45.0 LSB  psh 0..0  m 9..10  raw BER 0.024
+4tap   12 dB  ADC scale   L45  bb rms     45.0 LSB  psh 0..0  m 10..10  raw BER 0.039
+4tap   12 dB  ADC scale   L45  bb rms     45.0 LSB  psh 0..0  m 10..11  raw BER 0.065
+4tap   12 dB  ADC scale   L45  bb rms     45.0 LSB  psh 0..0  m 10..11  raw BER 0.034
+awgn   14 dB  ADC scale   L15  bb rms     15.0 LSB  psh 0..0  m 6..7  raw BER 0.002
+awgn   14 dB  ADC scale   L15  bb rms     15.0 LSB  psh 0..0  m 6..7  raw BER 0.000
+awgn   14 dB  ADC scale   L15  bb rms     15.0 LSB  psh 0..0  m 6..7  raw BER 0.001
+4tap   10 dB  ADC scale   L15  bb rms     15.1 LSB  psh 0..0  m 7..7  raw BER 0.068
+4tap   10 dB  ADC scale   L15  bb rms     15.0 LSB  psh 0..0  m 7..8  raw BER 0.108
+4tap   10 dB  ADC scale   L15  bb rms     15.1 LSB  psh 0..0  m 7..8  raw BER 0.068
 
 2 s

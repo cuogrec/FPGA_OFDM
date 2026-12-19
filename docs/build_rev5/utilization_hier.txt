@@ -1,0 +1,100 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2024.2 (win64) Build 5239630 Fri Nov 08 22:35:27 MST 2024
+| Date         : Sat Dec 19 12:54:54 2026
+| Host         : Cuong running 64-bit major release  (build 9200)
+| Command      : report_utilization -hierarchical -hierarchical_depth 3 -file C:/Users/npcuo/Documents/ofdm33/docs/build_rev5/utilization_hier.txt
+| Design       : ofdm33_rx_bd_wrapper
+| Device       : xczu7ev-ffvc1156-2-e
+| Speed File   : -2
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++--------------------------+---------------------------------------------------------------+------------+------------+---------+------+-------+--------+--------+------+------------+
+|         Instance         |                             Module                            | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs  | RAMB36 | RAMB18 | URAM | DSP Blocks |
++--------------------------+---------------------------------------------------------------+------------+------------+---------+------+-------+--------+--------+------+------------+
+| ofdm33_rx_bd_wrapper     |                                                         (top) |      12246 |       9535 |    2076 |  635 | 12636 |     19 |      6 |    0 |         49 |
+|   (ofdm33_rx_bd_wrapper) |                                                         (top) |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|   ofdm33_rx_bd_i         |                                                  ofdm33_rx_bd |      12246 |       9535 |    2076 |  635 | 12636 |     19 |      6 |    0 |         49 |
+|     (ofdm33_rx_bd_i)     |                                                  ofdm33_rx_bd |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     bb_split             |                                       ofdm33_rx_bd_bb_split_0 |          2 |          2 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|       inst               |           ofdm33_rx_bd_bb_split_0_top_ofdm33_rx_bd_bb_split_0 |          2 |          2 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     cfo_atan             |                                       ofdm33_rx_bd_cfo_atan_0 |        342 |        323 |       0 |   19 |   323 |      0 |      0 |    0 |          0 |
+|       U0                 |                        ofdm33_rx_bd_cfo_atan_0_cordic_v6_0_23 |        342 |        323 |       0 |   19 |   323 |      0 |      0 |    0 |          0 |
+|     cfo_rot              |                                        ofdm33_rx_bd_cfo_rot_0 |        484 |        449 |       0 |   35 |   504 |      0 |      0 |    0 |          4 |
+|       U0                 |                         ofdm33_rx_bd_cfo_rot_0_cordic_v6_0_23 |        484 |        449 |       0 |   35 |   504 |      0 |      0 |    0 |          4 |
+|     clk_audio            |                                      ofdm33_rx_bd_clk_audio_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|       inst               |                              ofdm33_rx_bd_clk_audio_0_clk_wiz |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     dds_lo               |                                         ofdm33_rx_bd_dds_lo_0 |         89 |         70 |       0 |   19 |   185 |      7 |      1 |    0 |          0 |
+|       U0                 |                    ofdm33_rx_bd_dds_lo_0_dds_compiler_v6_0_26 |         89 |         70 |       0 |   19 |   185 |      7 |      1 |    0 |          0 |
+|     dma_bits             |                                       ofdm33_rx_bd_dma_bits_0 |        886 |        800 |       8 |   78 |  1334 |      1 |      0 |    0 |          0 |
+|       (dma_bits)         |                                       ofdm33_rx_bd_dma_bits_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|       U0                 |                               ofdm33_rx_bd_dma_bits_0_axi_dma |        886 |        800 |       8 |   78 |  1334 |      1 |      0 |    0 |          0 |
+|     dma_raw              |                                        ofdm33_rx_bd_dma_raw_0 |        882 |        796 |       8 |   78 |  1334 |      1 |      0 |    0 |          0 |
+|       (dma_raw)          |                                        ofdm33_rx_bd_dma_raw_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|       U0                 |                                ofdm33_rx_bd_dma_raw_0_axi_dma |        882 |        796 |       8 |   78 |  1334 |      1 |      0 |    0 |          0 |
+|     eq_mult              |                                        ofdm33_rx_bd_eq_mult_0 |         97 |         56 |       0 |   41 |   334 |      0 |      0 |    0 |          3 |
+|       U0                 |                           ofdm33_rx_bd_eq_mult_0_cmpy_v6_0_25 |         97 |         56 |       0 |   41 |   334 |      0 |      0 |    0 |          3 |
+|     fft128               |                                         ofdm33_rx_bd_fft128_0 |        427 |        293 |       0 |  134 |  1028 |      0 |      3 |    0 |          2 |
+|       U0                 |                            ofdm33_rx_bd_fft128_0_xfft_v9_1_13 |        427 |        293 |       0 |  134 |  1028 |      0 |      3 |    0 |          2 |
+|     fifo_bits            |                                      ofdm33_rx_bd_fifo_bits_0 |         61 |         61 |       0 |    0 |    57 |      1 |      0 |    0 |          0 |
+|       inst               |           ofdm33_rx_bd_fifo_bits_0_axis_data_fifo_v2_0_15_top |         61 |         61 |       0 |    0 |    57 |      1 |      0 |    0 |          0 |
+|     fifo_raw             |                                       ofdm33_rx_bd_fifo_raw_0 |         94 |         94 |       0 |    0 |    69 |      7 |      1 |    0 |          0 |
+|       inst               |            ofdm33_rx_bd_fifo_raw_0_axis_data_fifo_v2_0_15_top |         94 |         94 |       0 |    0 |    69 |      7 |      1 |    0 |          0 |
+|     fir_dec              |                                        ofdm33_rx_bd_fir_dec_0 |        357 |        139 |      40 |  178 |   436 |      0 |      0 |    0 |          2 |
+|       U0                 |                   ofdm33_rx_bd_fir_dec_0_fir_compiler_v7_2_23 |        357 |        139 |      40 |  178 |   436 |      0 |      0 |    0 |          2 |
+|     gpio_cfg             |                                       ofdm33_rx_bd_gpio_cfg_0 |         63 |         63 |       0 |    0 |   222 |      0 |      0 |    0 |          0 |
+|       U0                 |                              ofdm33_rx_bd_gpio_cfg_0_axi_gpio |         63 |         63 |       0 |    0 |   222 |      0 |      0 |    0 |          0 |
+|     gpio_stat            |                                      ofdm33_rx_bd_gpio_stat_0 |        127 |        127 |       0 |    0 |   542 |      0 |      0 |    0 |          0 |
+|       U0                 |                             ofdm33_rx_bd_gpio_stat_0_axi_gpio |        127 |        127 |       0 |    0 |   542 |      0 |      0 |    0 |          0 |
+|     i2s_rx               |                                         ofdm33_rx_bd_i2s_rx_0 |        380 |        380 |       0 |    0 |   754 |      0 |      1 |    0 |          0 |
+|       inst               |                     ofdm33_rx_bd_i2s_rx_0_i2s_receiver_v1_0_9 |        380 |        380 |       0 |    0 |   754 |      0 |      1 |    0 |          0 |
+|     irq_cat              |                                        ofdm33_rx_bd_irq_cat_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     mix                  |                                            ofdm33_rx_bd_mix_0 |         60 |         43 |       0 |   17 |   222 |      0 |      0 |    0 |          3 |
+|       U0                 |                               ofdm33_rx_bd_mix_0_cmpy_v6_0_25 |         60 |         43 |       0 |   17 |   222 |      0 |      0 |    0 |          3 |
+|     rst_mclk             |                                       ofdm33_rx_bd_rst_mclk_0 |         14 |         13 |       0 |    1 |    33 |      0 |      0 |    0 |          0 |
+|       U0                 |                        ofdm33_rx_bd_rst_mclk_0_proc_sys_reset |         14 |         13 |       0 |    1 |    33 |      0 |      0 |    0 |          0 |
+|     rst_sys              |                                        ofdm33_rx_bd_rst_sys_0 |         15 |         14 |       0 |    1 |    33 |      0 |      0 |    0 |          0 |
+|       U0                 |                         ofdm33_rx_bd_rst_sys_0_proc_sys_reset |         15 |         14 |       0 |    1 |    33 |      0 |      0 |    0 |          0 |
+|     sc_ctrl              |                                        ofdm33_rx_bd_sc_ctrl_0 |        776 |        775 |       0 |    1 |   881 |      0 |      0 |    0 |          0 |
+|       inst               |                                ofdm33_rx_bd_sc_ctrl_0_bd_4d40 |        776 |        775 |       0 |    1 |   881 |      0 |      0 |    0 |          0 |
+|     sc_mem               |                                         ofdm33_rx_bd_sc_mem_0 |       1876 |       1375 |     468 |   33 |  3054 |      0 |      0 |    0 |          0 |
+|       (sc_mem)           |                                         ofdm33_rx_bd_sc_mem_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|       inst               |                                 ofdm33_rx_bd_sc_mem_0_bd_67d4 |       1876 |       1375 |     468 |   33 |  3054 |      0 |      0 |    0 |          0 |
+|     sl_bbsh              |                                        ofdm33_rx_bd_sl_bbsh_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     sl_chsel             |                                       ofdm33_rx_bd_sl_chsel_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     sl_gain              |                                        ofdm33_rx_bd_sl_gain_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     sl_ltf               |                                         ofdm33_rx_bd_sl_ltf_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     sl_nboff             |                                       ofdm33_rx_bd_sl_nboff_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     sl_soft              |                                        ofdm33_rx_bd_sl_soft_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     sl_synen             |                                       ofdm33_rx_bd_sl_synen_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     sl_tapen             |                                       ofdm33_rx_bd_sl_tapen_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     sl_thr               |                                         ofdm33_rx_bd_sl_thr_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     sl_toffs             |                                       ofdm33_rx_bd_sl_toffs_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     st_cat1              |                                        ofdm33_rx_bd_st_cat1_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     st_cat2              |                                        ofdm33_rx_bd_st_cat2_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|     u_chsel              |                                        ofdm33_rx_bd_u_chsel_0 |         87 |         87 |       0 |    0 |    33 |      0 |      0 |    0 |          0 |
+|       inst               |                             ofdm33_rx_bd_u_chsel_0_i2s_ch_sel |         87 |         87 |       0 |    0 |    33 |      0 |      0 |    0 |          0 |
+|     u_demap              |                                        ofdm33_rx_bd_u_demap_0 |       1012 |        788 |     224 |    0 |   229 |      0 |      0 |    0 |          8 |
+|       inst               |                        ofdm33_rx_bd_u_demap_0_ofdm_qpsk_demap |       1012 |        788 |     224 |    0 |   229 |      0 |      0 |    0 |          8 |
+|     u_eq                 |                                           ofdm33_rx_bd_u_eq_0 |        608 |        560 |      48 |    0 |   121 |      0 |      0 |    0 |          0 |
+|       inst               |                              ofdm33_rx_bd_u_eq_0_ofdm_eq_ctrl |        608 |        560 |      48 |    0 |   121 |      0 |      0 |    0 |          0 |
+|     u_sync               |                                         ofdm33_rx_bd_u_sync_0 |       3511 |       2231 |    1280 |    0 |   861 |      2 |      0 |    0 |         27 |
+|       inst               |                            ofdm33_rx_bd_u_sync_0_ofdm_sync_sc |       3511 |       2231 |    1280 |    0 |   861 |      2 |      0 |    0 |         27 |
+|     u_tap                |                                          ofdm33_rx_bd_u_tap_0 |         14 |         14 |       0 |    0 |    47 |      0 |      0 |    0 |          0 |
+|       inst               |                             ofdm33_rx_bd_u_tap_0_axis_tap_pkt |         14 |         14 |       0 |    0 |    47 |      0 |      0 |    0 |          0 |
+|     zynq_ps              |                                        ofdm33_rx_bd_zynq_ps_0 |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|       inst               | ofdm33_rx_bd_zynq_ps_0_zynq_ultra_ps_e_v3_5_5_zynq_ultra_ps_e |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
++--------------------------+---------------------------------------------------------------+------------+------------+---------+------+-------+--------+--------+------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+

@@ -61,7 +61,7 @@ foreach t $TBS {
     close $fh
     lassign [sv_exec $BDIR [concat [sv_tool xsim] $t -tclbatch ${t}_run.tcl -wdb $t.wdb -log ${t}_sim.log]] rc out
     set res [sv_grep "RESULT $t:" $out]
-    foreach l [sv_grep {^(t=|frame|frames|cart|phase|A words|B words|H mis|words|bit errors|input|LTF|ERROR|VCD|WAVE|.*packet .* complete|.*gain=)} $out] {
+    foreach l [sv_grep {^(t=|frame|frames|cart|phase|A words|B words|H mis|words|bit errors|input|LTF|ERROR|VCD|WAVE|soft|.*packet .* complete|.*gain=)} $out] {
         sv_log $rep "   $l"
     }
     if {[llength $res] == 0} {

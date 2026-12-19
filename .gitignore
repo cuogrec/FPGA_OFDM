@@ -63,3 +63,6 @@ sim/vivado/**/*.vcd
 
 # sim/mc (mo hinh bit-exact, Monte Carlo)
 sim/mc/**/__pycache__/
+
+# Build bitstream rev 5 (tcl/build.tcl ... out build_soft): bit/xsa/log, khong commit
+/build_soft/

@@ -15,14 +15,14 @@ module tb_chain;
     reg clk = 0, rstn = 0;
     always #5 clk = ~clk;                       // 100 MHz
 
-    integer sp, maxfr;
+    integer sp, maxfr, soft_md;
     reg [1023:0] vdir, odir;
     reg [23:0] adc [0:262143]; integer nadc;
     integer fd, r; reg [31:0] hv;
     integer f_bb, f_ev, f_ri, f_pi, f_ro, f_fft, f_z, f_w, f_lat;
     reg [8*16-1:0] key; reg [1023:0] val; integer fa;
     initial begin
-        vdir = "vec"; odir = "."; sp = SAMPLE_PERIOD; maxfr = 0;
+        vdir = "vec"; odir = "."; sp = SAMPLE_PERIOD; maxfr = 0; soft_md = 0;
         // run_chain.tcl writes tb_chain_args.txt in the run directory ("vec <dir>", "out <dir>",
         // "sp <n>") because cmd.exe mangles '=' in -testplusarg; plusargs still override.
         fa = $fopen("tb_chain_args.txt", "r");
@@ -34,6 +34,7 @@ module tb_chain;
                     else if (key == "out") odir = val;
                     else if (key == "sp") r = $sscanf(val, "%d", sp);
                     else if (key == "maxfr") r = $sscanf(val, "%d", maxfr);   // stop after maxfr demapped frames (0 = run all)
+                    else if (key == "soft") r = $sscanf(val, "%d", soft_md);     // rev 5: soft_en of ofdm_qpsk_demap
                 end
             end
             $fclose(fa);
@@ -61,7 +62,7 @@ module tb_chain;
     // ---------------- DUT ----------------
     reg  [31:0] aud_d = 0; reg [2:0] aud_id = 0; reg aud_v = 0; wire aud_r;
     wire [31:0] w_d; wire w_l, w_v; wire [15:0] sfr, cfop, dfr, drop; wire [5:0] fev;
-    chain_top dut (.aclk(clk), .aresetn(rstn),
+    chain_top dut (.aclk(clk), .aresetn(rstn), .soft_en(soft_md != 0),
         .s_axis_aud_tdata(aud_d), .s_axis_aud_tid(aud_id), .s_axis_aud_tvalid(aud_v), .s_axis_aud_tready(aud_r),
         .m_axis_bits_tdata(w_d), .m_axis_bits_tlast(w_l), .m_axis_bits_tvalid(w_v), .m_axis_bits_tready(1'b1),
         .sync_frames(sfr), .cfo_phase(cfop), .demap_frames(dfr), .i2s_drop_cnt(drop), .fft_events(fev));
@@ -176,7 +177,8 @@ module tb_chain;
     task finish_test; integer fs; begin
         fs = $fopen({odir, "/summary.txt"}, "w");
         $fwrite(fs, "sample_period %0d\nadc_samples %0d\nbb_samples %0d\nsync_frames %0d\ndemap_frames %0d\nwords %0d\n",
-                sp, nadc, nbb, sfr, dfr, nw);
+                sp, nadc, nbb, sfr, dfr ^ {soft_md != 0, 15'd0}, nw);   // demap frame_cnt bit 15 is inverted while soft_en = 1
+        $fwrite(fs, "soft %0d\ndemap_frames_raw %0d\n", soft_md, dfr);
         $fwrite(fs, "i2s_drop_cnt %0d\nfft_tlast_unexpected %0d\nfft_tlast_missing %0d\nfft_halt_cycles %0d\nrot_out %0d\nfft_out %0d\nsim_end_ns %0d\n",
                 drop, ev_unexp, ev_miss, ev_halt, nrot, nfft, $time / 1000);
         $fclose(fs);

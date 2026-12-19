@@ -44,7 +44,7 @@ sim/vivado/
 | `tb_i2s_ch_sel` | sin 24 bit hai kênh dạng AXIS của I2S Receiver (L 1,5 kHz 0,70 FS; R 2,2 kHz 0,20 FS), quét `gain_shift` 0..6 cho L rồi cho R, đoạn bão hòa, đổi `ch_sel`, đoạn TREADY = 0 | mọi mẫu ra = clamp(⌊s·2^g/256⌋); số mẫu bão hòa > 0; `drop_cnt` = 4 |
 | `tb_sync_sc` | băng gốc 8 kHz của `gen_vectors.py` (seed 1, 30 dB, 40 ppm, 2 khung); CORDIC translate hành vi (như tb_rx); TREADY ngẫu nhiên độc lập cho kênh cart/phase | d1, d2, n0, cfo_phase từng khung (cho phép ±1) và **từng từ** cart/phase/TLAST so với `ref_model.sync_model` |
 | `tb_eq_ctrl` | đầu ra FFT từ mô hình Python (sync → quay CORDIC → FFT), 2 khung × 17 ký hiệu, TVALID có khe ngẫu nhiên, TREADY A/B ngẫu nhiên | Ĥ[0..63] và `sh` sau mỗi LTF, mọi toán hạng A (Y≫sh, tuser, tlast) và B (conj Ĥ≫sh) — bit-exact |
-| `tb_qpsk_demap` | Z = Y·conj(Ĥ) từ mô hình eq + cmpy (16×16 → 33 bit, giữ 24 bit cao) | mọi từ 32 bit + TLAST so với `ref_model.demap_model`; số lỗi bit so với khung đã phát |
+| `tb_qpsk_demap` | (1) `soft_en = 0`: Z = Y·conj(Ĥ) từ mô hình eq + cmpy (16×16 → 33 bit, giữ 24 bit cao); (2) rev 5, `soft_en = 1`: Z của 33 khung trong `sim/mc/results/soft_vectors.mat` (|bb| 6–338 LSB, gồm 45 và 15 LSB), `soft_en` đảo giữa khung; (3) đổi chế độ theo từng khung | (1) mọi từ 32 bit + TLAST so với `ref_model.demap_model`; số lỗi bit so với khung đã phát. (2) từng byte λ + TLAST so với `lam_nrmf_16` của file .mat (mô hình `sim/mc/soft_model.py`, SOFT_SH 16), dấu λ so với bit cứng. (3) từ cứng/mềm đúng theo chế độ chốt đầu khung. `frame_cnt` bit 15 đảo khi `soft_en = 1` |
 | `tb_axis_tap_pkt` | bộ đếm 32 bit, TVALID ngẫu nhiên; PKT_LEN = 4096 như phần cứng | TLAST đúng mỗi 4096 từ, gói chỉ bắt đầu khi `enable`, gói đang dở vẫn hoàn tất khi tắt `enable`, liên tục dữ liệu, `drop_cnt` khi bị nghẽn |
 
 Kết quả: `results/unit_results.txt`. Dạng sóng: `build/unit/<tb>.wdb`, VCD cửa sổ quan trọng:
@@ -108,7 +108,11 @@ giống hệt SP = 6. Đổi bằng
 Tùy chọn khác của `run_chain.tcl`: `frames <n>`, `cases c1_60dB_m500ppm,c3_25dB_p40ppm`,
 `wave 0|1` (trường hợp đầu chạy trên snapshot debug và ghi `build/chain/tb_chain_wave.wdb`),
 `jobs <n>` (số tiến trình xsim song song, mỗi tiến trình có bản sao snapshot riêng trong
-`build/chain/out/<case>`), `reuse 1` (bỏ qua tạo IP/biên dịch, dùng lại snapshot).
+`build/chain/out/<case>`), `reuse 1` (bỏ qua tạo IP/biên dịch, dùng lại snapshot),
+`soft 0|1|both` (rev 5, mặc định `both`: mỗi trường hợp chạy thêm một lượt `soft_en = 1` trong
+`build/chain/out/<case>_soft`; `py/check_soft_chain.py` so từng byte λ với `sim/mc/soft_model.py` trên Z
+bắt được, dấu λ với bit cứng của lượt `soft_en = 0`, Z hai lượt phải giống hệt →
+`results/chain_soft_results.txt`).
 
 ### Lưu ý về mô hình mô phỏng
 

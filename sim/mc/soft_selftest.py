@@ -26,6 +26,13 @@ OUT = os.path.join(HERE, 'results')
 
 
 def frames_for(chan, snr, scale, seed):
+    """scale: ADC scale factor, or 'L<n>' = scale chosen so that the baseband rms is ~n LSB"""
+    if isinstance(scale, str):
+        target = float(scale[1:])
+        ref = frames_for(chan, snr, 1.0, seed)
+        if not ref:
+            return []
+        return frames_for(chan, snr, target / ref[0][2], seed)
     rng = np.random.default_rng(seed)
     info = fec.make_info(rng.integers(0, 256, 109).astype(np.uint8))
     bits, fr, bb, tx = MC.build_tx(info, 0)
@@ -44,11 +51,13 @@ def frames_for(chan, snr, scale, seed):
 def main():
     t0 = time.time()
     lines = []
+    # last four: board levels used by tb_qpsk_demap (phase B): |bb| ~45 and ~15 LSB
     cases = [('awgn', 20, 1.0), ('4tap', 12, 1.0), ('awgn', 8, 2 ** -2), ('4tap', 15, 2 ** -3),
-             ('4tap', 10, 2 ** -3), ('awgn', 14, 2 ** -4), ('4tap', 6, 2 ** -5)]
+             ('4tap', 10, 2 ** -3), ('awgn', 14, 2 ** -4), ('4tap', 6, 2 ** -5),
+             ('awgn', 10, 'L45'), ('4tap', 12, 'L45'), ('awgn', 14, 'L15'), ('4tap', 10, 'L15')]
     SS = (8, 12, 16, 20)
     nbit = nfr = 0; fails = 0
-    vec = dict(Y=[], lam={}, ss=np.array(SS), modes=np.array(SM.MODES, dtype=object), bbrms=[])
+    vec = dict(Y=[], Z=[], lam={}, ss=np.array(SS), modes=np.array(SM.MODES, dtype=object), bbrms=[], case=[])
     for k, (chan, snr, sc) in enumerate(cases):
         for seed in range(3):
             for Y, bits, bbrms in frames_for(chan, snr, sc, 100 * k + seed):
@@ -58,6 +67,8 @@ def main():
                 hard_ref = R.bits_from_words([w for w, _ in hw]).astype(np.uint8)
                 nfr += 1; nbit += 1792
                 vec['Y'].append(np.array(Y)); vec['bbrms'].append(bbrms)
+                vec['Z'].append(np.array(z, dtype=np.int64))            # demap input (word48, tuser, tlast)
+                vec['case'].append(f'{chan} {snr} dB {sc if isinstance(sc, str) else "x%g" % sc}')
                 for mode in SM.MODES:
                     for ss in SS:
                         o = SM.demap_soft(z, ss, mode)
@@ -74,7 +85,8 @@ def main():
                         vec['lam'].setdefault(f'{mode}_{ss}', []).append(lam.astype(np.int8))
                 psh = [p for p, _, _ in SM.demap_soft(z, 16, 'sym')['info']]
                 m = [mm for _, mm, _ in SM.demap_soft(z, 16, 'sym')['info']]
-                lines.append(f'{chan:5s} {snr:3d} dB  ADC scale 2^{np.log2(sc):+.0f}  bb rms {bbrms:8.1f} LSB  '
+                scs = f'{sc:>5s}' if isinstance(sc, str) else f'2^{np.log2(sc):+.0f}'
+                lines.append(f'{chan:5s} {snr:3d} dB  ADC scale {scs}  bb rms {bbrms:8.1f} LSB  '
                              f'psh {min(psh)}..{max(psh)}  m {min(m)}..{max(m)}  raw BER {np.mean(hard_ref ^ bits):.3f}')
     head = [f'soft_model self test ({time.strftime("%Y-%m-%d %H:%M")}): {nfr} frames, {nbit} channel bits, '
             f'modes {SM.MODES}, SS {SS}',
@@ -82,7 +94,8 @@ def main():
     txt = '\n'.join(head + lines) + f'\n\n{time.time() - t0:.0f} s\n'
     open(os.path.join(OUT, 'soft_selftest.txt'), 'w').write(txt)
     print(txt)
-    m = dict(Y=np.stack(vec['Y']), ss=vec['ss'], modes=list(SM.MODES), bbrms=np.array(vec['bbrms']))
+    m = dict(Y=np.stack(vec['Y']), Z=np.stack(vec['Z']), ss=vec['ss'], modes=list(SM.MODES),
+             bbrms=np.array(vec['bbrms']), case=np.array(vec['case'], dtype=object))
     for k, v in vec['lam'].items():
         m['lam_' + k] = np.stack(v)
     sio.savemat(os.path.join(OUT, 'soft_vectors.mat'), m, do_compression=True)

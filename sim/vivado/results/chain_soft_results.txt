@@ -1,0 +1,57 @@
+Integrated XSim simulation, soft_en = 1 (ofdm_qpsk_demap rev 5, SOFT_SH 16, nrmf) -- results
+====================================================================================================
+
+### c1_60dB_m500ppm_soft : SNR 60 dB, -500 ppm, 2 frames
+  sim: soft 1, sync frames 2, demap frames 2 (frame_cnt raw 0x8002), words 896, i2s drop_cnt 0
+  words: 896 = 2 frames x 448, TLAST only on word 447 of each frame: ok
+  lambda vs sim/mc/soft_model.py on the captured Z: 0 / 896 words differ, 0 / 3584 bytes differ (model: 896 words; psh [4], m [16], sh [20])
+  |lambda| = 127 (saturated): 1536 / 3584
+  sign(lambda) vs hard bits of the soft_en = 0 run: 0 / 3584 differ (hard run 3584 bits)
+  Z at the demapper input, soft run vs hard run: 0 / 2048 differ
+  bit errors (sign of lambda) vs TX frames: [0, 0] / 1792 each
+
+### c2_30dB_p300ppm_soft : SNR 30 dB, 300 ppm, 2 frames
+  sim: soft 1, sync frames 2, demap frames 2 (frame_cnt raw 0x8002), words 896, i2s drop_cnt 0
+  words: 896 = 2 frames x 448, TLAST only on word 447 of each frame: ok
+  lambda vs sim/mc/soft_model.py on the captured Z: 0 / 896 words differ, 0 / 3584 bytes differ (model: 896 words; psh [4], m [16], sh [20])
+  |lambda| = 127 (saturated): 1472 / 3584
+  sign(lambda) vs hard bits of the soft_en = 0 run: 0 / 3584 differ (hard run 3584 bits)
+  Z at the demapper input, soft run vs hard run: 0 / 2048 differ
+  bit errors (sign of lambda) vs TX frames: [0, 0] / 1792 each
+
+### c3_25dB_p40ppm_soft : SNR 25 dB, 40 ppm, 2 frames
+  sim: soft 1, sync frames 2, demap frames 2 (frame_cnt raw 0x8002), words 896, i2s drop_cnt 0
+  words: 896 = 2 frames x 448, TLAST only on word 447 of each frame: ok
+  lambda vs sim/mc/soft_model.py on the captured Z: 0 / 896 words differ, 0 / 3584 bytes differ (model: 896 words; psh [4], m [16], sh [20])
+  |lambda| = 127 (saturated): 1301 / 3584
+  sign(lambda) vs hard bits of the soft_en = 0 run: 0 / 3584 differ (hard run 3584 bits)
+  Z at the demapper input, soft run vs hard run: 0 / 2048 differ
+  bit errors (sign of lambda) vs TX frames: [0, 0] / 1792 each
+
+### c4_20dB_p100ppm_soft : SNR 20 dB, 100 ppm, 2 frames
+  sim: soft 1, sync frames 2, demap frames 2 (frame_cnt raw 0x8002), words 896, i2s drop_cnt 0
+  words: 896 = 2 frames x 448, TLAST only on word 447 of each frame: ok
+  lambda vs sim/mc/soft_model.py on the captured Z: 0 / 896 words differ, 0 / 3584 bytes differ (model: 896 words; psh [4], m [16], sh [20])
+  |lambda| = 127 (saturated): 1492 / 3584
+  sign(lambda) vs hard bits of the soft_en = 0 run: 0 / 3584 differ (hard run 3584 bits)
+  Z at the demapper input, soft run vs hard run: 0 / 2048 differ
+  bit errors (sign of lambda) vs TX frames: [7, 2] / 1792 each
+
+### c5_15dB_p40ppm_soft : SNR 15 dB, 40 ppm, 2 frames
+  sim: soft 1, sync frames 2, demap frames 2 (frame_cnt raw 0x8002), words 896, i2s drop_cnt 0
+  words: 896 = 2 frames x 448, TLAST only on word 447 of each frame: ok
+  lambda vs sim/mc/soft_model.py on the captured Z: 0 / 896 words differ, 0 / 3584 bytes differ (model: 896 words; psh [3, 4], m [15, 16], sh [18, 19])
+  |lambda| = 127 (saturated): 1617 / 3584
+  sign(lambda) vs hard bits of the soft_en = 0 run: 0 / 3584 differ (hard run 3584 bits)
+  Z at the demapper input, soft run vs hard run: 0 / 2048 differ
+  bit errors (sign of lambda) vs TX frames: [52, 34] / 1792 each
+
+====================================================================================================
+SUMMARY soft_en = 1
+case                 frames   words!=model   bytes!=model     sign!=hard run   Z differ   bit errors
+c1_60dB_m500ppm           2              0              0                  0          0       [0, 0]
+c2_30dB_p300ppm           2              0              0                  0          0       [0, 0]
+c3_25dB_p40ppm            2              0              0                  0          0       [0, 0]
+c4_20dB_p100ppm           2              0              0                  0          0       [7, 2]
+c5_15dB_p40ppm            2              0              0                  0          0     [52, 34]
+RESULT check_soft_chain: PASS

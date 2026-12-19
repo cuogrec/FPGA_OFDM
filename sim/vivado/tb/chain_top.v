@@ -27,6 +27,7 @@ module chain_top #(
 )(
     input  wire        aclk,
     input  wire        aresetn,
+    input  wire        soft_en,       // gpio_cfg ch1 bit 7 (rev 5): 0 hard bits, 1 soft 8-bit lambda
     // from the I2S Receiver (m_axis_aud)
     input  wire [31:0] s_axis_aud_tdata,
     input  wire [2:0]  s_axis_aud_tid,
@@ -140,7 +141,7 @@ module chain_top #(
         .m_axis_dout_tlast(z_tlast), .m_axis_dout_tdata(z_tdata));
 
     // ---------------- demap ----------------
-    ofdm_qpsk_demap u_demap (.aclk(aclk), .aresetn(aresetn),
+    ofdm_qpsk_demap u_demap (.aclk(aclk), .aresetn(aresetn), .soft_en(soft_en),
         .s_axis_tdata(z_tdata), .s_axis_tuser(z_tuser), .s_axis_tlast(z_tlast), .s_axis_tvalid(z_tvalid),
         .s_axis_tready(z_tready),
         .m_axis_tdata(m_axis_bits_tdata), .m_axis_tlast(m_axis_bits_tlast), .m_axis_tvalid(m_axis_bits_tvalid),

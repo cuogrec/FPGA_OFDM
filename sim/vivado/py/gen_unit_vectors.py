@@ -73,4 +73,52 @@ for fi in range(len(words) // nfw):
     b = R.bits_from_words([w for w, _ in words[fi * nfw:(fi + 1) * nfw]])
     errs = [int(np.sum(b != r)) for r in bits_ref]
     print("demap model frame %d: bit errors vs TX frames %s" % (fi, errs))
+
+# ---- soft output of ofdm_qpsk_demap (rev 5, soft_en = 1) -------------------------------
+# Z and the expected lambda bytes come from sim/mc/results/soft_vectors.mat (sim/mc/soft_selftest.py,
+# bit-exact model sim/mc/soft_model.py, mode 'nrmf', SOFT_SH = 16), not from a model run here.
+import scipy.io as sio
+SOFT_SH = 16
+mat = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'mc', 'results', 'soft_vectors.mat')
+V = sio.loadmat(mat)
+Zs = V['Z']                                     # (nfr, 1024, 3): word48, tuser, tlast
+lam = V['lam_nrmf_%d' % SOFT_SH].astype(int)    # (nfr, 1792)
+bbrms = V['bbrms'].ravel()
+nsf = Zs.shape[0]
+
+
+def soft_words(l):
+    ws = []
+    for k in range(0, 1792, 4):
+        ws.append((sum((int(v) & 0xFF) << (8 * j) for j, v in enumerate(l[k:k + 4])), int(k == 1788)))
+    return ws
+
+
+hard_w = []
+with open(os.path.join(out, 'soft_in.hex'), 'w') as fz, open(os.path.join(out, 'soft_exp.hex'), 'w') as fe, \
+        open(os.path.join(out, 'soft_hard.hex'), 'w') as fh_, open(os.path.join(out, 'soft_lvl.txt'), 'w') as fl:
+    for k in range(nsf):
+        z = [(int(w), int(tu), int(tl)) for w, tu, tl in Zs[k]]
+        for w, tu, tl in z:
+            fz.write("%015x\n" % ((tl << 56) | (tu << 48) | w))
+        hw = R.demap_model(z)
+        assert len(hw) == 56
+        hard_w.append(hw)
+        for w, tl in hw:
+            fh_.write("%09x\n" % ((tl << 32) | w))
+        sw = soft_words(lam[k])
+        for w, tl in sw:
+            fe.write("%09x\n" % ((tl << 32) | w))
+        hb = R.bits_from_words([w for w, _ in hw])
+        assert np.array_equal(hb, (lam[k] < 0).astype(int)), "soft_vectors.mat: sign(lam) != hard bits, frame %d" % k
+        fl.write("%d\n" % int(round(bbrms[k])))
+# switching test: frames 0..7 again with soft_en per frame (0 = hard words expected)
+SW_MODES = [0, 1, 1, 0, 1, 0, 0, 1]
+with open(os.path.join(out, 'soft_sw_mode.txt'), 'w') as fm, open(os.path.join(out, 'soft_sw_exp.hex'), 'w') as fe:
+    for k, md in enumerate(SW_MODES):
+        fm.write("%d\n" % md)
+        for w, tl in (soft_words(lam[k]) if md else hard_w[k]):
+            fe.write("%09x\n" % ((tl << 32) | w))
+print("soft vectors: %d frames from %s (nrmf, SOFT_SH %d), |bb| rms %s LSB; switching test modes %s" %
+      (nsf, os.path.normpath(mat), SOFT_SH, sorted(set(int(round(b)) for b in bbrms)), SW_MODES))
 print("files written to", os.path.abspath(out))

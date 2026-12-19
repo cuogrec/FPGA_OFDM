@@ -13,6 +13,9 @@
 #                   + wcfg/tb_chain.wcfg (default 1)
 #     jobs <n>      max parallel xsim processes (default 6)
 #     reuse 1       reuse the compiled snapshots of the previous run (skip IP/compile)
+#     soft 0|1|both soft_en of ofdm_qpsk_demap (rev 5). both (default): every case runs twice,
+#                   hard in build/chain/out/<case>, soft in build/chain/out/<case>_soft;
+#                   py/check_soft_chain.py -> results/chain_soft_results.txt
 #
 #  Steps: 1) python: ADC vectors per case (sim/gen_vectors.py, unchanged)
 #         2) project build/chain/proj: IP cores created with the CONFIG values parsed
@@ -27,7 +30,7 @@ source [file join $::SV_HERE ip_from_bd.tcl]
 set t_start [clock seconds]
 
 # ---- options ----------------------------------------------------------------
-array set OPT {sp 6 frames 2 cases all wave 1 jobs 6 reuse 0}
+array set OPT {sp 6 frames 2 cases all wave 1 jobs 6 reuse 0 soft both}
 if {[info exists argv]} {          # cmd.exe drops the "=" of -tclargs -> accept both forms
     set av [string map {= " "} [join $argv " "]]
     foreach {k v} $av { if {[info exists OPT($k)]} { set OPT($k) $v } else { puts "WARNING: unknown option $k" } }
@@ -131,13 +134,13 @@ if {!$OPT(reuse) || ![file exists [file join $XDIR xsim.dir tb_chain_fast]]} {
 } else { sv_log $log "reuse: compiled snapshots in $XDIR" }
 
 # ---- 4. simulate: one xsim process per case, in parallel --------------------------------
-proc launch_run {name snap vd od sp maxfr wdb wcfg} {
+proc launch_run {name snap vd od sp maxfr wdb wcfg {soft 0}} {
     global XDIR
     file mkdir $od
     foreach f [glob -nocomplain -directory $XDIR *.mif *.coe] { file copy -force $f $od }
     foreach f {done.txt summary.txt words_out.txt} { file delete -force [file join $od $f] }
     set fh [open [file join $od tb_chain_args.txt] w]
-    puts $fh "vec $vd\nout $od\nsp $sp\nmaxfr $maxfr"; close $fh
+    puts $fh "vec $vd\nout $od\nsp $sp\nmaxfr $maxfr\nsoft $soft"; close $fh
     set fh [open [file join $od run.tcl] w]
     if {$wdb ne ""} {
         foreach s {/tb_chain/* /tb_chain/dut/* /tb_chain/dut/u_sync/* /tb_chain/dut/u_eq/* /tb_chain/dut/u_demap/* /tb_chain/dut/u_chsel/*} {
@@ -178,22 +181,29 @@ proc pid_alive {pid} {
 
 set runs {}
 set first 1
+set do_hard [expr {$OPT(soft) ne "1"}]
+set do_soft [expr {$OPT(soft) ne "0"}]
 foreach c $CASES {
     set name [lindex $c 0]
-    if {$OPT(wave) && $first} {
-        lappend runs [list $name tb_chain_behav [file join $BDIR vec $name] [file join $BDIR out $name] 0                           [file join $BDIR tb_chain_wave.wdb] [file join $WDIR tb_chain.wcfg]]
-    } else {
-        lappend runs [list $name tb_chain_fast [file join $BDIR vec $name] [file join $BDIR out $name] 0 "" ""]
+    if {$do_hard} {
+        if {$OPT(wave) && $first} {
+            lappend runs [list $name tb_chain_behav [file join $BDIR vec $name] [file join $BDIR out $name] 0                           [file join $BDIR tb_chain_wave.wdb] [file join $WDIR tb_chain.wcfg] 0]
+        } else {
+            lappend runs [list $name tb_chain_fast [file join $BDIR vec $name] [file join $BDIR out $name] 0 "" "" 0]
+        }
+        set first 0
     }
-    set first 0
+    if {$do_soft} {
+        lappend runs [list ${name}_soft tb_chain_fast [file join $BDIR vec $name] [file join $BDIR out ${name}_soft] 0 "" "" 1]
+    }
 }
 set t_sim [clock seconds]
 set pending $runs; set active {}; set finished {}
 while {[llength $pending] || [llength $active]} {
     while {[llength $pending] && [llength $active] < $OPT(jobs)} {
-        lassign [lindex $pending 0] name snap vd od maxfr wdb wcfg
+        lassign [lindex $pending 0] name snap vd od maxfr wdb wcfg soft
         set pending [lrange $pending 1 end]
-        set pid [launch_run $name $snap $vd $od $OPT(sp) $maxfr $wdb $wcfg]
+        set pid [launch_run $name $snap $vd $od $OPT(sp) $maxfr $wdb $wcfg $soft]
         lappend active [list $name $pid $od [clock seconds]]
         sv_log $log "  started $name ($snap, pid $pid)"
     }
@@ -222,9 +232,16 @@ sv_log $log "simulation (parallel, jobs=$OPT(jobs)): [sv_mmss [expr {[clock seco
 # ---- 5. check -------------------------------------------------------------------------
 set names {}
 foreach c $CASES { lappend names [lindex $c 0] }
-lassign [sv_py $BDIR check_vivado.py [concat [list $BDIR [file join $RDIR chain_results.txt] [file join $PDIR ip fir_dec fir_dec.mif]] $names]] rc out
-sv_log $log $out
-if {$rc} { sv_log $log "ERROR: check_vivado.py failed" }
+if {$do_hard} {
+    lassign [sv_py $BDIR check_vivado.py [concat [list $BDIR [file join $RDIR chain_results.txt] [file join $PDIR ip fir_dec fir_dec.mif]] $names]] rc out
+    sv_log $log $out
+    if {$rc} { sv_log $log "ERROR: check_vivado.py failed" }
+}
+if {$do_soft} {
+    lassign [sv_py $BDIR check_soft_chain.py [concat [list $BDIR [file join $RDIR chain_soft_results.txt] $do_hard] $names]] rc out
+    sv_log $log $out
+    if {$rc} { sv_log $log "ERROR: check_soft_chain.py failed" }
+}
 
 # GUI helper: args file in the xsim directory (case 1, first frame) for "xsim tb_chain_behav -gui"
 set fh [open [file join $XDIR tb_chain_args.txt] w]

@@ -1,4 +1,4 @@
-XSim unit testbenches  (2026-12-01 15:14:31, Vivado 2024.2)
+XSim unit testbenches  (2026-12-19 12:22:08, Vivado 2024.2)
 python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
 
 == vectors: seed 1, SNR 30 dB, 40 ppm, 2 frames (sim/gen_vectors.py) ==
@@ -8,6 +8,7 @@ python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
    eq: 2 LTF, sh=[0, 0], 2048 A/B words
    demap model frame 0: bit errors vs TX frames [0, 909]
    demap model frame 1: bit errors vs TX frames [909, 0]
+   soft vectors: 33 frames from C:\Users\npcuo\Documents\ofdm33\sim\mc\results\soft_vectors.mat (nrmf, SOFT_SH 16), |bb| rms [6, 15, 17, 18, 19, 30, 32, 33, 34, 37, 38, 45, 49, 55, 58, 256, 257, 277, 325, 333, 338] LSB; switching test modes [0, 1, 1, 0, 1, 0, 0, 1]
 
 == tb_i2s_ch_sel ==
    t=64145000  ch=L gain=0 done (outputs 160, saturated 0, errors 0)
@@ -30,7 +31,7 @@ python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
    wdb : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_i2s_ch_sel.wdb
    wcfg: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_i2s_ch_sel.wcfg
    vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_i2s_ch_sel_sat.vcd  (372 kB)
-   time: 0 min 06 s
+   time: 0 min 07 s
 
 == tb_sync_sc ==
    VCD on  at t=652995000 (sample 544)
@@ -63,14 +64,60 @@ python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
 == tb_qpsk_demap ==
    t=33485000 frame 0 done: 56 words, bit errors vs TX = 0 / 1792
    t=67025000 frame 1 done: 56 words, bit errors vs TX = 0 / 1792
-   words 112 (exp 112) mismatches 0, frame_cnt 2
+   soft frame 0 (|bb| 325 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 1792
+   soft frame 1 (|bb| 333 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 1792
+   soft frame 2 (|bb| 338 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 1792
+   soft frame 3 (|bb| 277 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 385
+   soft frame 4 (|bb| 257 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 776
+   soft frame 5 (|bb| 256 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 776
+   soft frame 6 (|bb| 55 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 1311
+   soft frame 7 (|bb| 49 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 1085
+   soft frame 8 (|bb| 58 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 1408
+   soft frame 9 (|bb| 34 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 476
+   soft frame 10 (|bb| 37 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 542
+   soft frame 11 (|bb| 38 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 593
+   soft frame 12 (|bb| 30 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 662
+   soft frame 13 (|bb| 32 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 146
+   soft frame 14 (|bb| 33 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 803
+   soft frame 15 (|bb| 17 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 1546
+   soft frame 16 (|bb| 18 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 1668
+   soft frame 17 (|bb| 19 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 1746
+   soft frame 18 (|bb| 6 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 606
+   soft frame 19 (|bb| 6 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 757
+   soft frame 20 (|bb| 6 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 666
+   soft frame 21 (|bb| 45 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 880
+   soft frame 22 (|bb| 45 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 760
+   soft frame 23 (|bb| 45 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 861
+   soft frame 24 (|bb| 45 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 810
+   soft frame 25 (|bb| 45 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 185
+   soft frame 26 (|bb| 45 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 785
+   soft frame 27 (|bb| 15 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 980
+   soft frame 28 (|bb| 15 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 1757
+   soft frame 29 (|bb| 15 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 708
+   soft frame 30 (|bb| 15 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 655
+   soft frame 31 (|bb| 15 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 642
+   soft frame 32 (|bb| 15 LSB): 448 words, byte mismatches 0 / 1792, sign != hard bit 0, saturated 720
+   soft switch frame 0 soft_en=0: word mismatches 0
+   soft switch frame 1 soft_en=1: word mismatches 0
+   soft switch frame 2 soft_en=1: word mismatches 0
+   soft switch frame 3 soft_en=0: word mismatches 0
+   soft switch frame 4 soft_en=1: word mismatches 0
+   soft switch frame 5 soft_en=0: word mismatches 0
+   soft switch frame 6 soft_en=0: word mismatches 0
+   soft switch frame 7 soft_en=1: word mismatches 0
+   frame_cnt soft_en=0: 43 (frames sent 43)
+   frame_cnt soft_en=1: 0x802b (expected 0x802b)
+   words 112 (exp 112) mismatches 0, frame_cnt 43
    bit errors vs transmitted frames: 0
+   soft words 14784 (exp 14784), frames 33, byte mismatches 0, TLAST errors 0, sign != hard 0
+   soft switch words 2016 (exp 2016), frames 8, word mismatches 0
+   frame_cnt / soft_en bit 15 probe:    ok
    WAVE_CFG: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_qpsk_demap.wcfg (30 signals, 0 missing, 4 analog)
    RESULT tb_qpsk_demap: PASS
    wdb : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_qpsk_demap.wdb
    wcfg: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_qpsk_demap.wcfg
-   vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_qpsk_demap_sym.vcd  (124 kB)
-   time: 0 min 05 s
+   vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_qpsk_demap_sym.vcd  (128 kB)
+   time: 0 min 07 s
 
 == tb_axis_tap_pkt ==
    t=112065000 packet 1 complete (TLAST), drop_cnt=0
@@ -84,7 +131,7 @@ python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
    wdb : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_axis_tap_pkt.wdb
    wcfg: C:/Users/npcuo/Documents/ofdm33/sim/vivado/wcfg/tb_axis_tap_pkt.wcfg
    vcd : C:/Users/npcuo/Documents/ofdm33/sim/vivado/build/unit/tb_axis_tap_pkt_tlast.vcd  (32 kB)
-   time: 0 min 05 s
+   time: 0 min 06 s
 
 == SUMMARY ==
    tb_i2s_ch_sel      PASS 
@@ -92,7 +139,7 @@ python: C:/Xilinx2/Vivado/2024.2/tps/win64/python-3.8.3/python.exe
    tb_eq_ctrl         PASS 
    tb_qpsk_demap      PASS 
    tb_axis_tap_pkt    PASS 
-   total time 0 min 33 s
+   total time 0 min 37 s
 
 Open a waveform (from C:\Users\npcuo\Documents\ofdm33\sim\vivado\build\unit):
    xsim <tb> -gui -view ../../wcfg/<tb>.wcfg     (re-simulates the snapshot)

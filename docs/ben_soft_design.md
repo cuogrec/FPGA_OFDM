@@ -56,8 +56,11 @@ Mô phỏng S0/R2s của giai đoạn 1 dùng đúng giá trị D = Z·C* làm g
 **Giá trị.** Mỗi bit kênh được gán:
 
 ```
-λ = sat8( dre >>> sh ),   sh = psh + SOFT_SH
+λ = sat8( dre >>> sh ),   sh = psh + SOFT_SH          (bản thiết kế 08/12)
 ```
+
+> **Sau pha A (19/12/2026), RTL rev 5 dùng công thức 'nrmf'** – xem mục 1.3 "Ổn định thang đo":
+> `sh = clamp(2·m_f − psh + SOFT_SH − 24, 0, 47)`, `SOFT_SH = 16` là parameter Verilog.
 
 - `sat8` bão hòa về [−127, +127] (bỏ −128 để đối xứng).
 - `SOFT_SH` là hằng số dịch thêm, cấu hình được (mục 1.4).
@@ -102,9 +105,21 @@ word = { λQ(f2), λI(f2), λQ(f1), λI(f1) }      byte 0 = λI của sóng mang
 
 **Ổn định thang đo trong khung:**
 
-- `psh` hiện tính lại ở mỗi symbol (`S_NEXT`). Nếu |pilot max| vượt ngưỡng lũy thừa 2 giữa hai symbol, thang của λ nhảy 2 lần (6 dB). Viterbi mềm chịu được, nhưng mô phỏng không có hiện tượng này.
-- **Đề xuất:** ở chế độ mềm, chốt `psh` từ symbol dữ liệu đầu tiên của khung cho cả 16 symbol, dùng một thanh ghi `psh_frame` cập nhật khi `last_sym` của khung trước đã qua.
+- `psh` hiện tính lại ở mỗi symbol (`S_NEXT`). Nếu |pilot max| vượt ngưỡng lũy thừa 2 giữa hai symbol, thang của λ nhảy **4 lần (12 dB)** chứ không phải 2 lần: Z giữ nguyên nhưng C = nội suy của (Z pilot >>> psh) cũng nhỏ đi 2 lần, nên d = Z·C* nhỏ đi 2 lần, cộng thêm `>>> psh` trong `sh` là 4 lần. (Bản 08/12 ghi nhầm 2 lần / 6 dB.)
+- Đề xuất ban đầu: chốt `psh` từ symbol dữ liệu đầu tiên (`psh_frame`).
+- **Vấn đề phát hiện ở pha A:** ở mức tín hiệu thật trên board (|bb| 15–60 LSB, eq_ctrl `sh` = 0) |pilot Z| < 2^13 nên `psh` luôn = 0 (m = msb(pmax) = 6–11). Khi đó d tỉ lệ mức⁴ và `sh = psh + SOFT_SH` cố định chỉ hợp với một mức: SOFT_SH tối ưu cho 45 LSB đem dùng ở 15 LSB làm R2 kém float 1,5 dB và S0 không giải được (`matlab/ben_results/soft/README.md`).
+- **Công thức dùng trong RTL rev 5 ('nrmf'):**
+  ```
+  sh = clamp(2·m_f − psh + SOFT_SH − 24, 0, 47),   SOFT_SH = 16 (parameter)
+  m_f = msb(max |Z pilot|) chốt ở symbol dữ liệu đầu tiên của khung
+  ```
+  - `2·m_f` chuẩn hóa d theo pmax² (d ∝ |Z|·|C| ∝ pmax² khi psh = 0), nên thang λ không phụ thuộc mức tín hiệu; `− psh` bù phần C đã bị dịch, nên thang không nhảy khi `psh` đổi giữa các symbol.
+  - Khi m ≥ 12 (psh = m − 12, mức cao như `sim/mc`) công thức trùng `2·psh_f − psh + SOFT_SH`, tức đúng ý `psh_frame` của bản thiết kế.
+  - C vẫn tính bằng `psh` theo symbol như cũ, nên bit cứng (dấu của d) không đổi trong mọi trường hợp.
+  - Mô hình bit-exact: `sim/mc/soft_model.py` (`demap_soft(z, 16, 'nrmf')`), MATLAB `matlab/ofdm_soft_q.m`.
+- Chế độ (cứng/mềm) cũng chốt ở symbol dữ liệu đầu của khung: đổi `soft_en` giữa khung chỉ có hiệu lực từ khung sau.
 - Ở chế độ cứng, giữ nguyên cách tính cũ. Chỉ dấu của dre được dùng, nên thang đo không ảnh hưởng.
+- **Hiện thực (rev 5):** ở chế độ mềm `S_D` chỉ ghi `dre`/`dim` vào thanh ghi 41 bit, trạng thái mới `S_S` dịch + bão hòa + đóng gói ở chu kỳ sau. Đường cứng giữ nguyên từng chu kỳ (khi `soft_en = 0` đầu ra và thời điểm giống hệt rev 4).
 
 **Tài nguyên:**
 
@@ -140,6 +155,8 @@ word = { λQ(f2), λI(f2), λQ(f1), λI(f1) }      byte 0 = λI của sóng mang
 - **`SOFT_SH` (4 bit)**: không còn bit trống trong kênh 1. Lựa chọn:
   - **(a)** dùng 4 bit cao của `gpio_cfg` kênh 2, hiện là `rmin` 32 bit. rmin thực tế ≤ 2^24 (lớn nhất từng dùng là 50000–500000), nên bit 28–31 còn trống. **Đề xuất (a).**
   - **(b)** hằng số trong RTL, xác định bằng mô phỏng (mục 1.7). Đây là phương án dự phòng nếu không muốn đụng `rmin`.
+  - **Đã chọn (b)** sau pha A: `parameter SOFT_SH = 16` trong `ofdm_qpsk_demap`. Lý do không dùng (a): app cho rmin tới 0xFFFFFFFF (AGC ×4 mỗi bước) và `runs.csv` có lần chạy với rmin = 2^30, nên `rmin[31:28]` không chắc còn trống. rmin giữ đủ 32 bit.
+- **Báo phiên bản (rev 5):** gpio_stat kênh 2 bit 15 (bit cao của số khung demap) bị đảo khi `soft_en = 1`. App mới ghi bit 7 = 0 rồi 1 và so hai lần đọc: chỉ bit 15 khác ⇒ PL có đường mềm. Với `soft_en = 0` thanh ghi như rev 4, app 3.9 không thấy khác biệt. Kiểm qua `got` (224/1792 byte) vẫn là lớp dự phòng.
 - **Tương thích:**
   - App cũ ghi bit 7 = 0 và `rmin` < 2^28, nên bitstream mới vẫn xuất bit cứng như cũ.
   - App mới mà gặp bitstream cũ: đọc `I2S_VER` hoặc một thanh ghi phiên bản. Nếu PL không có `soft_en`, DMA trả 224 byte thay vì 1792; app phát hiện qua `got` và tự về chế độ cứng.
