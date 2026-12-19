@@ -1,0 +1,45 @@
+[lamstats ho_var lsb 15] SNR 6: 60 khung, m 7.0, psh 0.0 (9 s)
+[lamstats ho_var lsb 15] SNR 8: 60 khung, m 7.1, psh 0.0 (16 s)
+[lamstats ho_var lsb 15] SNR 10: 60 khung, m 7.3, psh 0.0 (23 s)
+[lamstats ho_var lsb 15] SNR 12: 60 khung, m 7.4, psh 0.0 (29 s)
+[lamstats ho_var lsb 15] SNR 14: 60 khung, m 7.5, psh 0.0 (36 s)
+[lamstats ho_var lsb 15] SNR 16: 60 khung, m 7.4, psh 0.0 (42 s)
+[lamstats ho_var lsb 45] SNR 6: 60 khung, m 10.2, psh 0.0 (47 s)
+[lamstats ho_var lsb 45] SNR 8: 60 khung, m 10.3, psh 0.0 (54 s)
+[lamstats ho_var lsb 45] SNR 10: 60 khung, m 10.5, psh 0.0 (61 s)
+[lamstats ho_var lsb 45] SNR 12: 60 khung, m 10.5, psh 0.0 (67 s)
+[lamstats ho_var lsb 45] SNR 14: 60 khung, m 10.6, psh 0.0 (73 s)
+[lamstats ho_var lsb 45] SNR 16: 60 khung, m 10.6, psh 0.0 (80 s)
+[lamstats ho_var lsb 135] SNR 6: 60 khung, m 13.4, psh 1.4 (86 s)
+[lamstats ho_var lsb 135] SNR 8: 60 khung, m 13.6, psh 1.6 (92 s)
+[lamstats ho_var lsb 135] SNR 10: 60 khung, m 13.6, psh 1.6 (98 s)
+[lamstats ho_var lsb 135] SNR 12: 60 khung, m 13.8, psh 1.8 (104 s)
+[lamstats ho_var lsb 135] SNR 14: 60 khung, m 13.8, psh 1.8 (110 s)
+[lamstats ho_var lsb 135] SNR 16: 60 khung, m 13.9, psh 1.9 (115 s)
+
+ans = 
+
+  1x1224 struct array with fields:
+
+    channel
+    level
+    snr
+    mode
+    ss
+    nfr
+    sat
+    med
+    p10
+    small
+    clamp
+    eqsh
+    psh
+    m
+
+med_abs,p10_abs,frac_le1,clamp_frac,eq_sh,psh,m\n');
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error in ben_sim (line 49)
+            R = lamstats(outd, here);
+                ^^^^^^^^^^^^^^^^^^^^
+} 
+ERROR: MATLAB error Exit Status: 0x00000001

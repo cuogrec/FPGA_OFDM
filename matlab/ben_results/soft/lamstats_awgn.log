@@ -1,0 +1,38 @@
+[lamstats awgn lsb 15] SNR 6: 60 khung, m 6.6, psh 0.0 (9 s)
+[lamstats awgn lsb 15] SNR 8: 60 khung, m 6.7, psh 0.0 (15 s)
+[lamstats awgn lsb 15] SNR 10: 60 khung, m 6.6, psh 0.0 (21 s)
+[lamstats awgn lsb 15] SNR 12: 60 khung, m 6.7, psh 0.0 (26 s)
+[lamstats awgn lsb 15] SNR 14: 60 khung, m 6.7, psh 0.0 (32 s)
+[lamstats awgn lsb 15] SNR 16: 60 khung, m 6.6, psh 0.0 (37 s)
+[lamstats awgn lsb 45] SNR 6: 60 khung, m 9.8, psh 0.0 (43 s)
+[lamstats awgn lsb 45] SNR 8: 60 khung, m 9.8, psh 0.0 (48 s)
+[lamstats awgn lsb 45] SNR 10: 60 khung, m 9.9, psh 0.0 (54 s)
+[lamstats awgn lsb 45] SNR 12: 60 khung, m 9.9, psh 0.0 (59 s)
+[lamstats awgn lsb 45] SNR 14: 60 khung, m 10.0, psh 0.0 (65 s)
+[lamstats awgn lsb 45] SNR 16: 60 khung, m 10.0, psh 0.0 (71 s)
+[lamstats awgn lsb 135] SNR 6: 60 khung, m 12.9, psh 0.9 (76 s)
+[lamstats awgn lsb 135] SNR 8: 60 khung, m 13.0, psh 1.0 (82 s)
+[lamstats awgn lsb 135] SNR 10: 60 khung, m 13.0, psh 1.0 (87 s)
+[lamstats awgn lsb 135] SNR 12: 60 khung, m 13.0, psh 1.0 (92 s)
+[lamstats awgn lsb 135] SNR 14: 60 khung, m 13.0, psh 1.0 (98 s)
+[lamstats awgn lsb 135] SNR 16: 60 khung, m 13.0, psh 1.0 (104 s)
+
+ans = 
+
+  1x1224 struct array with fields:
+
+    channel
+    level
+    snr
+    mode
+    ss
+    nfr
+    sat
+    med
+    p10
+    small
+    clamp
+    eqsh
+    psh
+    m
+

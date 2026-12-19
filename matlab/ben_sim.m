@@ -26,6 +26,16 @@ function R = ben_sim(opt, outd)
 %   opt.sync = 'real' (Schmidl-Cox cua ofdm_rx_ref, mat khung = loi) | 'genie' (biet n0, CFO: chi so giai ma).
 %
 %   Chi dung ham loi MATLAB; bo thu = ofdm_rx_ref (tuy chon nltf / h_smooth / n0 them cho ben_sim).
+%
+%   Gia tri mem 8 bit nhu PL (giai doan 3, docs/CLAUDE_TASK_SOFT.md pha A; them vao opt.schemes):
+%     S0q / R2sq    S0 / R2s voi lambda = ofdm_soft_q(Y nguyen, opt.soft_sh, opt.soft_mode) -- bit-exact
+%                   eq_ctrl -> cmpy -> demap tu dau ra FFT nguyen (FFT/CORDIC xap xi nhu sim/mc)
+%     S0qf / R2sqf  nhu tren, bien the chot theo khung ('nrm' -> 'nrmf', 'sym' -> 'frame')
+%     S0qd / R2sqd  dung cong thuc thiet ke 1.2 nguyen van ('sym', SOFT_SH = opt.soft_sh_d)
+%     R2sqk<k>      R2sq + kep |lambda| <= k * trung vi |lambda| cua khung (tren A53), vd R2sqk4
+%   opt.impulse = [nmin nmax ms_min ms_max db_min db_max]: nhieu xung Gauss phuc (so xung / khung,
+%     do dai ms, cong suat dB tren nen nhieu) cong vao bang goc truoc luong tu; opt.tag them vao ten file.
+%   ben_sim('lamstats', opt): phan bo |lambda| / ti le bao hoa theo kenh, SNR, mode, SOFT_SH (pha A muc 2).
 if nargin < 1, opt = struct(); end
 here = fileparts(mfilename('fullpath'));
 if ischar(opt)
@@ -34,13 +44,23 @@ if ischar(opt)
             if nargin < 2, outd = fullfile(here, 'ben_results'); end
             R = report(outd);
         case 'check',  R = selfcheck();
+        case 'lamstats'
+            if nargin < 2, outd = struct(); end
+            R = lamstats(outd, here);
+        case 'dumps'
+            if nargin < 2, outd = struct(); end
+            R = dumps(outd, here);
+        case 'softreport'
+            if nargin < 2, outd = fullfile(here, 'ben_results', 'soft'); end
+            R = soft_report(outd);
     end
     return;
 end
 d = struct('channels', {{'awgn', '4tap', 'ho', 'be', 'be_rand', 'ho_var'}}, 'snr', -2:25, ...
            'nfr', 200, 'nfr_min', 50, 'nfr_max', 600, 'schemes', {{'B0', 'B1', 'S0', 'E1', 'E2', 'R2h', 'R2s', 'C3'}}, ...
            'sync', 'real', 'seed', 1, 'out', fullfile(here, 'ben_results'), 'h_smooth', 5, 'clip_db', 7, ...
-           'ppm', 40, 'cfo_max', 1, 'lsb_rms', 45, 'peak_q', 0.99, 'r2map', 'spread', 'save', true, 'verbose', true);
+           'ppm', 40, 'cfo_max', 1, 'lsb_rms', 45, 'peak_q', 0.99, 'r2map', 'spread', 'save', true, 'verbose', true, ...
+           'soft_mode', 'nrm', 'soft_sh', 18, 'soft_sh_d', 16, 'soft_lim', 127, 'impulse', [], 'tag', '');
 f = fieldnames(d);
 for i = 1:numel(f), if ~isfield(opt, f{i}), opt.(f{i}) = d.(f{i}); end, end
 if ~exist(opt.out, 'dir'), mkdir(opt.out); end
@@ -55,7 +75,7 @@ for ic = 1:numel(opt.channels)
     r = run_channel(CH, P, K, opt);
     r.channel = chn;  r.desc = CH.desc;  r.opt = opt;
     if opt.save
-        save(fullfile(opt.out, sprintf('ben_%s_%s.mat', chn, opt.sync)), 'r', '-v7');
+        save(fullfile(opt.out, sprintf('ben_%s%s_%s.mat', chn, opt.tag, opt.sync)), 'r', '-v7');
     end
     R.(matlab.lang.makeValidName(chn)) = r;
 end
@@ -115,6 +135,9 @@ h = CH.draw();                                       % mot hien thuc kenh (dung 
 cfo = (2 * rand - 1) * opt.cfo_max;
 nmax = pre + post + 2880 + 160 + 200;
 w = (randn(nmax, 1) + 1j * randn(nmax, 1)) / sqrt(2);   % nhieu don vi (dung chung)
+if ~isempty(opt.impulse)                             % nhieu xung (dung chung cho moi phuong an)
+    w = w + impulses(opt.impulse, nmax, pre, 2880 + 160);
+end
 o = struct();
 % ---- nhom khung chuan (B0 / S0 / E1) va B1 (cung bit, cat dinh) ----
 info = rand_info(111);
@@ -128,6 +151,8 @@ o.raw_bits = 1792;  o.raw_err = 896;
 if ~isempty(rx), o.raw_err = sum(rx.bits ~= bits); end
 o.B0 = dec_std_hard(rx, info, P);
 if want('S0'), o.S0 = dec_std_soft(rx, info, P, K); end
+qs = opt.schemes(startsWith(opt.schemes, 'S0q'));
+for j = 1:numel(qs), o.(qs{j}) = dec_std_softq(rx, y, info, P, K, opt, qs{j}); end
 if want('E1', 'S1')
     rx1 = receive(y, P, opt, meta, struct('h_smooth', opt.h_smooth));
     o.E1 = dec_std_hard(rx1, info, P);
@@ -153,15 +178,17 @@ if want('E2')
     o.E2.nb = o.B0.nb;
 end
 % ---- R2: lap x2 theo tan so ----
-if want('R2h', 'R2s', 'R2e', 'R2cw', 'R2hp', 'R2cp')
+if want('R2h', 'R2s', 'R2e', 'R2cw', 'R2hp', 'R2cp') || any(startsWith(opt.schemes, 'R2sq'))
     info2 = rand_info(55);
     br = enc_rep2(info2, P, K);
     xr = ofdm_build_frame(br, P);  xr = xr / sqrt(mean(abs(xr).^2));
 end
-if want('R2h', 'R2s', 'R2e')
+qs = opt.schemes(startsWith(opt.schemes, 'R2sq'));
+if want('R2h', 'R2s', 'R2e') || ~isempty(qs)
     [yr, ~, ~, mr] = channel_rx(xr, h, cfo, opt, P, snr, w, pre, post, []);
     rxr = receive(yr, P, opt, mr, struct());
     [o.R2h, o.R2s] = dec_rep2(rxr, info2, P, K);
+    for j = 1:numel(qs), o.(qs{j}) = dec_rep2q(rxr, yr, info2, P, K, opt, qs{j}); end
     if want('R2e')
         [~, o.R2e] = dec_rep2(receive(yr, P, opt, mr, struct('h_smooth', opt.h_smooth)), info2, P, K);
     end
@@ -314,6 +341,69 @@ function e = dec_std_hard(rx, info, P)
 if isempty(rx), e = res_of([], info); return; end
 dec = ofdm_fec_unframe(ofdm_bits_to_payload(rx.bits, P));   % Viterbi cung cua board (bit-exact)
 e = res_of(dec, info);
+end
+
+%% ---------------- gia tri mem 8 bit (PL, ofdm_soft_q) ----------------
+function Y = fftq(y, rx, P)
+% dau ra FFT nguyen cua RTL cho khung rx (n0 = rx.start, CFO = rx.cfo_hz): cart_sat (bb_shift 2: +-8191),
+% CORDIC rotate (lam tron xuong), FFT khong chia (lam tron) -- nhu sim/mc rtl_model.rot_fft
+N = P.N;  SL = N + P.CP;  L = N / 2;
+nn = (0:SL * 17 + N - 1).';
+r = double(y(:));  r = min(max(real(r), -8191), 8191) + 1j * min(max(imag(r), -8191), 8191);
+phi = rx.cfo_hz * pi * N / P.fsb;
+seg = r(rx.start + nn) .* exp(-1j * phi / L * nn);
+seg = floor(real(seg)) + 1j * floor(imag(seg));
+Y = zeros(N, 17);
+for s = 1:17, v = fft(seg(s * SL + (1:N)));  Y(:, s) = round(real(v)) + 1j * round(imag(v)); end
+end
+
+function [mode, ss, k] = qcfg(opt, name)
+% S0q / R2sq: opt.soft_mode; ..f: bien the khung; ..d: thiet ke 1.2 ('sym', opt.soft_sh_d); ..k<k>: kep
+mode = opt.soft_mode;  ss = opt.soft_sh;  k = 0;
+t = regexprep(name, '^(S0q|R2sq)', '');
+tk = regexp(t, '_s(\d+)$', 'tokens', 'once');                 % ..._s<SS>: SOFT_SH rieng cho phuong an nay
+if ~isempty(tk), ss = str2double(tk{1});  t = regexprep(t, '_s\d+$', ''); end
+if startsWith(t, 'f'), mode = [mode, 'f'];  if strcmp(mode, 'symf'), mode = 'frame'; end, t = t(2:end); end
+if startsWith(t, 'd'), mode = 'sym';  ss = opt.soft_sh_d;  t = t(2:end); end
+if startsWith(t, 'k'), k = str2double(t(2:end)); end
+end
+
+function lam = soft_q(rx, y, P, opt, name)
+% lambda 8 bit nhu PL, theo thu tu phat, da bo lam trang (> 0 -> bit 0), kep theo trung vi neu ..k<k>
+[mode, ss, k] = qcfg(opt, name);
+lam = ofdm_soft_q(fftq(y, rx, P), ss, mode, opt.soft_lim);
+if k > 0
+    c = floor(k * median(abs(lam)));
+    lam = min(max(lam, -c), c);
+end
+lam = lam .* (1 - 2 * P.whiten);
+end
+
+function e = dec_std_softq(rx, y, info, P, K, opt, name)
+if isempty(rx), e = res_of([], info); return; end
+lam = soft_q(rx, y, P, opt, name);
+u = viterbi(reshape(lam(K.il16), 2, []), K.o2);
+e = res_of(bits2bytes(u(1:888)), info);
+end
+
+function e = dec_rep2q(rx, y, info, P, K, opt, name)
+if isempty(rx), e = res_of([], info); return; end
+lam = soft_q(rx, y, P, opt, name);
+u = viterbi(reshape(lam(K.rep1) + lam(K.rep2), 2, []), K.o2);
+e = res_of(bits2bytes(u(1:440)), info);
+end
+
+function v = impulses(cfg, n, pre, nfr)
+% cfg = [nmin nmax ms_min ms_max db_min db_max]: so xung ngau nhien trong khung, moi xung Gauss phuc,
+% do dai va cong suat (dB so voi nhieu nen, nhieu nen = 1) ngau nhien deu
+v = zeros(n, 1);
+nx = randi([cfg(1) cfg(2)]);
+for i = 1:nx
+    len = round(8 * (cfg(3) + (cfg(4) - cfg(3)) * rand));
+    a = 10^((cfg(5) + (cfg(6) - cfg(5)) * rand) / 20);
+    s0 = pre + randi(max(1, nfr - len));
+    v(s0 + (1:len)) = a * (randn(len, 1) + 1j * randn(len, 1)) / sqrt(2);
+end
 end
 
 function e = dec_std_soft(rx, info, P, K)
@@ -537,6 +627,150 @@ fprintf('ben_sim check (viterbi=unframe, B0, S0, R2h, R2s, C3, rep): %s -> %s\n'
 end
 
 function s = ifs(c, a, b), if c, s = a; else, s = b; end, end
+
+%% ======================================================================
+%%            PHAN BO |lambda| THEO SOFT_SH (pha A muc 2) + BANG KET QUA MEM
+%% ======================================================================
+function T = lamstats(o, here)
+d = struct('channels', {{'awgn', 'be', 'ho', 'ho_var'}}, 'snr', 6:2:16, 'nfr', 60, 'levels', [15 45 135], ...
+           'ss', 8:24, 'modes', {{'sym', 'frame', 'nrm', 'nrmf'}}, 'seed', 11, 'sync', 'genie', ...
+           'out', fullfile(here, 'ben_results', 'soft'));
+f = fieldnames(d);
+for i = 1:numel(f), if ~isfield(o, f{i}), o.(f{i}) = d.(f{i}); end, end
+if ~exist(o.out, 'dir'), mkdir(o.out); end
+P = ofdm_params();
+base = struct('sync', o.sync, 'ppm', 40, 'cfo_max', 1, 'impulse', []);
+T = struct('channel', {}, 'level', {}, 'snr', {}, 'mode', {}, 'ss', {}, 'nfr', {}, 'sat', {}, 'med', {}, ...
+           'p10', {}, 'small', {}, 'clamp', {}, 'eqsh', {}, 'psh', {}, 'm', {});
+t0 = tic;
+for ic = 1:numel(o.channels)
+    CH = make_channel(o.channels{ic}, P, here);
+    for lv = o.levels
+        opt = base;  opt.lsb_rms = lv;
+        for snr = o.snr
+            rng(o.seed + 1000 * ic + 10 * snr + lv, 'twister');
+            A = cell(numel(o.modes), numel(o.ss));  [A{:}] = deal(zeros(0, 1));
+            nc = zeros(numel(o.modes), numel(o.ss));  eqs = [];  pshs = [];  ms = [];  n = 0;
+            for t = 1:o.nfr
+                h = CH.draw();  cfo = (2 * rand - 1);
+                info = rand_info(111);
+                x0 = ofdm_build_frame(ofdm_payload_to_bits(ofdm_fec_frame(info), P), P);
+                x0 = x0 / sqrt(mean(abs(x0).^2));
+                nmax = 300 + 400 + 2880 + 160 + 200;
+                w = (randn(nmax, 1) + 1j * randn(nmax, 1)) / sqrt(2);
+                [y, ~, ~, meta] = channel_rx(x0, h, cfo, opt, P, snr, w, 300, 400, []);
+                rx = receive(y, P, opt, meta, struct());
+                if isempty(rx), continue; end
+                Y = fftq(y, rx, P);  n = n + 1;
+                for im = 1:numel(o.modes)
+                    for is = 1:numel(o.ss)
+                        [l, ~, inf_] = ofdm_soft_q(Y, o.ss(is), o.modes{im}, Inf);    % Inf: gia tri chua bao hoa
+                        A{im, is} = [A{im, is}; l];  nc(im, is) = nc(im, is) + inf_.nclamp;
+                    end
+                end
+                eqs(end + 1) = inf_.eq_sh;  pshs = [pshs; inf_.psh];  ms = [ms; inf_.m]; %#ok<AGROW>
+            end
+            for im = 1:numel(o.modes)
+                for is = 1:numel(o.ss)
+                    a = abs(A{im, is});
+                    T(end + 1) = struct('channel', o.channels{ic}, 'level', lv, 'snr', snr, 'mode', o.modes{im}, ...
+                        'ss', o.ss(is), 'nfr', n, 'sat', mean(a > 127), 'med', median(a), 'p10', prctile_(a, 10), ...
+                        'small', mean(a <= 1), 'clamp', nc(im, is) / max(16 * n, 1), 'eqsh', mean(eqs), ...
+                        'psh', mean(pshs), 'm', mean(ms)); %#ok<AGROW>
+                end
+            end
+            fprintf('[lamstats %s lsb %d] SNR %d: %d khung, m %.1f, psh %.1f (%.0f s)\n', o.channels{ic}, lv, snr, n, ...
+                    mean(ms), mean(pshs), toc(t0));
+        end
+    end
+end
+fid = fopen(fullfile(o.out, 'lamstats.csv'), 'w');
+fprintf(fid, 'channel,lsb_rms,snr,mode,soft_sh,nfr,sat_frac,med_abs,p10_abs,frac_le1,clamp_frac,eq_sh,psh,m\n');
+for i = 1:numel(T)
+    fprintf(fid, '%s,%d,%d,%s,%d,%d,%.5f,%.1f,%.1f,%.4f,%.4f,%.2f,%.2f,%.2f\n', T(i).channel, T(i).level, T(i).snr, ...
+            T(i).mode, T(i).ss, T(i).nfr, T(i).sat, T(i).med, T(i).p10, T(i).small, T(i).clamp, T(i).eqsh, T(i).psh, T(i).m);
+end
+fclose(fid);
+end
+
+function T = dumps(o, here)
+% dump I/Q bang goc that (lenh 'd' cua app) -> ofdm_rx_ref -> giai cung / mem float / mem 8 bit (PL).
+% Khong biet ban tin phat -> chi dem khung CRC dung theo tung cach giai (FEC 111 byte, REP2 55 byte).
+d = struct('files', {{}}, 'soft_mode', 'nrm', 'soft_sh', 18, 'soft_sh_d', 16, 'soft_lim', 127, ...
+           'out', fullfile(here, 'ben_results', 'soft'));
+f = fieldnames(d);
+for i = 1:numel(f), if ~isfield(o, f{i}), o.(f{i}) = d.(f{i}); end, end
+if isempty(o.files)
+    fl = [dir(fullfile(here, 'data', 'gui_2026120*', '*_dump.txt')); dir(fullfile(here, 'data', 'ho_20261206', '*_dump.txt'))];
+    o.files = fullfile({fl.folder}, {fl.name});
+end
+P = ofdm_params();  K = codec_tables('spread');
+S = {'B0', 'S0', 'S0q', 'S0qf', 'S0qd', 'R2h', 'R2s', 'R2sq', 'R2sqf', 'R2sqd'};
+T = struct('file', {}, 'nfr', {}, 'ok', {}, 'bbrms', {}, 'm', {});
+crc = @(b) crc16_ccitt(double(b(1:end - 2))) == double(b(end - 1)) * 256 + double(b(end));
+for i = 1:numel(o.files)
+    y = read_dump_samples(o.files{i});
+    res = ofdm_rx_ref(double(y), P, 'baseband');
+    ok = zeros(1, numel(S));  mm = [];
+    for k = 1:numel(res)
+        rx = res(k);
+        if rx.start + (P.N + P.CP) * 17 + P.N > numel(y), continue; end
+        lam = soft_from_rx(rx, P);
+        q = struct();
+        for nm = {'S0q', 'S0qf', 'S0qd'}, q.(nm{1}) = soft_q(rx, y, P, o, nm{1}); end
+        [~, ~, inf_] = ofdm_soft_q(fftq(y, rx, P), o.soft_sh, o.soft_mode);  mm(end + 1) = mean(inf_.m); %#ok<AGROW>
+        b0 = ofdm_fec_unframe(ofdm_bits_to_payload(rx.bits, P));
+        dec111 = @(l) bits2bytes(subsref(viterbi(reshape(l(K.il16), 2, []), K.o2), substruct('()', {1:888})));
+        dec55 = @(l) bits2bytes(subsref(viterbi(reshape(l(K.rep1) + l(K.rep2), 2, []), K.o2), substruct('()', {1:440})));
+        h = sign(lam(K.rep1)) + sign(lam(K.rep2));
+        r2h = bits2bytes(subsref(viterbi(reshape(h / 2, 2, []), K.o2), substruct('()', {1:440})));
+        v = [crc(b0), crc(dec111(lam)), crc(dec111(q.S0q)), crc(dec111(q.S0qf)), crc(dec111(q.S0qd)), ...
+             crc(r2h), crc(dec55(lam)), crc(dec55(q.S0q)), crc(dec55(q.S0qf)), crc(dec55(q.S0qd))];
+        ok = ok + v;
+    end
+    [~, nm] = fileparts(o.files{i});
+    T(end + 1) = struct('file', nm, 'nfr', numel(res), 'ok', ok, 'bbrms', sqrt(mean(abs(y).^2)), 'm', mean(mm)); %#ok<AGROW>
+    fprintf('%-45s %3d khung, |bb| rms %6.1f, m %.1f: %s\n', nm, numel(res), T(end).bbrms, T(end).m, ...
+            strjoin(arrayfun(@(a, b) sprintf('%s %d', a{1}, b), S, ok, 'UniformOutput', false), ', '));
+end
+fid = fopen(fullfile(o.out, 'dumps_soft.csv'), 'w');
+fprintf(fid, 'file,frames,bb_rms,m_mean,%s\n', strjoin(S, ','));
+for i = 1:numel(T)
+    fprintf(fid, '%s,%d,%.1f,%.2f,%s\n', T(i).file, T(i).nfr, T(i).bbrms, T(i).m, strjoin(arrayfun(@num2str, T(i).ok, 'UniformOutput', false), ','));
+end
+fclose(fid);
+end
+
+function p = prctile_(v, q), v = sort(v(:)); if isempty(v), p = NaN; return; end, p = v(max(1, round(q / 100 * numel(v)))); end
+
+function T = soft_report(outd)
+% bang SNR @ FER <= 1 % (va 10 %) cho moi file ben_*.mat trong outd
+fl = dir(fullfile(outd, 'ben_*.mat'));
+assert(~isempty(fl), 'Chua co ket qua trong %s', outd);
+T = struct('file', {}, 'scheme', {}, 's10', {}, 's1', {});
+L = {};
+for i = 1:numel(fl)
+    s = load(fullfile(outd, fl(i).name));  r = s.r;
+    fer = r.nfe ./ max(r.nfr, 1);
+    if isfield(r, 'skip_from'), fer(r.skip_from:end, :) = 0; end
+    L{end + 1} = sprintf('\n### %s — %s\n\n| Phương án | SNR @ FER ≤ 10 %% | SNR @ FER ≤ 1 %% |\n|---|---|---|', ...
+                         strrep(fl(i).name, '.mat', ''), r.desc); %#ok<AGROW>
+    for j = 1:numel(r.schemes)
+        a = thresh(r.snr, fer(:, j), 0.1);  b = thresh(r.snr, fer(:, j), 0.01);
+        L{end + 1} = sprintf('| %s | %s | %s |', r.schemes{j}, fmt(a), fmt(b)); %#ok<AGROW>
+        T(end + 1) = struct('file', fl(i).name, 'scheme', r.schemes{j}, 's10', a, 's1', b); %#ok<AGROW>
+    end
+end
+fid = fopen(fullfile(outd, 'thresholds_soft.csv'), 'w');
+fprintf(fid, 'file,scheme,snr_fer10,snr_fer1\n');
+for i = 1:numel(T), fprintf(fid, '%s,%s,%.2f,%.2f\n', T(i).file, T(i).scheme, T(i).s10, T(i).s1); end
+fclose(fid);
+fid = fopen(fullfile(outd, 'results_soft.md'), 'w');
+fprintf(fid, '# ben_sim — gia tri mem 8 bit (tu sinh boi ben_sim(''softreport''), %s)\n', datestr(now, 'yyyy-mm-dd HH:MM'));
+fprintf(fid, '%s\n', L{:});
+fclose(fid);
+fprintf('%s\n', L{:});
+end
 
 %% ======================================================================
 %%                          BANG + HINH (report)
