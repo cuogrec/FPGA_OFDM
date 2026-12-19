@@ -16,6 +16,9 @@
 %  Moi buoc trong try/catch: loi o mot buoc duoc ghi vao tom tat, cac buoc sau van chay.
 %
 %  Truoc khi chay: DONG TERA TERM. Board: bitstream rev 3 + app rev 3.9 (REP2; lenh D can rev >= 3.8).
+%  Che do mem (T.soft, nhanh soft): bitstream rev 5 + app rev 4.0; script dat soft tren board bang lenh S (doc lai s).
+%  App cu / bitstream rev 4 -> canh bao, chay cung. Che do ghi vao tom tat, ho_points.csv (cot soft) va h3_summary.csv
+%  (cot soft, dec_avg_ms, dec_max_ms = thoi gian giai ma tren A53 tu dong dung g).
 %  T.tx_local = false (hai noi): truoc moi buoc script in "BAO BEN PHAT: ..." va cho Enter.
 %  T.dry_run = true: KHONG can board / am thanh -- in trinh tu lenh UART + tham so phat (board gia lap trong file nay),
 %  tra loi metadata lay tu T.dry_points, ket qua ghi vao thu muc tam.
@@ -29,6 +32,7 @@ T.dir = fullfile('data', ['ho_' datestr(now, 'yyyymmdd')]);
 T.tx_local = true;       % true: laptop này phát qua Focusrite; false: hiện lời nhắc cho bên phát, chờ Enter
 T.steps = {'H0', 'H1', 'H2', 'H3'};
 T.h3_modes = {'rep2', 'fec'};    % H3 chạy lần lượt: 'rep2' (S.fec = 'rep2', board fec 2), 'fec' (S.fec = true, fec 1)
+T.soft = true;                   % app rev 4.0 + bitstream rev 5: true = quyết định mềm, false = cứng, [] = không đổi
 T.npoints = Inf;                 % số điểm đo; Inf = hỏi "điểm tiếp?" sau mỗi điểm
 % giá trị mặc định cho điểm đầu (các điểm sau mặc định = điểm trước)
 T.tag = 'ho_P1';  T.dist_m = 2;  T.depth_tx_m = NaN;  T.depth_rx_m = NaN;  T.temp_c = NaN;
@@ -77,7 +81,7 @@ M = struct('tag', T.tag, 'dist_m', T.dist_m, 'depth_tx_m', T.depth_tx_m, 'depth_
            'temp_c', T.temp_c, 'water_m', T.water_m, 'mount', T.mount, 'amp_used', T.amp_used, ...
            'amp', ifs(T.amp_used, T.amp_withamp, T.amp_noamp), 'gain', T.gain, 'rmin', T.rmin, 'note', T.note);
 SUM = struct('tag', {}, 'dist_m', {}, 'mode', {}, 'detected', {}, 'ok', {}, 'chber', {}, 'erased', {}, ...
-             'rmin', {}, 'silent_F', {}, 'amp', {}, 'amp_used', {}, 'gain', {});
+             'rmin', {}, 'silent_F', {}, 'amp', {}, 'amp_used', {}, 'gain', {}, 'soft', {}, 'dec_avg', {}, 'dec_max', {});
 t_sess = tic;
 
 %% ================= VONG CAC DIEM DO =================
@@ -112,6 +116,7 @@ try
     if isnan(st.agc), error('App tren board chua co tu dong muc: nap app rev 3.9.'); end
     if ~isnan(st.ltf) && st.ltf ~= 0, B = bcmd(B, 'f', 'value', 0); end
     B = bensure(B, 'test', 'k', 1);
+    [B, W] = bsoft(B, T.soft, W);                      % rev 4.0: che do mem (lenh S)
     B = blevel(B, M.gain, RMIN);                       % AGC tat, gain bang +/-, rmin dat lai SAU +/-
 catch err
     E{end + 1} = sprintf('Chuan bi board: %s', err.message);  fprintf(2, '%s\n', E{end});
@@ -302,9 +307,10 @@ if want(TP, 'H3')
             po = stop_po(po);  tell_stop(T);
             r3 = h3_result(o3, T, PER, NBITS, md);
             if ~T.dry_run, [r3.peak_dbfs, r3.gain] = adc_peak(o3.files{2}); end
-            fprintf('-> %s: phat hien %d/%d, dung %d/%d, BER kenh %.2e%s, bat nham %d, ADC %.1f dBFS\n', upper(md), ...
-                    r3.detected, T.frames, r3.ok, T.frames, r3.chber, ...
-                    ifs(strcmp(md, 'rep2'), sprintf(', xoa TB %.0f/896', r3.erased), ''), r3.junk, r3.peak_dbfs);
+            fprintf('-> %s %s: phat hien %d/%d, dung %d/%d, BER kenh %.2e%s, bat nham %d, ADC %.1f dBFS%s\n', upper(md), ...
+                    soft_str(r3.soft), r3.detected, T.frames, r3.ok, T.frames, r3.chber, ...
+                    ifs(strcmp(md, 'rep2'), sprintf(', %s TB %.0f/896', ifs(r3.soft == 1, 'xoa mem', 'xoa'), r3.erased), ''), ...
+                    r3.junk, r3.peak_dbfs, ifs(isnan(r3.dec_max), '', sprintf(', giai ma TB %.1f / max %.1f ms', r3.dec_avg, r3.dec_max)));
         catch err
             stop_po(po);
             E{end + 1} = sprintf('H3 %s: %s', md, err.message);  fprintf(2, '%s\n', E{end});
@@ -312,7 +318,8 @@ if want(TP, 'H3')
         H3.(md) = r3;
         SUM(end + 1) = struct('tag', M.tag, 'dist_m', M.dist_m, 'mode', md, 'detected', r3.detected, 'ok', r3.ok, ...
                               'chber', r3.chber, 'erased', r3.erased, 'rmin', RMIN, 'silent_F', SIL.F, ...
-                              'amp', M.amp, 'amp_used', M.amp_used, 'gain', M.gain); %#ok<SAGROW>
+                              'amp', M.amp, 'amp_used', M.amp_used, 'gain', M.gain, 'soft', r3.soft, ...
+                              'dec_avg', r3.dec_avg, 'dec_max', r3.dec_max); %#ok<SAGROW>
     end
 end
 
@@ -338,9 +345,10 @@ L{end + 1} = sprintf('%-22s %s', 'Bien doi theo t.gian', sprintf('CFO %+.2f Hz, 
 fm = fieldnames(H3);
 for k = 1:numel(fm)
     r3 = H3.(fm{k});
-    L{end + 1} = sprintf('%-22s %s', sprintf('OFDM H3 %s', upper(fm{k})), sprintf(['phat hien %d/%d, dung %d/%d, BER kenh %.2e%s, ' ...
-                         'bat nham %d'], r3.detected, T.frames, r3.ok, T.frames, r3.chber, ...
-                         ifs(strcmp(fm{k}, 'rep2'), sprintf(', xoa TB %.0f/896', r3.erased), ''), r3.junk)); %#ok<SAGROW>
+    L{end + 1} = sprintf('%-22s %s', sprintf('OFDM H3 %s %s', upper(fm{k}), soft_str(r3.soft)), sprintf(['phat hien %d/%d, dung %d/%d, BER kenh %.2e%s, ' ...
+                         'bat nham %d%s'], r3.detected, T.frames, r3.ok, T.frames, r3.chber, ...
+                         ifs(strcmp(fm{k}, 'rep2'), sprintf(', %s TB %.0f/896', ifs(r3.soft == 1, 'xoa mem', 'xoa'), r3.erased), ''), r3.junk, ...
+                         ifs(isnan(r3.dec_max), '', sprintf(', giai ma max %.1f ms', r3.dec_max)))); %#ok<SAGROW>
 end
 L{end + 1} = sprintf('Thoi gian: %.1f phut', el / 60);
 
@@ -361,7 +369,7 @@ if fid > 0
 end
 
 % ho_points.csv: 1 dong / che do H3 (cot mode); khong chay H3 -> 1 dong mode ''
-hdr = ['time,tag,mode,dist_m,depth_tx_m,depth_rx_m,water_m,temp_c,mount,amp,amp_used,clip_db,gain,rmin,rmin_src,silent_F,' ...
+hdr = ['time,tag,mode,soft,dist_m,depth_tx_m,depth_rx_m,water_m,temp_c,mount,amp,amp_used,clip_db,gain,rmin,rmin_src,silent_F,' ...
        'noise_dbfs,noise_lsb,tone_dbfs,tone_peak_dbfs,cfo_mean_hz,cfo_std_hz,coh,snr_tone_db,' ...
        'snr_inband_db,snr_corr_db,n_chirp,chirp_mode,tau_rms_ms,excess20_ms,bc50_hz,rho_4s,' ...
        'ofdm_frames,ofdm_detected,ofdm_ok,ofdm_chber,ofdm_erased_mean,ofdm_missed,ofdm_junk,ofdm_peak_dbfs,elapsed_min,n_err,note'];
@@ -380,7 +388,7 @@ if fid > 0
     if newf, fprintf(fid, '%s\n', hdr); end
     for k = 1:numel(modes)
         if isempty(modes{k}), r3 = h3_empty(T, PER); else, r3 = H3.(modes{k}); end
-        val = {datestr(now, 'yyyy-mm-dd HH:MM:SS'), q(M.tag), q(modes{k}), M.dist_m, M.depth_tx_m, M.depth_rx_m, ...
+        val = {datestr(now, 'yyyy-mm-dd HH:MM:SS'), q(M.tag), q(modes{k}), r3.soft, M.dist_m, M.depth_tx_m, M.depth_rx_m, ...
                M.water_m, M.temp_c, q(M.mount), M.amp, double(M.amp_used), CLIP, M.gain, RMIN, q(RMIN_SRC), SIL.F, ...
                ndb, nlsb, H1.tone_dbfs, H1.peak_dbfs, H1.cfo_mean, H1.cfo_std, H1.coh, H1.tone_dbfs - ndb, ...
                H2.snr_inband, H2.snr_corr, H2.n_chirp, q(H2.mode), H2.tau_rms, H2.excess20, H2.bc50, H2.rho_4s, ...
@@ -402,24 +410,30 @@ end   % while diem do
 %% ================= TOM TAT BUOI DO =================
 if ~isempty(SUM)
     fprintf('\n================ H3: DIEM x CHE DO (%d khung / luot) ================\n', T.frames);
-    fprintf('%-14s %7s %-5s %9s %9s %10s %8s %6s %6s %5s %6s\n', 'diem', 'cu ly', 'mode', 'phat hien', 'dung', ...
-            'BER kenh', 'xoa TB', 'rmin', 'F im', 'A', 'ampli');
+    fprintf('%-14s %7s %-5s %-4s %9s %9s %10s %8s %6s %6s %5s %6s %8s\n', 'diem', 'cu ly', 'mode', 'soft', 'phat hien', 'dung', ...
+            'BER kenh', 'xoa TB', 'rmin', 'F im', 'A', 'ampli', 'giai max');
     for k = 1:numel(SUM)
         s = SUM(k);
-        fprintf('%-14s %6gm %-5s %5d/%-3d %5d/%-3d %10.2e %8s %6d %6g %5.2f %6s\n', s.tag, s.dist_m, upper(s.mode), ...
-                s.detected, T.frames, s.ok, T.frames, s.chber, ifs(strcmp(s.mode, 'rep2'), sprintf('%.0f', s.erased), '-'), ...
-                s.rmin, s.silent_F, s.amp, ifs(s.amp_used, 'co', 'khong'));
+        fprintf('%-14s %6gm %-5s %-4s %5d/%-3d %5d/%-3d %10.2e %8s %6d %6g %5.2f %6s %8s\n', s.tag, s.dist_m, upper(s.mode), ...
+                cellstr_num(s.soft), s.detected, T.frames, s.ok, T.frames, s.chber, ...
+                ifs(strcmp(s.mode, 'rep2'), sprintf('%.0f', s.erased), '-'), s.rmin, s.silent_F, s.amp, ifs(s.amp_used, 'co', 'khong'), ...
+                ifs(isnan(s.dec_max), '-', sprintf('%.1f ms', s.dec_max)));
     end
+    hs = 'time,tag,dist_m,mode,frames,detected,ok,chber,erased_mean,rmin,silent_F,amp,amp_used,gain,soft,dec_avg_ms,dec_max_ms';
     fs = fullfile(T.dir, 'h3_summary.csv');
+    if exist(fs, 'file')                               % file cu (truoc rev 4.0) khac cot -> khong ghi lan
+        fid = fopen(fs, 'r');  h0 = fgetl(fid);  fclose(fid);
+        if ~strcmp(h0, hs), fs = fullfile(T.dir, 'h3_summary_v2.csv'); end
+    end
     newf = ~exist(fs, 'file');
     fid = fopen(fs, 'a');
     if fid > 0
-        if newf, fprintf(fid, 'time,tag,dist_m,mode,frames,detected,ok,chber,erased_mean,rmin,silent_F,amp,amp_used,gain\n'); end
+        if newf, fprintf(fid, '%s\n', hs); end
         for k = 1:numel(SUM)
             s = SUM(k);
-            fprintf(fid, '%s,"%s",%g,%s,%d,%d,%d,%.4g,%s,%d,%g,%g,%d,%d\n', datestr(now, 'yyyy-mm-dd HH:MM:SS'), s.tag, ...
+            fprintf(fid, '%s,"%s",%g,%s,%d,%d,%d,%.4g,%s,%d,%g,%g,%d,%d,%s,%s,%s\n', datestr(now, 'yyyy-mm-dd HH:MM:SS'), s.tag, ...
                     s.dist_m, s.mode, T.frames, s.detected, s.ok, s.chber, cellstr_num(s.erased), s.rmin, s.silent_F, ...
-                    s.amp, s.amp_used, s.gain);
+                    s.amp, s.amp_used, s.gain, cellstr_num(s.soft), cellstr_num(s.dec_avg), cellstr_num(s.dec_max));
         end
         fclose(fid);
         fprintf('Da them %d dong vao %s\n', numel(SUM), fs);
@@ -486,7 +500,8 @@ end
 
 function B = board_init(T)
 B = struct('dry', T.dry_run, 'port', T.port, 'dir', T.dir, 'rxo', {{}}, 'log', {{}}, 'sim_mode', '', 'sim_silent', false, ...
-           'sim', struct('gain', 4, 'rmin', 50000, 'agc', 1, 'test', 0, 'fec', 2, 'ltf', 0), 'sim_junk', T.dry_junk);
+           'sim', struct('gain', 4, 'rmin', 50000, 'agc', 1, 'test', 0, 'fec', 2, 'ltf', 0, 'soft', 1, 'clamp', 1, 'pl', 5), ...
+           'sim_junk', T.dry_junk);
 end
 
 function [B, o] = bcmd(B, cmd, varargin)
@@ -501,6 +516,7 @@ s = B.sim;  tx = cmd;
 switch cmd
     case 'e', s.fec = mod(s.fec + 1, 3);
     case 'k', s.test = 1 - s.test;
+    case 'S', if s.pl == 5, s.soft = 1 - s.soft; end
     case 'a', s.agc = 1 - s.agc;
     case '+', s.gain = s.gain + 1;  s.rmin = s.rmin * 4;
     case '-', s.gain = s.gain - 1;  s.rmin = round(s.rmin / 4);
@@ -519,7 +535,8 @@ switch cmd
         else
             n = a.N;  er = ifs(s.fec == 2, 20, NaN);
             o.rows = [600 + 410 * (0:n - 1).', mod(0:n - 1, 50).', ones(n, 1), 0.15 * ones(n, 1), zeros(n, 1), ...
-                      224 * ones(n, 1), ifs(s.fec == 2, 42, 4) * ones(n, 1), er * ones(n, 1)];
+                      ifs(s.soft == 1, 1792, 224) * ones(n, 1), ifs(s.fec == 2, 42, 4) * ones(n, 1), er * ones(n, 1)];
+            if s.soft == 1, o.summary = struct('dec_avg', 3.2, 'dec_max', 7.9); end
             tx = sprintf('g N %d (rmin %d, fec %d, test %d)', n, s.rmin, s.fec, s.test);
         end
     case {'m', 'd'}
@@ -535,9 +552,10 @@ if ~B.dry
     return;
 end
 s = B.sim;
-st = struct('gain', s.gain, 'rmin', s.rmin, 'test', s.test, 'fec', s.fec, 'agc', s.agc, 'ltf', s.ltf);
+st = struct('gain', s.gain, 'rmin', s.rmin, 'test', s.test, 'fec', s.fec, 'agc', s.agc, 'ltf', s.ltf, ...
+            'soft', s.soft, 'clamp', s.clamp, 'pl', s.pl);
 B.log{end + 1} = 's';
-fprintf('  UART> s   (gain %d rmin %d test %d fec %d agc %d)\n', s.gain, s.rmin, s.test, s.fec, s.agc);
+fprintf('  UART> s   (gain %d rmin %d test %d fec %d agc %d soft %d)\n', s.gain, s.rmin, s.test, s.fec, s.agc, s.soft);
 end
 
 function B = bensure(B, field, key, want)
@@ -613,6 +631,26 @@ end
 function r = h3_empty(T, PER)
 r = classify_frames([], PER * 1000);
 r.detected = 0;  r.chber = NaN;  r.erased = NaN;  r.peak_dbfs = NaN;  r.gain = NaN;  r.frames = T.frames;
+r.soft = NaN;  r.dec_avg = NaN;  r.dec_max = NaN;                   % rev 4.0
+end
+
+function [B, W] = bsoft(B, want, W)
+% rev 4.0: dat che do mem bang lenh S (doc lai s). App cu / bitstream rev 4 -> canh bao, giu cung.
+if isempty(want), return; end
+[B, st] = bstatus(B);
+if ~isfield(st, 'soft') || isnan(st.soft)
+    if want, W{end + 1} = 'T.soft = true nhung app tren board chua phai rev 4.0 -> quyet dinh cung'; fprintf(2, '%s\n', W{end}); end
+    return;
+end
+if want && st.pl ~= 5
+    W{end + 1} = 'T.soft = true nhung bitstream khong co ngo ra mem (pl 4) -> quyet dinh cung';  fprintf(2, '%s\n', W{end});
+    return;
+end
+B = bensure(B, 'soft', 'S', double(want));
+end
+
+function s = soft_str(v)
+if isnan(v), s = ''; elseif v == 1, s = '(mem)'; else, s = '(cung)'; end
 end
 
 function r = h3_result(o3, T, PER, NBITS, md)
@@ -623,8 +661,10 @@ f = fieldnames(c);
 for k = 1:numel(f), r.(f{k}) = c.(f{k}); end
 r.detected = size(rows, 1);
 r.ok = sum(rows(:, 3) == 1);
+if ~isempty(rows), r.soft = double(mean(rows(:, 6) == 1792) >= 0.5); end      % rev 4.0: khung mem = 1792 byte
+if isfield(o3, 'summary') && isfield(o3.summary, 'dec_max'), r.dec_avg = o3.summary.dec_avg;  r.dec_max = o3.summary.dec_max; end
 if ~isempty(rows)
-    x = rows(:, 7);  x = x(~isnan(x));                  % raw_err = bit kenh sai (REP2: erased + 2 x fixed)
+    x = rows(:, 7);  x = x(~isnan(x));                  % raw_err = bit kenh sai (REP2 cung: erased + 2 x fixed; mem: fixed)
     if ~isempty(x), r.chber = sum(x) / (NBITS * numel(x)); end
     if strcmp(md, 'rep2') && size(rows, 2) >= 8
         e = rows(:, 8);  e = e(~isnan(e));  if ~isempty(e), r.erased = mean(e); end

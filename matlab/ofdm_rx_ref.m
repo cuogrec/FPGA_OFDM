@@ -10,6 +10,13 @@ function res = ofdm_rx_ref(x, P, kind, opt)
 %          .fec ([])     giai ma khung nhu app A53 rev 3.9 (ofdm_frame_decode): 0 / 1 / 2 = loai thu truoc
 %                        (khong ma / FEC R = 1/2 / rep2 lap x2); seq nfrag len text crc_ok la cua khung DA GIAI,
 %                        them .ftype .fixed (bit da sua) .erased (bit xoa, rep2). [] = nhu cu (khung khong ma)
+%          .soft ([])    8 = giai nhu app rev 4.0 + bitstream rev 5 (soft_en): lambda 8 bit = mo hinh bit-exact PL
+%                        (ofdm_fftq -> ofdm_soft_q(..., 16, 'nrmf')), ofdm_soft_decode (Viterbi mem S0 / R2s, kep,
+%                        du phong cung); loai thu truoc = .fec (rong -> 1). 'baseband': x phai la bang goc nguyen
+%                        nhu dump (int16, |bb| ~45 LSB); 'passband': bang goc sau DDC duoc chinh ve |bb| rms
+%                        .soft_lsb (45) LSB moi khung roi lam tron (xap xi muc tren board). .clamp (true).
+%                        Them .lam (1792 x 1, chua bo lam trang) .path ('soft' | 'hard') .clip; .fixed = bit kenh sai,
+%                        .erased (REP2) = bit ma |lambda1 + lambda2| <= 2 (dinh nghia cua app rev 4.0)
 %   res  : mang struct moi khung: seq nfrag len text crc_ok cfo_hz snr_db start
 %          .bits (1792 bit kenh cung, chua bo lam trang)  .D (56 x 16: Z.conj(C), gia tri mem tu nhien,
 %          dau Re/Im = bit cung, |D| ~ |H|^2 |C| = trong so tin cay)
@@ -48,12 +55,21 @@ res = struct('seq', {}, 'nfrag', {}, 'len', {}, 'text', {}, 'crc_ok', {}, ...
              'cfo_hz', {}, 'snr_db', {}, 'start', {}, 'bytes', {}, ...
              'H', {}, 'zd', {}, 'pil', {}, 'bits', {}, 'D', {}, 'ftype', {}, 'fixed', {}, 'erased', {});
 nltf = getopt(opt, 'nltf', 1);  hsm = getopt(opt, 'h_smooth', 0);  fec = getopt(opt, 'fec', []);
+so = struct('bits', getopt(opt, 'soft', []), 'lsb', getopt(opt, 'soft_lsb', 45), 'clamp', getopt(opt, 'clamp', true), ...
+            'kind', kind, 'fec', fec);
+if ~isempty(so.bits)
+    assert(so.bits == 8, 'opt.soft: chi ho tro 8 (lambda 8 bit nhu bitstream rev 5)');
+    assert(nltf == 1 && P.ltf_rep == 0 && hsm <= 1, 'opt.soft: chi khung chuan (1 LTF, khong lap LTF, khong lam tron H)');
+    if isempty(so.fec), so.fec = 1; end
+    res(1).lam = [];  res(1).path = [];  res(1).clip = [];  res(1) = [];   % them truong, mang van rong
+end
 assert(nltf == 1 || P.ltf_rep == 0, 'nltf > 1 chua ho tro cung ltf_rep');
 FS = SL * (P.frame_syms + nltf - 1);                 % so mau mot khung
 if isfield(opt, 'n0') && ~isempty(opt.n0)            % dong bo ly tuong: 1 khung tai n0
     phi = opt.cfo_hz * pi * N / P.fsb;
     if opt.n0 + FS - 1 <= nr
         [t, Zf] = decode_one(r, opt.n0, phi, P, nltf, hsm, fec);
+        if ~isempty(so.bits), t = soft_one(t, r, opt.n0, P, so); end
         res = orderfields(t, res);
     end
     return;
@@ -75,6 +91,7 @@ while d <= nd
     if n0 + FS - 1 > nr, break; end
     phi = angle(Pd(ib));                               % = pi * eps
     [t, Zf] = decode_one(r, n0, phi, P, nltf, hsm, fec);
+    if ~isempty(so.bits), t = soft_one(t, r, n0, P, so); end
     k = numel(res) + 1;
     res(k) = orderfields(t, res);
     Zall = [Zall; Zf]; %#ok<AGROW>
@@ -143,6 +160,22 @@ if ~isempty(fec)                                   % giai ma nhu app (khong ma /
     t.seq = g.seq;  t.nfrag = g.nfrag;  t.len = g.len;  t.text = g.text;  t.crc_ok = g.crc_ok;
     t.ftype = g.ftype;  t.fixed = g.nraw;  t.erased = g.nerase;
 end
+end
+
+function t = soft_one(t, r, n0, P, so)
+% rev 4.0: lambda 8 bit nhu PL rev 5 + giai nhu app (ofdm_soft_decode)
+SL = P.N + P.CP;
+if strcmp(so.kind, 'baseband')
+    rq = r;
+else                                               % chinh muc bang goc ve |bb| rms so.lsb LSB tren khung
+    fr = r(n0 + (0:SL * 17 + P.N - 1));
+    rq = round(r * so.lsb / sqrt(mean(abs(fr).^2)));
+end
+lam = ofdm_soft_q(ofdm_fftq(rq, n0, t.cfo_hz, P), 16, 'nrmf');
+g = ofdm_soft_decode(lam, so.fec, so.clamp);
+t.seq = g.seq;  t.nfrag = g.nfrag;  t.len = g.len;  t.text = g.text;  t.crc_ok = g.crc_ok;
+t.ftype = g.ftype;  t.fixed = g.nraw;  t.erased = g.nerase;
+t.lam = lam;  t.path = g.path;  t.clip = g.clip;
 end
 
 function Hs = smooth_h(Ha, f, W)

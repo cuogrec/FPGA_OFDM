@@ -19,6 +19,8 @@ function out = rx_log(cmd, varargin)
 %     'analyze_lake' (false)  'lake_opt' (struct them cho lake_channel; gain lay tu lenh s)
 %   Moi lan chay g / d / m them 1 dong vao <dir>/runs.csv (kem gain_shift, rmin doc bang lenh s).
 %   Che do khung thu (dem bit loi): tren board bat lenh k, MATLAB phat run_tx.m voi S.mode = 'test'.
+%   App rev 4.0 (bitstream rev 5): lenh S = che do mem, K = kep; khung mem co bytes = 1792 trong CSV, raw_err = bit
+%   kenh sai, cot erased (REP2) = bit ma |lambda1 + lambda2| <= 2. runs.csv: note them "[soft s clamp c]".
 o = struct('port', 'COM6', 'baud', 115200, 'dir', '', 'tag', '', 'dist_m', NaN, ...
            'depth_m', NaN, 'note', '', 'N', 200, 'secs', Inf, 'idle', 15, 'npkt', 16, ...
            'analyze', true, 'value', [], 'xsct', false, 'xsct_opt', struct(), ...
@@ -54,7 +56,9 @@ out = struct('cmd', cmd, 'files', {{}});
 if any(cmd == 'gdm')
     [io, st] = status(io);
     out.status = st;
-    fprintf('Board: gain_shift %d, rmin %d, test %d\n', st.gain_shift, st.rmin, st.test);
+    fprintf('Board: gain_shift %d, rmin %d, test %d', st.gain_shift, st.rmin, st.test);
+    if ~isnan(st.soft), fprintf(', soft %d, clamp %d, pl %d', st.soft, st.clamp, st.pl); end
+    fprintf('\n');
 end
 
 switch cmd
@@ -101,6 +105,11 @@ switch cmd
         if ~isempty(sm.detected)
             fprintf('Board: detected %d, demapped %d, I2S drops %d\n', sm.detected, sm.demapped, sm.drops);
         end
+        if ~isnan(sm.dec_avg)                           % app rev 4.0
+            fprintf('Giai ma: %d khung dung qua mem, %d qua cung; thoi gian TB %.2f ms, max %.2f ms (%d/%d khung mem)\n', ...
+                    sm.soft, sm.hard, sm.dec_avg, sm.dec_max, sum(rows(:, 6) == 1792), n);
+        end
+        if ~isnan(st.soft), o.note = strtrim(sprintf('%s [soft %d clamp %d]', o.note, st.soft, st.clamp)); end
         add_run(o, cmd, st, n, nok, sm, ber, mean_or_nan(rows, 4), csvf);
 
     %% ------------------------------------------------------------------ d
@@ -293,10 +302,12 @@ end
 function [io, st] = status(io)
 io = send(io, 's');
 [io, L] = wait_prompt(io, 3);
-st = struct('gain_shift', NaN, 'rmin', NaN, 'test', 0, 'line', '');
+st = struct('gain_shift', NaN, 'rmin', NaN, 'test', 0, 'line', '', 'soft', NaN, 'clamp', NaN, 'pl', NaN);
 for i = 1:numel(L)
     if ~isempty(strfind(L{i}, 'gain_shift'))
         st.line = L{i};
+        [k, x] = app_parse_line(L{i});                  % rev 4.0: soft / clamp / pl (NaN o app cu)
+        if strcmp(k, 'status'), st.soft = x.soft;  st.clamp = x.clamp;  st.pl = x.pl; end
         t = regexp(L{i}, 'gain_shift (\d+)', 'tokens', 'once');  if ~isempty(t), st.gain_shift = str2double(t{1}); end
         t = regexp(L{i}, 'rmin (\d+)', 'tokens', 'once');        if ~isempty(t), st.rmin = str2double(t{1}); end
         t = regexp(L{i}, 'test (\d)', 'tokens', 'once');         if ~isempty(t), st.test = str2double(t{1}); end
@@ -306,7 +317,8 @@ end
 
 function v = parse_frame(ln)
 % tra ve [t_ms seq crc_ok cfo_hz bit_err bytes raw_err erased] hoac []  (app_parse_line.m, dung chung voi
-% ofdm33_gui). raw_err = bit kenh sai (REP2: erased + 2 x fixed), erased = NaN tru khung REP2 (rev 3.9)
+% ofdm33_gui). raw_err = bit kenh sai (REP2 cung: erased + 2 x fixed; khung mem, bytes 1792: fixed),
+% erased = NaN tru khung REP2 (rev 3.9; khung mem: bit ma |lambda1 + lambda2| <= 2)
 [k, x] = app_parse_line(ln);
 if strcmp(k, 'frame'), v = [x.row, x.erased]; else, v = []; end
 end
@@ -314,19 +326,24 @@ end
 function print_frame(n, v)
 if isnan(v(5)), e = ''; else, e = sprintf('  bit loi %4d', v(5)); end
 if ~isnan(v(7)) && v(7) ~= v(5), e = sprintf('%s  (kenh sai %d, da sua)', e, v(7)); end
-if numel(v) >= 8 && ~isnan(v(8)), e = sprintf('%s  [REP2 xoa %d]', e, v(8)); end
+if numel(v) >= 8 && ~isnan(v(8))
+    if v(6) == 1792, e = sprintf('%s  [REP2 mem, |l|<=2: %d]', e, v(8)); else, e = sprintf('%s  [REP2 xoa %d]', e, v(8)); end
+end
+if v(6) == 1792 && (numel(v) < 8 || isnan(v(8))), e = [e '  [mem]']; end
 ok = 'CRC';  if v(3), ok = 'OK '; end
 fprintf('%4d  seq %3d  %s  CFO %+6.2f Hz%s\n', n, v(2), ok, v(4), e);
 end
 
 function sm = parse_summary(L)
 % bo dem in khi dung g (app_parse_line.m)
-sm = struct('ok', [], 'bad', [], 'detected', [], 'demapped', [], 'drops', [], 'ber', NaN, 'chber', NaN);
+sm = struct('ok', [], 'bad', [], 'detected', [], 'demapped', [], 'drops', [], 'ber', NaN, 'chber', NaN, ...
+            'soft', NaN, 'hard', NaN, 'dec_avg', NaN, 'dec_max', NaN);
 for i = 1:numel(L)
     [k, x] = app_parse_line(L{i});
     switch k
         case 'stopped'
             sm.ok = x.ok; sm.bad = x.bad; sm.detected = x.detected; sm.demapped = x.demapped; sm.drops = x.drops;
+            sm.soft = x.soft; sm.hard = x.hard; sm.dec_avg = x.dec_avg; sm.dec_max = x.dec_max;   % rev 4.0 (NaN cu)
         case 'test', sm.ber = x.ber;
         case 'fec',  sm.chber = x.chber;
     end

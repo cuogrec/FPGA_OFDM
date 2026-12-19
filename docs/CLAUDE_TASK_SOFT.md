@@ -107,6 +107,15 @@ Commit: `app rev 4.0: soft Viterbi (S0, R2s), soft_en command, decode timing`.
 
 Commit: `tools: rev 4.0 soft mode in parser, GUI, test_ho, decode_dma`.
 
+> **Đã làm (19/12):**
+> - Kiểm thử tự động `matlab/test_soft_tools.m`: parser/rev trên log rev 4.0 tổng hợp, `ofdm_decode_dma` 1792/224 byte, `ofdm_rx_ref` `opt.soft`, phát lại GUI cho log 4.0 và 3.9 – tất cả PASS.
+> - Hồi quy:
+>   - parser cũ so với mới trên 229 file log `data/` (1,37 triệu dòng): 0 dòng khác;
+>   - GUI cũ so với mới trên 8 `uart.log` của `data/gui_*`: `frames.csv` và bộ đếm giống hệt.
+> - `test_ho` chạy khô với soft: PASS. Nếu `h3_summary.csv` đã có header cũ thì ghi sang `h3_summary_v2.csv`.
+> - Mô hình FFT lượng tử tách thành `ofdm_fftq.m`, dùng chung cho `ben_sim` và `ofdm_rx_ref` (`test_soft_dec` cho kết quả trùng từng dòng sau khi tách).
+> - Kế hoạch bể: `docs/TEST_SOFT.md` + `matlab/test_soft.m`, có `T.dry_run`.
+
 ---
 
 ## Kế hoạch thử ở bể (viết vào `docs/TEST_SOFT.md` để người dùng làm)

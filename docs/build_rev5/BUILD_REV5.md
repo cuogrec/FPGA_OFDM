@@ -72,6 +72,8 @@ Kiểm block design (`reports.tcl`): `BDCELL sl_soft 7:7`; `u_demap/soft_en ← 
 
 ## Việc người dùng làm trong Vitis (workspace mới `C:\vitis_ws5`)
 
+> **Cập nhật pha C (19/12):** `C:\vitis_ws5` **đã được tạo** bằng `mk_ws5.py` và app đã là **rev 4.0** (`C:\vitis_ws5\ofdm33_app\build\ofdm33_app.elf`, bản sao `build_soft/ofdm33_app_rev40.elf`). Sau khi sửa `sw/ofdm33_app.c`, build lại bằng `vitis.bat -s docs\build_rev5\build_app_ws5.py` (chép source vào `src/` rồi build). Nếu báo `workspace ... already in use`: đóng Vitis IDE, hoặc dừng tiến trình `java` (RigelApp) / `python` (slxcmd server) còn sót từ lần chạy `vitis -s` trước. Bước 1 dưới đây chỉ dùng khi tạo lại từ đầu (xóa `C:\vitis_ws5` trước). Quy trình nạp và đo: `docs/TEST_SOFT.md`.
+
 1. **Tạo workspace** (không đụng `C:\vitis_ws2`, `C:\vitis_ws3`; script dừng nếu `C:\vitis_ws5` đã có):
    ```
    C:\Xilinx2\Vitis\2024.2\bin\vitis.bat -s docs\build_rev5\mk_ws5.py        (khoảng 2 phút)
@@ -95,4 +97,4 @@ Kiểm block design (`reports.tcl`): `BDCELL sl_soft 7:7`; `u_demap/soft_en ← 
 ## Phiên bản
 
 - **Bitstream rev 5:** rev 4 + `soft_en` (gpio_cfg bit 7) + đầu ra mềm 8 bit, `SOFT_SH = 16` cố định, D1 (phép thử Q) không làm.
-- **App:** chưa đổi (rev 3.9). App rev 4.0 (Viterbi mềm) là pha C.
+- **App:** rev 4.0 (pha C, commit `fa88f63`): Viterbi mềm S0 / R2s, lệnh `S` / `K`, đo thời gian giải; chạy được cả trên rev 4 (chỉ cứng). Xem `sw/README_SW.md` mục rev 4.0.

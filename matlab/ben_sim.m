@@ -405,15 +405,8 @@ end
 %% ---------------- gia tri mem 8 bit (PL, ofdm_soft_q) ----------------
 function Y = fftq(y, rx, P)
 % dau ra FFT nguyen cua RTL cho khung rx (n0 = rx.start, CFO = rx.cfo_hz): cart_sat (bb_shift 2: +-8191),
-% CORDIC rotate (lam tron xuong), FFT khong chia (lam tron) -- nhu sim/mc rtl_model.rot_fft
-N = P.N;  SL = N + P.CP;  L = N / 2;
-nn = (0:SL * 17 + N - 1).';
-r = double(y(:));  r = min(max(real(r), -8191), 8191) + 1j * min(max(imag(r), -8191), 8191);
-phi = rx.cfo_hz * pi * N / P.fsb;
-seg = r(rx.start + nn) .* exp(-1j * phi / L * nn);
-seg = floor(real(seg)) + 1j * floor(imag(seg));
-Y = zeros(N, 17);
-for s = 1:17, v = fft(seg(s * SL + (1:N)));  Y(:, s) = round(real(v)) + 1j * round(imag(v)); end
+% CORDIC rotate (lam tron xuong), FFT khong chia (lam tron) -- nhu sim/mc rtl_model.rot_fft (ofdm_fftq.m, pha D)
+Y = ofdm_fftq(y, rx.start, rx.cfo_hz, P);
 end
 
 function [mode, ss, k] = qcfg(opt, name)
