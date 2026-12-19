@@ -1,7 +1,10 @@
 # CLAUDE_TASK_SOFT – Giai đoạn 3: đường giá trị mềm + Viterbi mềm (app rev 4.0)
 
 Repo: `C:\Users\npcuo\Documents\ofdm33`. Trả lời bằng tiếng Việt.
-Tạo nhánh mới **`soft`** từ `ben` (đầu nhánh hiện tại 97ff361). Commit theo từng pha, **không push, không merge** cho tới khi người dùng duyệt.
+Tạo nhánh mới **`soft`** từ tag **`datn-2026-12`** (main đã gồm `ben`, `xsim2` và bitstream rev 4 có `nb_off` + `ltf_rep`). Commit theo từng pha, **không push, không merge** cho tới khi người dùng duyệt.
+
+> **Cập nhật 18/12/2026 (sau khi nộp quyển):** kế hoạch viết ngày 09/12 trên nền `ben`. Từ đó đến nay đã thêm bitstream **rev 4** (`nb_off` bit 27, `ltf` bits [31:28] của gpio_cfg kênh 1) và app rev 3.9 trên `C:\vitis_ws3` (platform `ofdm33_plat_r4`). Bản rev 4 + app 3.9 là bản **demo khi bảo vệ – tuyệt đối không ghi đè** (bit/xsa/platform/workspace). Bản mới đặt tên **rev 5**, workspace Vitis mới (ví dụ `C:\vitis_ws5`). Mọi chỗ dưới đây nhắc `C:\vitis_ws2` hiểu là "không đụng `C:\vitis_ws2` và `C:\vitis_ws3`".
+> Trước khi làm pha B: kiểm lại gpio_cfg kênh 1 – bit 7 vẫn trống – và cách `rmin` (kênh 2) nối vào `ofdm_sync_sc` sau rev 4.
 
 Tài liệu thiết kế gốc: **`docs/ben_soft_design.md`** mục 1 (đường mềm). Làm đúng theo đó, chỗ nào lệch phải nói rõ lý do.
 Phạm vi lần này: **chỉ mục 1 (S0/R2s)**. Mục 2 (D1 abort, D2 xcorr, D3) **chưa làm**. Riêng D1 mức 1 (phép thử Q + bộ đếm `q_reject`, không abort) là **tùy chọn** ở pha B – chỉ làm nếu không làm phức tạp thêm timing/kiểm thử; nếu làm thì mặc định tắt và tách commit.
@@ -16,7 +19,7 @@ Phạm vi lần này: **chỉ mục 1 (S0/R2s)**. Mục 2 (D1 abort, D2 xcorr, D
   - Bitstream mới + app rev 3.9: `soft_en = 0` (bit 7 = 0, rmin < 2^28) → xuất bit cứng y như cũ, 224 byte/khung.
   - App rev 4.0 + bitstream cũ: app phát hiện qua số byte DMA nhận được (`got`) hoặc thanh ghi phiên bản, tự về chế độ cứng, in cảnh báo một lần.
 - Không đổi khung TX, không đổi `run_tx.m` (giá trị mềm chỉ là chuyện bộ thu). Không commit `matlab/run_tx.m` (đang có sửa riêng của người dùng).
-- Không ghi đè workspace Vitis `C:\vitis_ws2` hay bitstream/platform đang dùng. Build ra thư mục riêng; người dùng tự copy/nạp.
+- Không ghi đè workspace Vitis `C:\vitis_ws2`, `C:\vitis_ws3` hay bitstream/platform rev 4 đang dùng. Build ra thư mục riêng; người dùng tự copy/nạp.
 - Dòng in UART giữ định dạng rev 3.9 (GUI, `rx_log`, `test_ho` đọc được); chỉ thêm trường/tag như mô tả dưới.
 - Mỗi pha xong: **dừng, báo cáo**, chờ người dùng duyệt rồi mới sang pha sau.
 
@@ -94,11 +97,12 @@ Commit: `tools: rev 4.0 soft mode in parser, GUI, test_ho, decode_dma`.
 ---
 
 ## Kế hoạch thử ở bể (viết vào `docs/TEST_SOFT.md` để người dùng làm)
-- Cùng cấu hình 09/12: không ampli, Focusrite max, cắt đỉnh 7 dB, gain 4, thr 180, 150 khung/lượt.
-- REP2: A = 0,3 / 0,25 / 0,2 / 0,15, mỗi mức chạy `soft 0` rồi `soft 1` liền nhau (cùng rmin: 1200 / 1000 / 800 / 800). FEC: A = 0,45 / 0,3 với `soft 0` / `soft 1`.
+- Cùng cấu hình 09/12 và 17/12: không ampli, Focusrite max, cắt đỉnh 7 dB, gain 4, thr 180, nb bật, ltf 0, 150 khung/lượt. Lưu ý 17/12 tín hiệu mạnh hơn 09/12 khoảng 3,5 dB (REP2 A = 0,2 khi đó đã 150/150, BER kênh 9 %) → **mở rộng dải biên độ xuống thấp hơn** để thấy vách của cả cứng và mềm.
+- REP2: A = 0,2 / 0,15 / 0,12 / 0,1 / 0,08, mỗi mức chạy `soft 0` rồi `soft 1` liền nhau (cùng rmin; đặt rmin ≈ √(Rn·Rs) đo bằng `n`/`l` đầu buổi, giảm theo biên độ, không dưới mức đã kiểm im lặng). FEC: A = 0,3 / 0,2 / 0,15 với `soft 0` / `soft 1`.
+- Viết thêm `matlab/test_soft.m` (theo mẫu test_ltf.m / test_nb.m) chạy tự động: gửi lệnh soft qua UART, phát, lưu csv/log mỗi lượt và bảng tổng `SOFT_results_*.txt`.
 - Mỗi rmin mới kiểm `g` im lặng 30 s.
 - Bảng kết quả mẫu: A, rmin, chế độ, soft, phát hiện, đúng, BER kênh, thời gian giải.
-- Tiêu chí đạt: REP2 soft ở A = 0,2 ≥ 90 % khung đúng; không hồi quy ở A ≥ 0,3; thời gian giải lớn nhất < 200 ms.
+- Tiêu chí đạt: ở biên độ mà REP2 cứng chỉ còn ≤ 20 % khung đúng, REP2 soft đạt ≥ 90 %; ước lượng lợi (dB) = chênh biên độ để đạt cùng 90 % khung đúng; không hồi quy ở biên độ lớn; thời gian giải lớn nhất < 200 ms; `soft 0` trên bitstream rev 5 cho kết quả như rev 4.
 
 ## Báo cáo cuối mỗi pha
 Danh sách file thêm/sửa, commit hash, bảng kết quả, chỗ lệch so với thiết kế, việc người dùng phải làm (build/nạp/thử). Nhắc: chưa push, chưa merge.
