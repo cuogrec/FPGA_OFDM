@@ -15,6 +15,10 @@
 %    phat = so o nhip khung tu dong F dung nhip dau den cuoi (round((t cuoi - t dau) / chu ky) + 1); mat = o khong co F;
 %    bat nham = CRC sai VA lech nhip (CRC sai dung nhip = loi giai ma); khong co khung dung lam moc -> NaN;
 %    dung % = dung / phat. det_pct = (phat - mat) / phat < 95 % -> canh bao, bien do do khong dung de tinh dB.
+%    mat dau luot: suy tu seq cua khung dung dau tien (phat tu seq 0, 50 khung lap lai), cong vao mat va phat (cot "mdau");
+%      > T.head_max khung -> canh bao rieng: co the g bat dau tre hon luc phat. Khong co khung dung -> khong ro, khong cong.
+%    luot thieu: so dong F < T.frames -> canh bao, bien do do cung khong dung (phat du ~168 khung trong thoi gian cho nen
+%      thieu dong F la da mat >= ~10 %).
 %    t_ms cua app lay SAU khi giai ma -> khung giai hong den tre (09/12: 9-12 ms): cua so nhip [-5, 5 + tre] ms,
 %    tre = max(15, thoi gian giai max cua luot) (T.late_ms = [] ) hoac T.late_ms (0 = doi xung +/-5 ms).
 %    BER kenh: luot cung = moi dong F (nhu cu); luot mem = CHI khung CRC dung (ghi ro o cot "tren").
@@ -44,6 +48,8 @@ T.rmin_min = 800;                % khong dat rmin duoi muc nay (09/12: g im lang
 T.silent_s = 30;  T.rmin_step = 1.5;  T.rmin_tries = 3;
 T.late_ms  = [];                 % tre cho phep cua khung CRC sai (ms); [] = max(15, giai ma max cua luot)
 T.det_min  = 95;                 % % (phat - mat) / phat toi thieu de dung bien do khi tinh dB
+T.seq_len  = 50;                 % so khung thu trong mot vong phat (seq 0..49), phat tu seq 0
+T.head_max = 18;                 % mat dau luot nhieu hon -> canh bao g bat dau tre (phat du 168 - 150 khung)
 T.gain_db  = 1.5;                % tieu chi chinh: loi REP2 (dB)
 T.preroll_s = 2.0;
 T.dry_run  = false;
@@ -101,7 +107,7 @@ fprintf('-> %s\n', R{1});
 modes = {'rep2', T.rep2_amps; 'fec', T.fec_amps};
 RES = struct('mode', {}, 'amp', {}, 'rmin', {}, 'soft', {}, 'rows', {}, 'detected', {}, 'phat', {}, 'ok', {}, ...
              'mat', {}, 'junk', {}, 'ok_pct', {}, 'det_pct', {}, 'chber', {}, 'chber_on', {}, 'chber_n', {}, ...
-             'erased', {}, 'dec_avg', {}, 'dec_max', {}, 'nsoft', {}, 'nhard', {}, 'late_ms', {}, 'file', {});
+             'erased', {}, 'dec_avg', {}, 'dec_max', {}, 'nsoft', {}, 'nhard', {}, 'late_ms', {}, 'mat_dau', {}, 'short', {}, 'use', {}, 'file', {});
 W = {};                                                % canh bao: in ngay, in lai cuoi bang, ghi vao SOFT_results
 checked = zeros(0, 2);                                 % [rmin so dong F] cac lan g im lang
 floor_r = T.rmin_min;                                  % rmin khong duoi muc nay (tang khi im lang bi bat nham)
@@ -156,8 +162,17 @@ for im = 1:size(modes, 1)
             if ~isempty(po), stop(po);  pause(1.0); end
             [x, wf] = result(o, PER, T, md, A, rm, sf);
             RES(end + 1) = x; %#ok<SAGROW>
-            fprintf('-> %s\n', row_str(x, T.det_min));
-            if ~(x.det_pct >= T.det_min)
+            fprintf('-> %s\n', row_str(x));
+            if x.short
+                [W, R] = warn_big(W, R, sprintf('%s A %.3f soft %d: luot thieu: %d / %d dong F -> khong dung bien do nay de tinh dB', ...
+                         upper(md), A, sf, x.rows, T.frames));
+            end
+            if x.mat_dau > T.head_max
+                [W, R] = warn_big(W, R, sprintf(['%s A %.3f soft %d: khung dau tien nhan duoc cach dau tin hieu %d khung (> %d): ' ...
+                         'co the g bat dau tre hon luc phat, khong phai mat khung -> do lai luot nay'], upper(md), A, sf, ...
+                         x.mat_dau, T.head_max));
+            end
+            if x.det_pct < T.det_min
                 [W, R] = warn_big(W, R, sprintf('%s A %.3f soft %d: mat %s / phat %s (con %.1f %% < %d %%)%s -> khong dung bien do nay de tinh dB', ...
                          upper(md), A, sf, n2s(x.mat), n2s(x.phat), floor(10 * x.det_pct) / 10, T.det_min, ...
                          ifs(isnan(x.junk), ', khong co moc nhip', '')));
@@ -170,14 +185,17 @@ B = ensure(B, 'soft', 'S', 1);                         % de board o mac dinh
 
 %% ---------------- bang + danh gia ----------------
 R{end + 1} = '';
-R{end + 1} = sprintf('%-5s %5s %6s %4s %5s %11s %13s %4s %8s %9s %-6s %5s %16s', 'loai', 'A', 'rmin', 'soft', 'phat', ...
-                     'phat hien', 'dung', 'mat', 'batnham', 'BER kenh', 'tren', 'xoa', 'giai ma TB/max');
-for k = 1:numel(RES), R{end + 1} = row_str(RES(k), T.det_min); end %#ok<SAGROW>
+R{end + 1} = sprintf('%-5s %5s %6s %4s %5s %11s %13s %4s %4s %8s %9s %-6s %5s %16s', 'loai', 'A', 'rmin', 'soft', 'phat', ...
+                     'phat hien', 'dung', 'mat', 'mdau', 'batnham', 'BER kenh', 'tren', 'xoa', 'giai ma TB/max');
+for k = 1:numel(RES), R{end + 1} = row_str(RES(k)); end %#ok<SAGROW>
 R = [R, { ...
-    '  phat: so o nhip khung tu dong F dung nhip dau den cuoi (chu ky khop tu khung dung); dung % = dung / phat', ...
-    sprintf('  phat hien: bo dem cua board (gom ca bat nham); ! = (phat - mat) / phat < %d %%', T.det_min), ...
-    '  mat: o nhip khong co dong F; bat nham: CRC sai VA lech nhip ngoai [-5, 5 + tre] ms (tre = cot late_ms trong .csv);', ...
-    '       "khong co moc nhip" = ca luot khong co khung CRC dung: bat nham "-", phat / mat tinh tren moi dong F', ...
+    '  phat: so o nhip khung tu dong F dung nhip dau den cuoi (chu ky khop tu khung dung) + mdau; dung % = dung / phat', ...
+    sprintf('  phat hien: bo dem cua board (gom ca bat nham); ! = khong dung de tinh dB: < %d dong F', T.frames), ...
+    sprintf('       hoac (phat - mat) / phat < %d %%', T.det_min), ...
+    '  mat: o nhip khong co dong F, gom mdau = khung mat truoc dong F dung nhip dau tien (suy tu seq khung dung dau)', ...
+    '  bat nham: CRC sai VA lech nhip ngoai [-5, 5 + tre] ms (tre = cot late_ms trong .csv);', ...
+    '       "khong co moc nhip" = ca luot khong co khung CRC dung: bat nham "-", phat / mat tinh tren moi dong F,', ...
+    '       khong ro mat dau luot (mdau "-", khong cong)', ...
     '  BER kenh, cot "tren": F = moi dong F (luot cung, nhu cu); OKn = chi n khung CRC dung (luot mem: raw_err = bit', ...
     '       dau khac tu ma ma hoa lai tu ban tin giai duoc -> chi la bit kenh sai khi giai dung)', ...
     '  xoa: REP2 cung = cap ban sao khac nhau; REP2 mem = bit ma |lambda1 + lambda2| <= 2 (trung binh / khung)'}];
@@ -196,12 +214,12 @@ fc = fullfile(T.dir, sprintf('SOFT_results_%s.csv', stamp));
 fid = fopen(fc, 'w');
 if fid > 0
     fprintf(fid, ['mode,amp,rmin,soft,f_rows,detected,sent,ok,missed,junk,ok_pct,det_pct,chber,chber_on,chber_n,' ...
-                  'erased_mean,dec_avg_ms,dec_max_ms,n_soft,n_hard,late_ms,file\n']);
+                  'erased_mean,dec_avg_ms,dec_max_ms,n_soft,n_hard,late_ms,missed_head,used,file\n']);
     for k = 1:numel(RES)
         s = RES(k);
-        fprintf(fid, '%s,%g,%d,%d,%d,%g,%g,%d,%g,%g,%.1f,%.1f,%.4g,%s,%d,%.4g,%.4g,%.4g,%g,%g,%g,%s\n', s.mode, s.amp, ...
+        fprintf(fid, '%s,%g,%d,%d,%d,%g,%g,%d,%g,%g,%.1f,%.1f,%.4g,%s,%d,%.4g,%.4g,%.4g,%g,%g,%g,%g,%d,%s\n', s.mode, s.amp, ...
                 s.rmin, s.soft, s.rows, s.detected, s.phat, s.ok, s.mat, s.junk, s.ok_pct, s.det_pct, s.chber, s.chber_on, ...
-                s.chber_n, s.erased, s.dec_avg, s.dec_max, s.nsoft, s.nhard, s.late_ms, s.file);
+                s.chber_n, s.erased, s.dec_avg, s.dec_max, s.nsoft, s.nhard, s.late_ms, s.mat_dau, s.use, s.file);
     end
     fclose(fid);  fprintf('Da luu %s\n', fc);
 end
@@ -209,26 +227,27 @@ if T.dry_run, fprintf('\nCHAY KHO: trinh tu lenh UART\n%s\n', strjoin(B.log, ' '
 
 %% ======================================================================
 function [x, wf] = result(o, PER, T, md, A, rm, sf)
-r = soft_frame_count(o.rows, o.summary, 1000 * PER, struct('late_ms', T.late_ms));
+r = soft_frame_count(o.rows, o.summary, 1000 * PER, struct('late_ms', T.late_ms, 'seq_len', T.seq_len, ...
+                     'frames', T.frames, 'det_min', T.det_min));
 wf = r.warn;
 x = struct('mode', md, 'amp', A, 'rmin', rm, 'soft', sf, 'rows', r.rows, 'detected', r.detected, 'phat', r.phat, ...
            'ok', r.ok, 'mat', r.mat, 'junk', r.junk, 'ok_pct', r.ok_pct, 'det_pct', r.det_pct, 'chber', r.chber, ...
            'chber_on', r.chber_on, 'chber_n', r.chber_n, 'erased', NaN, 'dec_avg', NaN, 'dec_max', NaN, ...
-           'nsoft', NaN, 'nhard', NaN, 'late_ms', r.late_ms, 'file', '');
+           'nsoft', NaN, 'nhard', NaN, 'late_ms', r.late_ms, 'mat_dau', r.mat_dau, 'short', r.short, 'use', r.use, 'file', '');
 if strcmp(md, 'rep2'), x.erased = r.erased; end
 sm = o.summary;
 if isfield(sm, 'dec_avg'), x.dec_avg = sm.dec_avg;  x.dec_max = sm.dec_max;  x.nsoft = sm.soft;  x.nhard = sm.hard; end
 if isfield(o, 'files') && ~isempty(o.files), [~, x.file] = fileparts(o.files{1}); end
 end
 
-function s = row_str(x, det_min)
-s = sprintf('%-5s %5.3f %6d %4d %5s %11s %13s %4s %8s %9s %-6s %5s %16s', upper(x.mode), x.amp, x.rmin, x.soft, ...
-            n2s(x.phat), sprintf('%s%s', n2s(x.detected), ifs(x.det_pct >= det_min, ' ', '!')), ...
-            sprintf('%d (%s)', x.ok, pct_s(x.ok_pct)), n2s(x.mat), n2s(x.junk), e2s(x.chber), ...
+function s = row_str(x)
+s = sprintf('%-5s %5.3f %6d %4d %5s %11s %13s %4s %4s %8s %9s %-6s %5s %16s', upper(x.mode), x.amp, x.rmin, x.soft, ...
+            n2s(x.phat), sprintf('%s%s', n2s(x.detected), ifs(x.use, ' ', '!')), ...
+            sprintf('%d (%s)', x.ok, pct_s(x.ok_pct)), n2s(x.mat), n2s(x.mat_dau), n2s(x.junk), e2s(x.chber), ...
             ifs(strcmp(x.chber_on, 'ok'), sprintf('OK%d', x.chber_n), 'F'), ...
             ifs(isnan(x.erased), '-', sprintf('%.0f', x.erased)), ...
             ifs(isnan(x.dec_max), '-', sprintf('%.1f / %.1f ms', x.dec_avg, x.dec_max)));
-if isnan(x.junk), s = [s '  khong co moc nhip']; end       % ca luot khong co khung CRC dung
+if isnan(x.junk), s = [s '  khong co moc nhip, khong ro mat dau luot']; end       % ca luot khong co khung CRC dung
 end
 
 function L = verdict(RES, T)
@@ -241,9 +260,9 @@ for md = {'rep2', 'fec'}
     if isempty(X), continue; end
     M = upper(md{1});
     amps = unique([X.amp]);
-    low = amps(arrayfun(@(a) any(~([X([X.amp] == a).det_pct] >= T.det_min)), amps));
+    low = amps(arrayfun(@(a) any(~[X([X.amp] == a).use]), amps));
     if ~isempty(low)
-        L{end + 1} = sprintf('  %s: bo A = %s khi tinh dB ((phat - mat) / phat < %d %%)', M, strjoin(arrayfun(@(a) ...
+        L{end + 1} = sprintf('  %s: bo A = %s khi tinh dB (luot thieu dong F hoac (phat - mat) / phat < %d %%)', M, strjoin(arrayfun(@(a) ...
                              sprintf('%.3f', a), low, 'UniformOutput', false), ', '), T.det_min); %#ok<AGROW>
     end
     h = X([X.soft] == 0 & ~ismember([X.amp], low));  s = X([X.soft] == 1 & ~ismember([X.amp], low));
@@ -387,9 +406,9 @@ switch cmd
             pdet = 1 / (1 + exp(-(20 * log10(B.amp / ad)) / 0.8));
             pok  = 1 / (1 + exp(-(20 * log10(B.amp / a0)) / 0.8));
             rows = zeros(0, 8);  nok = 0;
-            for k = 0:3 * a.N
+            for k = 0:floor((1000 * a.secs - 2000) / per)   % nhu that: ~168 khung trong thoi gian cho
                 if size(rows, 1) >= a.N, break; end
-                tk = 600 + per * k;
+                tk = 2000 + per * k;
                 if rand < 0.01
                     rows(end + 1, :) = [round(tk - 40 - 30 * rand), randi(255), 0, 0.1, 400, by, 900, ifs(r2, 450, NaN)]; %#ok<AGROW>
                     continue;

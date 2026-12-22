@@ -10,6 +10,7 @@ function T = test_soft_tools(opt)
 %   4. soft_frame_count (dem khung cua test_soft.m) tren log be 09/12 (data/gui_20261209_163859, app 3.9, chu ky
 %      410 ms): REP2 A 0,2 -> phat hien 150, dung 23; FEC A 0,3 -> 150, 12, khong bat nham; + ca tong hop (khung
 %      giai hong den tre, bat nham lech nhip, khong co khung dung -> NaN, BER kenh mem chi tren khung dung)
+%      + mat dau luot theo seq (17/12: = 0), luot thieu dong F bi loai
 %   5. ofdm33_gui replay: log rev 4.0 -> soft bat, loai khung 'REP2 mem', thoi gian giai ma; log rev 3.9 khong doi
 %   File tam: tempdir/test_soft_tools.
 if nargin < 1, opt = struct(); end
@@ -123,6 +124,49 @@ T(end + 1) = add('tong hop: mat 20 + bat nham 20 / 150 -> det_pct 86,7 % < 95 % 
                  r.junk == 20 && r.phat == 150 && r.det_pct < 95 && abs(r.det_pct - 100 * 130 / 150) < 1e-9, ...
                  sprintf('%s, det_pct %.1f %%', cnt_str(r), r.det_pct));
 
+% ---- mat dau / cuoi luot (opt nhu test_soft: seq_len 50, frames 150, det_min 95) ----
+o9 = struct('frames', 150, 'det_min', 95);  os = o9;  os.seq_len = 50;      % 09/12 phat bang run_tx: khong co seq_len
+[rows, sm] = g_run(f09, 'stopped: 0 OK, 1 CRC errors');               % FEC, rmin 2000: 1 dong F
+r = soft_frame_count(rows, sm, 410, o9);
+T(end + 1) = add('09/12 FEC rmin 2000 (1 dong F): luot thieu -> bi loai du det_pct 100 %', r.rows == 1 && r.short && ~r.use && ...
+                 r.det_pct == 100, use_str(r));
+[rows, sm] = g_run(f09, 'stopped: 23 OK, 127 CRC errors');
+r = soft_frame_count(rows, sm, 410, o9);
+T(end + 1) = add('09/12 REP2 A 0,2: det_pct 98,0 %, khong bi loai', ~r.short && r.use && isnan(r.mat_dau) && ...
+                 abs(r.det_pct - 100 * 144 / 147) < 1e-9, use_str(r));
+sl = (0:149).';  t = 2000 + per * sl;                                 % khung that: o nhip sl, seq = mod(sl, 50)
+fr = @(t, sl, okv) [t, mod(sl, 50), okv, zeros(numel(t), 2), 224 * ones(numel(t), 1), 20 * ones(numel(t), 1), NaN(numel(t), 1)];
+rows = fr(t(1:140), sl(1:140), ones(140, 1));
+rows = sortrows([rows; fr(t(10:14:136) + 200, 77 * ones(10, 1), zeros(10, 1))]);   % 10 bat nham giua hai khung
+r = soft_frame_count(rows, struct('detected', 150), per, os);
+T(end + 1) = add('tong hop: 150 dong F co 10 bat nham, khong mat khung -> KHONG bi loai', r.rows == 150 && r.junk == 10 && ...
+                 r.mat == 0 && r.phat == 140 && r.mat_dau == 0 && r.use, use_str(r));
+rows = fr(t + 15 * per, sl + 15, ones(150, 1));  rows(1:3, 3) = 0;  rows(1:3, 2) = [200; 9; 77];     % 3 khung dau giai hong
+r = soft_frame_count(rows, struct('detected', 150), per, os);
+T(end + 1) = add('tong hop: mat 15 khung dau, sau do du 150 dong -> mat 15, phat 165, det_pct 90,9 %, bi loai', r.mat == 15 && ...
+                 r.mat_dau == 15 && r.phat == 165 && abs(r.det_pct - 100 * 150 / 165) < 1e-9 && ~r.short && ~r.use, use_str(r));
+r = soft_frame_count(rows, struct('detected', 150), per, o9);
+T(end + 1) = add('tong hop: cung luot do, khong truyen seq_len -> khong cong mat dau', r.mat == 0 && r.phat == 150 && ...
+                 isnan(r.mat_dau) && r.use, use_str(r));
+rows(:, 3) = 0;
+r = soft_frame_count(rows, struct('detected', 150), per, os);
+T(end + 1) = add('tong hop: khong co khung CRC dung -> mat dau NaN, khong cong', isnan(r.mat_dau) && r.mat == 0 && r.phat == 150, use_str(r));
+% be 17/12: test_ltf / test_nb phat tu seq 0 voi cung trinh tu play -> g nhu test_soft -> mat_dau phai = 0
+d17 = fullfile(here, 'data', 'rev4_20261217');
+fl = [dir(fullfile(d17, '*_g_LTF_3a_*.csv')); dir(fullfile(d17, '*_g_LTF_3b_*.csv')); dir(fullfile(d17, '*_g_LTF_3c_*.csv')); ...
+      dir(fullfile(d17, '*_g_NB*_khongtone.csv'))];
+md = NaN(1, numel(fl));  ds = '';
+for i = 1:numel(fl)
+    m = regexp(fl(i).name, '_tx(\d)_', 'tokens', 'once');  if isempty(m), M = 0; else, M = str2double(m{1}); end
+    Pm = ofdm_params(M);
+    r = soft_frame_count(readmatrix(fullfile(d17, fl(i).name)), [], 1000 * (Pm.N + Pm.CP) * Pm.frame_syms / Pm.fsb + 150, ...
+                         struct('seq_len', 50));
+    md(i) = r.mat_dau;  ds = sprintf('%s%d+%d/%d ', ds, r.mat_dau, r.mat - r.mat_dau, r.phat);
+    if ~isempty(r.warn), ds = [ds '(' r.warn ') ']; end %#ok<AGROW>
+end
+T(end + 1) = add('17/12 LTF_3a/3b/3c, NB*_khongtone: mat_dau = 0', numel(fl) == 8 && all(md == 0), ...
+                 sprintf('%d file, dau+giua/phat: %s', numel(fl), ds));
+
 %% 5. GUI replay
 if opt.gui
     f40 = fullfile(tmp, 'uart_rev40.log');
@@ -155,6 +199,11 @@ for i = s:e
     if strcmp(k, 'frame'), rows(end + 1, :) = [x.row, x.erased]; end %#ok<AGROW>
     if strcmp(k, 'stopped'), sm = x; end
 end
+end
+
+function s = use_str(r)
+s = sprintf('%d dong F, phat %g, mat %g (dau %g), bat nham %g, det_pct %.1f %%, thieu %d, dung duoc %d', r.rows, r.phat, r.mat, ...
+            r.mat_dau, r.junk, r.det_pct, r.short, r.use);
 end
 
 function s = cnt_str(r, c0)

@@ -108,11 +108,12 @@ Script không dùng `classify_frames.m`. Hàm đó coi khung CRC sai có `raw_er
 
 | Cột | Cách tính |
 |---|---|
-| **phát** | Số ô nhịp khung từ dòng `F` đúng nhịp đầu tiên đến cuối cùng: `round((t cuối − t đầu) / chu kỳ) + 1`. Chu kỳ được khớp trên các khung CRC đúng. Với `test_soft` chu kỳ danh nghĩa là 510 ms (360 ms khung + 150 ms nghỉ). |
-| **phát hiện** | Bộ đếm của board ở dòng dừng `g` (`detected n`), tính cả khung bắt nhầm. Chỉ để tham khảo, **không** dùng để tính tỉ lệ. Dấu `!` nghĩa là (phát − mất) / phát < 95 %. |
+| **phát** | Số ô nhịp khung từ dòng `F` đúng nhịp đầu tiên đến cuối cùng: `round((t cuối − t đầu) / chu kỳ) + 1`. Chu kỳ được khớp trên các khung CRC đúng. Với `test_soft` chu kỳ danh nghĩa là 510 ms (360 ms khung + 150 ms nghỉ). Cộng thêm **mdau**. |
+| **phát hiện** | Bộ đếm của board ở dòng dừng `g` (`detected n`), tính cả khung bắt nhầm. Chỉ để tham khảo, **không** dùng để tính tỉ lệ. Dấu `!` nghĩa là lượt không được dùng để tính dB (xem dưới). |
 | **đúng** | Số dòng `F` có CRC đúng. % đúng = đúng / phát, **không** chia cho 150 cố định. |
-| **mất** | Số ô nhịp không có dòng `F` nào. |
-| **bắt nhầm** | Khung CRC sai **và** lệch nhịp. Khung CRC sai mà đúng nhịp là lỗi giải mã. Nếu không có khung CRC đúng nào để làm mốc nhịp thì ghi `-` (NaN) và cuối dòng có `khong co moc nhip`; phát / mất vẫn được tính, trên mọi dòng `F`. |
+| **mất** | Số ô nhịp không có dòng `F` nào, cộng thêm **mdau**. |
+| **mdau** | Số khung mất **trước** dòng `F` đúng nhịp đầu tiên. Tín hiệu luôn phát từ seq 0 và lặp lại 50 khung, nên suy được từ khung CRC đúng đầu tiên (seq *s*, ô nhịp *k_ok*) và ô đúng nhịp đầu tiên *k_dau*: `mdau = mod(s − (k_ok − k_dau), 50)`. Không có khung CRC đúng nào thì ghi `-` và không cộng. |
+| **bắt nhầm** | Khung CRC sai **và** lệch nhịp. Khung CRC sai mà đúng nhịp là lỗi giải mã. Nếu không có khung CRC đúng nào để làm mốc nhịp thì ghi `-` (NaN) và cuối dòng có `khong co moc nhip, khong ro mat dau luot`; phát / mất vẫn được tính, trên mọi dòng `F`. |
 
 **Cửa sổ "đúng nhịp" là [−5, 5 + trễ] ms, không phải ±5 ms.** App lấy `t_ms` **sau** khi giải mã (`sw/ofdm33_app.c`, `cmd_run`), và khung giải hỏng phải thử hết các bộ giải nên tới trễ hơn.
 - Log 09/12 (app 3.9): **mọi** khung CRC sai đều trễ 9–12 ms so với nhịp của khung đúng.
@@ -120,7 +121,15 @@ Script không dùng `classify_frames.m`. Hàm đó coi khung CRC sai có `raw_er
 - Trễ = max(15 ms, thời gian giải lớn nhất của lượt). Đặt `T.late_ms` để chọn tay; `T.late_ms = 0` cho cửa sổ đối xứng ±5 ms.
 - Khung tới **sớm** (ví dụ −45 ms) là bộ dò kích nhầm trong khoảng lặng trước khung. Trường hợp này thường kéo theo khung thật bị mất ở ô đó.
 - **Tỉ lệ bắt được khung** `det_pct` = 100·(phát − mất) / phát. Không dùng bộ đếm của board, vì nó gồm cả bắt nhầm nên che khung mất: 09/12 REP2 A = 0,2 mất 3 khung mà phát hiện / phát ra 102 %, còn `det_pct` là 98,0 %.
-- `det_pct` < 95 %: script in cảnh báo (`mat x / phat y`), và phần đánh giá bỏ biên độ đó (cả cứng lẫn mềm) khi tính dB.
+
+**Lượt bị loại khi tính dB.** Chỉ cần lượt cứng hoặc lượt mềm bị loại thì bỏ biên độ đó ở cả hai:
+- **`det_pct` < 95 %:** cảnh báo `mat x / phat y`.
+- **Lượt thiếu, số dòng `F` < `T.frames`:** cảnh báo `luot thieu: n / 150 dong F`. Trong thời gian chờ, script phát khoảng 168 khung, nên thiếu 150 dòng nghĩa là đã mất từ khoảng 10 % trở lên. Điều kiện này bắt được khung mất ở cuối lượt. Ví dụ 09/12, FEC ở rmin 2000 chỉ nhận 1 dòng `F` mà `det_pct` vẫn ra 100 %.
+- Không dùng điều kiện phát < 95 % `T.frames`: lượt dừng ở 150 dòng `F` gồm cả bắt nhầm, nên chỉ 8 khung bắt nhầm là lượt tốt bị loại oan.
+
+**mdau > 18** (`T.head_max`): cảnh báo riêng, vì nhiều khả năng `g` bắt đầu trễ hơn lúc phát chứ không phải mất khung. Nên **đo lại** lượt đó. mdau = 49 thường là một khung bắt nhầm rơi đúng nhịp ngay trước khung thật đầu tiên.
+
+`mdau` chỉ đúng khi tín hiệu phát từ seq 0, nên phải truyền `opt.seq_len = 50`; `test_soft` tự truyền. Với log phát bằng `run_tx` (như 09/12) thì không truyền. Kiểm trên 8 lượt bể 17/12 có cùng cách phát (`LTF_3a/3b/3c`, `NB*_khongtone`): `mdau` = 0 ở cả 8.
 
 Kiểm trên log 09/12 (`test_soft_tools`, mục 4):
 
@@ -135,12 +144,12 @@ Làm tay bằng GUI cũng được: ô **mềm (S)** / **kẹp (K)** ở cột �
 
 ## 5. Bảng kết quả (mẫu `SOFT_results_*.txt`)
 
-| Loại | A | rmin | soft | phát | phát hiện | đúng (%) | mất | bắt nhầm | BER kênh | trên | xóa* | giải mã TB / max (ms) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| REP2 | 0,2 | … | 0 | … | … | … (…%) | … | … | … | F | … | … |
-| REP2 | 0,2 | … | 1 | | | | | | | OK*n* | | |
-| … | | | | | | | | | | | | |
-| FEC | 0,15 | … | 1 | | | | | | | | | |
+| Loại | A | rmin | soft | phát | phát hiện | đúng (%) | mất | mdau | bắt nhầm | BER kênh | trên | xóa* | giải mã TB / max (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| REP2 | 0,2 | … | 0 | … | … | … (…%) | … | … | … | … | F | … | … |
+| REP2 | 0,2 | … | 1 | | | | | | | | OK*n* | | |
+| … | | | | | | | | | | | | | |
+| FEC | 0,15 | … | 1 | | | | | | | | | | |
 
 \* REP2 cứng: cặp bản sao khác nhau. REP2 mềm: bit mã có |λ1 + λ2| ≤ 2 (trung bình mỗi khung).
 
@@ -149,14 +158,14 @@ BER kênh, theo cột **trên**:
 - **OK*n***, lượt mềm: **chỉ** tính trên *n* khung CRC đúng. Ở khung mềm, `raw_err` là số bit dấu khác với từ mã được mã hoá lại từ bản tin giải ra. Con số này chỉ bằng số bit kênh sai khi giải đúng; ở khung hỏng nó vô nghĩa.
 - Vì vậy BER kênh của lượt mềm thường thấp hơn lượt cứng cùng biên độ (vì đã lọc theo khung đúng). Đừng so hai cột này với nhau.
 
-File `.csv` cùng tên có đủ các cột, cùng với `f_rows` (số dòng F), `det_pct`, `chber_on`, `chber_n` và `late_ms`.
+File `.csv` cùng tên có đủ các cột, cùng với `f_rows` (số dòng F), `det_pct`, `chber_on`, `chber_n`, `late_ms`, `missed_head` (mdau) và `used` (1 = dùng để tính dB).
 
 ## 6. Tiêu chí đạt (script in ở cuối bảng)
 
 **Tiêu chí chính: lợi REP2 ≥ 1,5 dB** (`T.gain_db`).
 - Lợi = 20·log10(A₉₀ cứng / A₉₀ mềm), trong đó A₉₀ là biên độ đạt 90 % khung đúng (đúng / phát).
 - A₉₀ được nội suy theo dB giữa biên độ **lớn nhất còn < 90 %** và biên độ ngay trên nó. Cách chọn này chịu được một điểm nhiễu bất thường.
-- Chỉ dùng các biên độ có `det_pct` = (phát − mất) / phát ≥ 95 % ở cả lượt cứng lẫn lượt mềm.
+- Chỉ dùng các biên độ mà cả lượt cứng lẫn lượt mềm đều đủ `T.frames` dòng `F` và có `det_pct` = (phát − mất) / phát ≥ 95 %.
 - Nếu một A₉₀ nằm ngoài dải đo, script in **cận**, ví dụ `loi >= 1.8 dB`. Kết luận chỉ là `DAT` khi cận đã chắc chắn ≥ 1,5 dB. Ngược lại script in `CHUA KET LUAN` kèm gợi ý mở rộng dải biên độ.
 - Mô phỏng pha A dự đoán REP2 lợi khoảng 1–2,5 dB trên kênh bể/hồ, FEC khoảng 0,5–4 dB.
 
