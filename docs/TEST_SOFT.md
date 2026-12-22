@@ -62,20 +62,23 @@ Giống 09/12 và 17/12:
 - gain_shift 4, AGC tắt, thr 180, nb bật, ltf 0;
 - 150 khung/lượt, khoảng nghỉ 150 ms.
 
-Ngày 17/12 tín hiệu mạnh hơn 09/12 khoảng 3,5 dB: REP2 A = 0,2 đã đúng 150/150, BER kênh 9 %. Vì vậy dải biên độ được **kéo xuống** để thấy vách của cả cứng lẫn mềm:
+Ngày 17/12 tín hiệu mạnh hơn 09/12 khoảng 3,5 dB: REP2 A = 0,2 đã đúng 150/150, BER kênh 9 %. Vì vậy dải biên độ được **kéo xuống**. Các bước cách nhau khoảng 1–1,5 dB quanh vách, đủ mịn để nội suy A₉₀ cho cả cứng lẫn mềm:
 
 | Loại | Biên độ A | Mỗi A |
 |---|---|---|
-| REP2 | 0,2 / 0,15 / 0,12 / 0,1 / 0,08 | `soft 0` rồi `soft 1`, liền nhau, cùng rmin |
-| FEC | 0,3 / 0,2 / 0,15 | `soft 0` rồi `soft 1` |
+| REP2 | 0,2 / 0,17 / 0,15 / 0,135 / 0,12 / 0,1 | `soft 0` rồi `soft 1`, liền nhau, cùng rmin |
+| FEC | 0,3 / 0,25 / 0,2 / 0,17 / 0,15 | `soft 0` rồi `soft 1` |
 
-Nếu REP2 mềm vẫn ≥ 90 % ở A = 0,08, thêm 0,06. Nếu REP2 cứng còn > 20 % ở 0,08, thêm 0,06 và 0,05.
+- Nếu REP2 mềm vẫn ≥ 90 % ở A = 0,1: thêm 0,085 và 0,07.
+- Nếu REP2 cứng còn < 90 % ở A = 0,2: thêm 0,25. Lúc đó A₉₀ cứng nằm ngoài dải và lợi chỉ là cận dưới.
 
 **rmin:** một giá trị cho mỗi biên độ, dùng chung cho cả `soft 0` và `soft 1`.
 - Đầu buổi đo nhiễu bằng `n` (R_noise) và đo tone 33 kHz bằng `l` (|bb|).
 - `rmin(A) = √(R_noise · R_signal(A))` (`rmin_rule.m`, |bb| tỉ lệ với A); rmin giảm dần theo biên độ.
 - Không đặt dưới 800 (09/12: `g` im lặng ở 800 cho 0 dòng `F`), và không dưới mức đã từng bắt nhầm.
-- **Mỗi rmin mới phải chạy `g` im lặng 30 s.** Có dòng `F` thì nhân rmin với 1,5 rồi kiểm lại.
+- **Mỗi rmin mới phải chạy `g` im lặng 30 s.** Có dòng `F` thì nhân rmin với 1,5 rồi kiểm lại, tối đa 3 lần.
+  - rmin đã tăng mà im lặng sạch thì thành sàn cho các biên độ sau.
+  - Hết 3 lần mà vẫn còn dòng `F`: script in **cảnh báo lớn** và ghi vào `SOFT_results`. Biên độ đó dùng rmin cuối nhưng sàn không bị nâng, để rmin không leo mãi. Lượt đó có thể lẫn khung bắt nhầm: tìm nguồn nhiễu trước khi tin kết quả.
 
 ## 4. Chạy tự động: `matlab/test_soft.m`
 
@@ -91,12 +94,39 @@ test_soft            % sửa khối T.* đầu file nếu cần (COM, biên đ�
   1. kiểm `g` im lặng nếu rmin mới;
   2. phát 150 khung, chạy `g` với `soft 0` (lệnh `S`, đọc lại `s`);
   3. phát lại cùng tín hiệu, chạy `g` với `soft 1`.
-- Thời gian khoảng 16 lượt × 1,5 phút, cộng các lần kiểm im lặng: tổng ≈ 40–70 phút.
+- `T.softs = [0 1]` (mặc định) chạy cứng trước. Có thể đặt `[1 0]`, chỉ `1` hoặc chỉ `0`. Đặt `T.rep2_amps = []` hoặc `T.fec_amps = []` để bỏ hẳn một loại.
+- Thời gian: 22 lượt × khoảng 1,6 phút (chu kỳ khung 510 ms), cộng các lần kiểm im lặng, tổng ≈ 50–80 phút.
 - Kết quả lưu ở `matlab/data/rev5_<yyyymmdd>/`:
   - CSV/log của từng lượt `g` (tag `SOFT_<loại>_A<1000·A>_s<soft>`, `SOFT_imlang_r<rmin>`);
   - một dòng mỗi lượt trong `runs.csv` (cột note có thêm `[soft s clamp c]`);
   - bảng tổng `SOFT_results_<thời gian>.txt` và `.csv`.
 - Chạy khô không cần board để xem trình tự lệnh: đặt `T.dry_run = true` (kết quả là số giả).
+
+### Cách đếm khung (`matlab/soft_frame_count.m`)
+
+Script không dùng `classify_frames.m`. Hàm đó coi khung CRC sai có `raw_err` > 200 là bắt nhầm, nên ở REP2 A = 0,2 ngày 09/12 nó chỉ đếm được 23 khung thật, trong khi board phát hiện 150. `classify_frames.m` giữ nguyên vì các script khác còn dùng.
+
+| Cột | Cách tính |
+|---|---|
+| **phát** | Số ô nhịp khung từ dòng `F` đúng nhịp đầu tiên đến cuối cùng: `round((t cuối − t đầu) / chu kỳ) + 1`. Chu kỳ được khớp trên các khung CRC đúng. Với `test_soft` chu kỳ danh nghĩa là 510 ms (360 ms khung + 150 ms nghỉ). |
+| **phát hiện** | Bộ đếm của board ở dòng dừng `g` (`detected n`), tính cả khung bắt nhầm. Dấu `!` nghĩa là phát hiện < 95 % số phát. |
+| **đúng** | Số dòng `F` có CRC đúng. % đúng = đúng / phát, **không** chia cho 150 cố định. |
+| **mất** | Số ô nhịp không có dòng `F` nào. |
+| **bắt nhầm** | Khung CRC sai **và** lệch nhịp. Khung CRC sai mà đúng nhịp là lỗi giải mã. Nếu không có khung CRC đúng nào để làm mốc nhịp thì ghi `-` (NaN). |
+
+**Cửa sổ "đúng nhịp" là [−5, 5 + trễ] ms, không phải ±5 ms.** App lấy `t_ms` **sau** khi giải mã (`sw/ofdm33_app.c`, `cmd_run`), và khung giải hỏng phải thử hết các bộ giải nên tới trễ hơn.
+- Log 09/12 (app 3.9): **mọi** khung CRC sai đều trễ 9–12 ms so với nhịp của khung đúng.
+- Nếu dùng ±5 ms, FEC A = 0,3 sẽ ra 138 bắt nhầm trên 150 khung, trong khi thực tế không có khung nào.
+- Trễ = max(15 ms, thời gian giải lớn nhất của lượt). Đặt `T.late_ms` để chọn tay; `T.late_ms = 0` cho cửa sổ đối xứng ±5 ms.
+- Khung tới **sớm** (ví dụ −45 ms) là bộ dò kích nhầm trong khoảng lặng trước khung. Trường hợp này thường kéo theo khung thật bị mất ở ô đó.
+- Lượt có phát hiện < 95 % số phát: script in cảnh báo, và phần đánh giá bỏ biên độ đó (cả cứng lẫn mềm) khi tính dB.
+
+Kiểm trên log 09/12 (`test_soft_tools`, mục 4):
+
+| Lượt (09/12, app 3.9) | phát hiện | đúng | phát | mất | bắt nhầm | `classify_frames` cũ |
+|---|---|---|---|---|---|---|
+| REP2 A 0,2, rmin 800 | 150 | 23 | 147 | 3 | 6 | 23 khung thật, 127 bắt nhầm |
+| FEC A 0,3, rmin 1200 | 150 | 12 | 150 | 0 | 0 | 12 khung thật, 138 bắt nhầm |
 
 Làm tay bằng GUI cũng được: ô **mềm (S)** / **kẹp (K)** ở cột điều khiển. Ô trạng thái FEC hiện `· mềm`; bảng khung có cột loại `REP2 mềm` / `FEC cứng`; dòng dừng có thời gian giải. Nút Preset bể không đổi soft, cũng như không đổi loại khung.
 
@@ -104,26 +134,38 @@ Làm tay bằng GUI cũng được: ô **mềm (S)** / **kẹp (K)** ở cột �
 
 ## 5. Bảng kết quả (mẫu `SOFT_results_*.txt`)
 
-| Loại | A | rmin | soft | phát hiện | đúng | BER kênh | xóa* | giải mã TB / max (ms) | bắt nhầm |
-|---|---|---|---|---|---|---|---|---|---|
-| REP2 | 0,2 | … | 0 | …/150 | …/150 | … | … | … | … |
-| REP2 | 0,2 | … | 1 | | | | | | |
-| … | | | | | | | | | |
-| FEC | 0,15 | … | 1 | | | | | | |
+| Loại | A | rmin | soft | phát | phát hiện | đúng (%) | mất | bắt nhầm | BER kênh | trên | xóa* | giải mã TB / max (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| REP2 | 0,2 | … | 0 | … | … | … (…%) | … | … | … | F | … | … |
+| REP2 | 0,2 | … | 1 | | | | | | | OK*n* | | |
+| … | | | | | | | | | | | | |
+| FEC | 0,15 | … | 1 | | | | | | | | | |
 
 \* REP2 cứng: cặp bản sao khác nhau. REP2 mềm: bit mã có |λ1 + λ2| ≤ 2 (trung bình mỗi khung).
 
-BER kênh tính trên các khung phát hiện được:
-- cứng: FEC = `fixed`, REP2 = `erased + 2·fixed`;
-- mềm: số bit dấu khác từ mã mã hoá lại; ở FEC và ở khung giải đúng thì hai cách tính trùng nhau.
+BER kênh, theo cột **trên**:
+- **F**, lượt cứng: tính trên **mọi** dòng `F`, như trước (FEC = `fixed`, REP2 = `erased + 2·fixed`).
+- **OK*n***, lượt mềm: **chỉ** tính trên *n* khung CRC đúng. Ở khung mềm, `raw_err` là số bit dấu khác với từ mã được mã hoá lại từ bản tin giải ra. Con số này chỉ bằng số bit kênh sai khi giải đúng; ở khung hỏng nó vô nghĩa.
+- Vì vậy BER kênh của lượt mềm thường thấp hơn lượt cứng cùng biên độ (vì đã lọc theo khung đúng). Đừng so hai cột này với nhau.
+
+File `.csv` cùng tên có đủ các cột, cùng với `f_rows` (số dòng F), `det_pct`, `chber_on`, `chber_n` và `late_ms`.
 
 ## 6. Tiêu chí đạt (script in ở cuối bảng)
 
+**Tiêu chí chính: lợi REP2 ≥ 1,5 dB** (`T.gain_db`).
+- Lợi = 20·log10(A₉₀ cứng / A₉₀ mềm), trong đó A₉₀ là biên độ đạt 90 % khung đúng (đúng / phát).
+- A₉₀ được nội suy theo dB giữa biên độ **lớn nhất còn < 90 %** và biên độ ngay trên nó. Cách chọn này chịu được một điểm nhiễu bất thường.
+- Chỉ dùng các biên độ có phát hiện ≥ 95 % số phát ở cả lượt cứng lẫn lượt mềm.
+- Nếu một A₉₀ nằm ngoài dải đo, script in **cận**, ví dụ `loi >= 1.8 dB`. Kết luận chỉ là `DAT` khi cận đã chắc chắn ≥ 1,5 dB. Ngược lại script in `CHUA KET LUAN` kèm gợi ý mở rộng dải biên độ.
+- Mô phỏng pha A dự đoán REP2 lợi khoảng 1–2,5 dB trên kênh bể/hồ, FEC khoảng 0,5–4 dB.
+
+Tiêu chí phụ (script in để tham khảo):
 1. Ở biên độ mà REP2 **cứng** chỉ còn ≤ 20 % khung đúng, REP2 **mềm** đạt ≥ 90 %.
-2. **Lợi (dB)** = 20·log10(A₉₀ cứng / A₉₀ mềm), trong đó A₉₀ là biên độ đạt 90 % khung đúng (nội suy theo dB). Mô phỏng pha A dự đoán cỡ 1–2,5 dB trên kênh bể/hồ cho REP2 và 0,5–4 dB cho FEC.
-3. Không hồi quy ở biên độ lớn nhất: mềm ≥ cứng − 2 %.
-4. Thời gian giải lớn nhất (mềm) < 200 ms.
-5. `soft 0` trên rev 5 cho kết quả như rev 4: so với bảng 09/12 / 17/12 ở cùng biên độ, và với lượt thử nhanh mục 2.4.
+2. Không hồi quy ở biên độ lớn nhất: mềm ≥ cứng − 2 %.
+3. Thời gian giải lớn nhất (mềm) < 200 ms.
+4. `soft 0` trên rev 5 cho kết quả như rev 4: so với bảng 09/12 / 17/12 ở cùng biên độ, và với lượt thử nhanh mục 2.4.
+
+FEC cũng được tính lợi và in ra, nhưng không thuộc tiêu chí chính.
 
 ## 7. Sau buổi đo
 

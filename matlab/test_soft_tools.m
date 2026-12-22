@@ -7,7 +7,10 @@ function T = test_soft_tools(opt)
 %   2. app_rev_detect: '4.0' tu banner va khi khong co banner (dau hieu mem); log rev 3.9 khong bi nhan nham
 %   3. ofdm_decode_dma: dump 1792 byte/khung va 224 byte/khung nhu cu; ofdm_rx_ref opt.soft = 8 (thong dai, kenh
 %      2 tia co ho nhu test_rep2, SNR 9 dB): khung giai bang duong mem, so khung dung mem >= cung
-%   4. ofdm33_gui replay: log rev 4.0 -> soft bat, loai khung 'REP2 mem', thoi gian giai ma; log rev 3.9 khong doi
+%   4. soft_frame_count (dem khung cua test_soft.m) tren log be 09/12 (data/gui_20261209_163859, app 3.9, chu ky
+%      410 ms): REP2 A 0,2 -> phat hien 150, dung 23; FEC A 0,3 -> 150, 12, khong bat nham; + ca tong hop (khung
+%      giai hong den tre, bat nham lech nhip, khong co khung dung -> NaN, BER kenh mem chi tren khung dung)
+%   5. ofdm33_gui replay: log rev 4.0 -> soft bat, loai khung 'REP2 mem', thoi gian giai ma; log rev 3.9 khong doi
 %   File tam: tempdir/test_soft_tools.
 if nargin < 1, opt = struct(); end
 if ~isfield(opt, 'gui'), opt.gui = true; end
@@ -76,7 +79,41 @@ T(end + 1) = add('ofdm_decode_dma: dump 1792 byte/khung (mem) + 224 byte/khung',
 [c, d] = rxref_check();
 T(end + 1) = add('ofdm_rx_ref opt.soft = 8: lambda 8 bit + giai nhu app 4.0', c, d);
 
-%% 4. GUI replay
+%% 4. dem khung test_soft (soft_frame_count) tren log 09/12 + ca tong hop
+f09 = fullfile(here, 'data', 'gui_20261209_163859', 'uart.log');
+[rows, sm] = g_run(f09, 'stopped: 23 OK, 127 CRC errors');            % REP2 A 0,2, rmin 800 (MEAS_20261209_REP2.md)
+r = soft_frame_count(rows, sm, 410);
+c0 = classify_frames(rows, 410);
+T(end + 1) = add('09/12 REP2 A 0,2: phat hien 150 (bo dem board), dung 23', r.detected == 150 && r.ok == 23 && ...
+                 r.phat >= 145 && r.phat <= 150 && r.junk <= 10, cnt_str(r, c0));
+[rows, sm] = g_run(f09, 'stopped: 12 OK, 138 CRC errors');            % FEC A 0,3, rmin 1200
+r = soft_frame_count(rows, sm, 410);
+c0 = classify_frames(rows, 410);
+T(end + 1) = add('09/12 FEC A 0,3: phat hien 150, dung 12, khong bat nham (CRC sai dung nhip)', r.detected == 150 && ...
+                 r.ok == 12 && r.phat == 150 && r.mat == 0 && r.junk == 0, cnt_str(r, c0));
+r5 = soft_frame_count(rows, sm, 410, struct('late_ms', 0));
+T(end + 1) = add('09/12 FEC A 0,3, cua so doi xung +/-5 ms: khung giai hong tre 9-12 ms -> bat nham (vi sao can tre)', ...
+                 r5.junk == 138, sprintf('late_ms 0: bat nham %d, phat %d', r5.junk, r5.phat));
+% tong hop: 20 o nhip 510 ms; o 3 khung giai hong tre 30 ms (dec_max 40), o 7 bi bat nham som 60 ms thay the,
+% o 12 mat; khung mem 1792 byte: raw_err khung hong = 900 (khong phai BER kenh)
+per = 510;  t = 1000 + per * (0:19).';  okv = ones(20, 1);  raw = 20 * ones(20, 1);
+okv([3 9]) = 0;  t(3) = t(3) + 30;  t(9) = t(9) + 4;  raw([3 9]) = 900;  t(7) = t(7) - 60;  okv(7) = 0;  raw(7) = 900;
+keep = true(20, 1);  keep(12) = false;
+rows = [t, (0:19).', okv, zeros(20, 1), zeros(20, 1), 1792 * ones(20, 1), raw, 5 * ones(20, 1)];  rows = rows(keep, :);
+r = soft_frame_count(rows, struct('detected', 19, 'dec_max', 40), per);
+c = r.ok == 16 && r.junk == 1 && r.phat == 20 && r.mat == 2 && r.late_ms == 40 && strcmp(r.chber_on, 'ok') && ...
+    abs(r.chber - 20 / 1792) < 1e-12 && r.chber_n == 16 && abs(r.ok_pct - 80) < 1e-9 && abs(r.det_pct - 95) < 1e-9;
+T(end + 1) = add('tong hop: tre <= dec_max khong bat nham; som 60 ms = bat nham + mat; BER mem chi khung dung', c, cnt_str(r));
+rows(:, 3) = 0;
+r = soft_frame_count(rows, struct('detected', 19), per);
+T(end + 1) = add('tong hop: khong co khung CRC dung -> bat nham NaN, dung 0 %', isnan(r.junk) && r.ok_pct == 0 && ...
+                 r.phat >= 19, cnt_str(r));
+rows(:, 6) = 224;  rows(:, 3) = 1;
+r = soft_frame_count(rows, [], per);
+T(end + 1) = add('tong hop: luot cung -> BER kenh tren moi dong F; thieu dong dung g -> phat hien NaN', ...
+                 strcmp(r.chber_on, 'all') && r.chber_n == 19 && isnan(r.detected) && isnan(r.det_pct), cnt_str(r));
+
+%% 5. GUI replay
 if opt.gui
     f40 = fullfile(tmp, 'uart_rev40.log');
     fid = fopen(f40, 'w');  fprintf(fid, '%s\n', L{:});  fclose(fid);
@@ -97,6 +134,25 @@ fprintf('==> %s\n', ifs(all([T.ok]), 'TAT CA PASS', 'CO MUC FAIL'));
 end
 
 %% ----------------------------------------------------------------------
+function [rows, sm] = g_run(f, stopline)
+% dong F + dong dung cua luot g ket thuc bang stopline trong uart.log (nhu rx_log: rows [x.row, x.erased])
+L = splitlines(fileread(f));
+e = find(strncmp(L, stopline, numel(stopline)), 1);
+s = find(strcmp(strtrim(L(1:e)), '> g'), 1, 'last');
+rows = zeros(0, 8);  sm = struct();
+for i = s:e
+    [k, x] = app_parse_line(L{i});
+    if strcmp(k, 'frame'), rows(end + 1, :) = [x.row, x.erased]; end %#ok<AGROW>
+    if strcmp(k, 'stopped'), sm = x; end
+end
+end
+
+function s = cnt_str(r, c0)
+s = sprintf('phat hien %g, dung %d, phat %g, mat %g, bat nham %g, dung %.1f %%, BER %.3g (%s)', r.detected, r.ok, ...
+            r.phat, r.mat, r.junk, r.ok_pct, r.chber, r.chber_on);
+if nargin > 1, s = sprintf('%s | classify_frames: real %d, junk %d', s, c0.real, c0.junk); end
+end
+
 function L = log40()
 % dong UART dung dinh dang printf cua sw/ofdm33_app.c rev 4.0 (gia lap mot phien ngan)
 L = {'OFDM33 RX app rev 4.0 (Dec 19 2026 13:46:00)  (I2S 0xa0000000, DMA bits 0xa0010000 raw 0xa0040000, GPIO 0xa0020000/0xa0030000)', ...
