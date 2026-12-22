@@ -1,0 +1,11 @@
+s
+sync frames 3434, demap frames 3434, I2S drops 0, last CFO +0.23 Hz
+gain_shift 4  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 837  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5
+> g
+Receiving... (any key = stop)  rmin 837  gain_shift 4  TEST MODE
+FEC ON (rate 1/2, Viterbi)
+SOFT ON (8-bit lambda, soft Viterbi, clamp 4 x median, hard fallback)
+F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+stopped: 0 OK, 0 CRC errors | detected 0, demapped 0, I2S drops 0 | soft 0, hard 0 | decode avg 0.00 ms, max 0.00 ms
+level: last peak 3, max 3 of 2048, crest 0.0 | gain_shift 4, rmin 837, auto off, 0 gain change(s)
+> 

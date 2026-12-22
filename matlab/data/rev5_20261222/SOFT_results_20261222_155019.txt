@@ -1,0 +1,56 @@
+Thiet lap: bitstream rev 5 + app 4.0, AGC tat, gain_shift 7, thr 180, nb bat, ltf 0, cat dinh 7 dB, 150 khung/luot, chu ky 510 ms, kep 1, soft [1 0]; R_noise 3044, |bb| tone 151 @ A 0.20
+g im lang 30 s, rmin 6000: 5 dong F
+!!! CANH BAO: REP2 A 0.029: g im lang o rmin 6000 VAN CON 5 dong F sau 0 lan tang rmin (x 1.1) -> luot nay co the lan khung bat nham; kiem nguon nhieu / tang T.rmin_min
+!!! CANH BAO: REP2 A 0.025: g im lang o rmin 6000 VAN CON 5 dong F sau 0 lan tang rmin (x 1.1) -> luot nay co the lan khung bat nham; kiem nguon nhieu / tang T.rmin_min
+!!! CANH BAO: REP2 A 0.022: g im lang o rmin 6000 VAN CON 5 dong F sau 0 lan tang rmin (x 1.1) -> luot nay co the lan khung bat nham; kiem nguon nhieu / tang T.rmin_min
+!!! CANH BAO: REP2 A 0.022 soft 1: mat 9 / phat 155 (con 94.1 % < 95 %) -> khong dung bien do nay de tinh dB
+!!! CANH BAO: REP2 A 0.022 soft 0: luot thieu: 148 / 150 dong F -> khong dung bien do nay de tinh dB
+!!! CANH BAO: REP2 A 0.022 soft 0: mat 23 / phat 168 (con 86.3 % < 95 %) -> khong dung bien do nay de tinh dB
+!!! CANH BAO: REP2 A 0.020: g im lang o rmin 6000 VAN CON 5 dong F sau 0 lan tang rmin (x 1.1) -> luot nay co the lan khung bat nham; kiem nguon nhieu / tang T.rmin_min
+!!! CANH BAO: REP2 A 0.020 soft 1: luot thieu: 115 / 150 dong F -> khong dung bien do nay de tinh dB
+!!! CANH BAO: REP2 A 0.020 soft 1: mat 54 / phat 168 (con 67.8 % < 95 %) -> khong dung bien do nay de tinh dB
+!!! CANH BAO: REP2 A 0.020 soft 0: luot thieu: 116 / 150 dong F -> khong dung bien do nay de tinh dB
+!!! CANH BAO: REP2 A 0.020 soft 0: mat 56 / phat 168 (con 66.6 % < 95 %) -> khong dung bien do nay de tinh dB
+
+loai      A   rmin soft  phat   phat hien          dung  mat mdau  batnham  BER kenh tren     xoa   giai ma TB/max
+REP2  0.029   6000    1   150        150    150 (100 %)    0    0        0  9.48e-02 OK150      7     3.4 / 3.5 ms
+REP2  0.029   6000    0   150        150     144 (96 %)    4    0        4  9.93e-02 F        167    4.5 / 14.3 ms
+REP2  0.025   6000    1   152        150     138 (91 %)    3    0        1  1.30e-01 OK138     12    5.0 / 23.4 ms
+REP2  0.025   6000    0   151        150      93 (62 %)    2    0        1  1.39e-01 F        222    8.0 / 14.3 ms
+REP2  0.022   6000    1   155        150!    118 (76 %)    9    0        4  1.66e-01 OK118     14    7.7 / 23.4 ms
+REP2  0.022   6000    0   168        149!     33 (20 %)   23    0        3  1.73e-01 F        273   11.9 / 14.3 ms
+REP2  0.020   6000    1   168        115!     60 (36 %)   54    2        1  1.87e-01 OK60      23   13.0 / 23.4 ms
+REP2  0.020   6000    0   168        117!       2 (1 %)   56    0        4  1.98e-01 F        309   14.1 / 14.3 ms
+  phat: so o nhip khung tu dong F dung nhip dau den cuoi (chu ky khop tu khung dung) + mdau; dung % = dung / phat
+  phat hien: bo dem cua board (gom ca bat nham); ! = khong dung de tinh dB: < 150 dong F
+       hoac (phat - mat) / phat < 95 %
+  mat: o nhip khong co dong F, gom mdau = khung mat truoc dong F dung nhip dau tien (suy tu seq khung dung dau)
+  bat nham: CRC sai VA lech nhip ngoai [-5, 5 + tre] ms (tre = cot late_ms trong .csv);
+       "khong co moc nhip" = ca luot khong co khung CRC dung: bat nham "-", phat / mat tinh tren moi dong F,
+       khong ro mat dau luot (mdau "-", khong cong)
+  BER kenh, cot "tren": F = moi dong F (luot cung, nhu cu); OKn = chi n khung CRC dung (luot mem: raw_err = bit
+       dau khac tu ma ma hoa lai tu ban tin giai duoc -> chi la bit kenh sai khi giai dung)
+  xoa: REP2 cung = cap ban sao khac nhau; REP2 mem = bit ma |lambda1 + lambda2| <= 2 (trung binh / khung)
+
+DANH GIA (tieu chi chinh: loi REP2 >= 1.5 dB o muc 90 % khung dung):
+  REP2: bo A = 0.020, 0.022 khi tinh dB (luot thieu dong F hoac (phat - mat) / phat < 95 %)
+  REP2: A90 cung A 0.028, mem <= A 0.025 -> loi >= 1.1 dB
+    REP2 cung chua xuong <= 20 % o bien do nao
+    A lon nhat 0.029: cung 96 %, mem 100 % -> khong hoi quy
+  => TIEU CHI CHINH: CHUA KET LUAN: mo rong dai bien do REP2 cho ca cung va mem cat 90 %
+  Thoi gian giai max (mem) 23.4 ms: dat (< 200 ms)
+  soft 0: khung 224 byte, giai cung (nhu rev 4) -- so voi bang 09/12 / 17/12 o cung bien do
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! CANH BAO !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!! REP2 A 0.029: g im lang o rmin 6000 VAN CON 5 dong F sau 0 lan tang rmin (x 1.1) -> luot nay co the lan khung bat nham; kiem nguon nhieu / tang T.rmin_min
+!!! REP2 A 0.025: g im lang o rmin 6000 VAN CON 5 dong F sau 0 lan tang rmin (x 1.1) -> luot nay co the lan khung bat nham; kiem nguon nhieu / tang T.rmin_min
+!!! REP2 A 0.022: g im lang o rmin 6000 VAN CON 5 dong F sau 0 lan tang rmin (x 1.1) -> luot nay co the lan khung bat nham; kiem nguon nhieu / tang T.rmin_min
+!!! REP2 A 0.022 soft 1: mat 9 / phat 155 (con 94.1 % < 95 %) -> khong dung bien do nay de tinh dB
+!!! REP2 A 0.022 soft 0: luot thieu: 148 / 150 dong F -> khong dung bien do nay de tinh dB
+!!! REP2 A 0.022 soft 0: mat 23 / phat 168 (con 86.3 % < 95 %) -> khong dung bien do nay de tinh dB
+!!! REP2 A 0.020: g im lang o rmin 6000 VAN CON 5 dong F sau 0 lan tang rmin (x 1.1) -> luot nay co the lan khung bat nham; kiem nguon nhieu / tang T.rmin_min
+!!! REP2 A 0.020 soft 1: luot thieu: 115 / 150 dong F -> khong dung bien do nay de tinh dB
+!!! REP2 A 0.020 soft 1: mat 54 / phat 168 (con 67.8 % < 95 %) -> khong dung bien do nay de tinh dB
+!!! REP2 A 0.020 soft 0: luot thieu: 116 / 150 dong F -> khong dung bien do nay de tinh dB
+!!! REP2 A 0.020 soft 0: mat 56 / phat 168 (con 66.6 % < 95 %) -> khong dung bien do nay de tinh dB
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
