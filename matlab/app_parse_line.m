@@ -1,7 +1,7 @@
 function [kind, v] = app_parse_line(ln)
-% APP_PARSE_LINE  Nhan dang MOT dong UART cua app ZCU104 (sw/ofdm33_app.c rev 3.9 / 4.0) -> loai + truong.
+% APP_PARSE_LINE  Nhan dang MOT dong UART cua app ZCU104 (sw/ofdm33_app.c rev 3.9 ... 4.1) -> loai + truong.
 %   [kind, v] = app_parse_line(ln)        (ln: mot dong, da bo CR/LF)
-%   Dung chung cho rx_log.m (parse_frame, parse_summary), board_status.m va ofdm33_gui.m.
+%   Dung chung cho parse_g_uart.m (rx_log.m, test_rx2.m), board_status.m va ofdm33_gui.m.
 %   Dinh dang lay tu printf trong ofdm33_app.c rev 3.9:
 %     'frame'     F,<t_ms>,<seq>,<crc_ok>,<cfo_hz>,<bit_err>,<bytes>,<raw_err>[,<erased>]   (lenh g, che do test k;
 %                   truong 9 <erased> chi co o khung REP2, rev 3.9)
@@ -19,6 +19,18 @@ function [kind, v] = app_parse_line(ln)
 %                   'hard' (tag cuoi dong [OK ]/[BAD] cua khung mem; '' neu khong co -- dong F khong co tag).
 %                   Khung mem: fixed = bit kenh sai (so voi tu ma ma hoa lai, REP2 dem ca hai ban sao) nen
 %                   raw_err = fixed (KHONG cong erased); erased (REP2) = bit ma co |lambda1 + lambda2| <= 2
+%                 rev 4.1: tag cuoi dong "  rx2[ x<k>]" = khung van ban do bo thu thu hai (RX2) giai, PL khong co
+%                   (bytes 0): v.rx2 = true, v.ncomb = k (so lan phat da cong; 1 neu khong ghi). Khung PL:
+%                   v.rx2 = false, v.ncomb = NaN. fixed cua khung RX2 = so bit kenh sai / 1792
+%     'xrow'      X,<t_ms>,<seq>,<ok>,<cfo_hz>,<bit_err>,<M>,<chan_err>,<snr_db>,<type>,<how>,<ncomb>,<ms>
+%                   (lenh g, che do test k, rev 4.1: moi khung RX2 tim duoc)  -> v.row (1 x 12, dung thu tu nay);
+%                   khung hong: seq, bit_err, chan_err = -1. type 1 FEC / 2 REP2; ms = thoi gian giai ca khung
+%     'xhdr'      X,t_ms,seq,ok,...
+%     'rx2_stop'  rx2: <n> frames, <ok> OK (<a> missed by the PL path, <c> by combining) | packet avg <x> ms,
+%                   max <y> ms | overrun <o>   -> .n .ok .only .comb .avg .max .overrun   (dong dung g, rev 4.1)
+%     'rx2_note'  # rx2: init <n> ms -> .what 'init' .val  |  # RX2 is off in this run: it needs ltf 0 (now <l>)
+%                   -> 'off' .val = l  |  # RX2 stopped: no raw samples -> 'stopped'
+%                   |  # rx2 bad frame t ... (verbose) -> 'bad' .val = t (ms)
 %     'fhdr'      F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
 %     'recv'      Receiving... (any key = stop)  rmin <r>  gain_shift <g>[  TEST MODE]   -> .rmin .gain .test
 %     'fec_on'    FEC ON (rate 1/2, Viterbi)  -> .mode = 1  |  FEC REP2 (rate 1/2 + x2 ...) -> .mode = 2 (rev 3.9)
@@ -36,8 +48,9 @@ function [kind, v] = app_parse_line(ln)
 %     'rmin_chg'  # rmin <r0> to <r1> (<why>, Rn <x>, Rs <y>)
 %     'status1'   sync frames <s>, demap frames <d>, I2S drops <i>, last CFO <c> Hz
 %     'status'    gain_shift <g>  ch L|R  sync_en <e>  thr <t> (<f>)  toffs <o>  bb_shift <b>  rmin <r>  test <k>
-%                 fec <e>  agc <a>  nb <n>  ltf <l>  verbose <v>  [soft <s>  clamp <c>  pl <5|4>]   (truong thieu o app
-%                 cu -> NaN; soft / clamp / pl: rev 4.0, pl 5 = bitstream co ngo ra mem)
+%                 fec <e>  agc <a>  nb <n>  ltf <l>  verbose <v>  [soft <s>  clamp <c>  pl <5|4>  [rx2 <r>  comb <c>]]
+%                 (truong thieu o app cu -> NaN; soft / clamp / pl: rev 4.0, pl 5 = bitstream co ngo ra mem;
+%                 rx2 / comb: rev 4.1)
 %     'noise'     Noise: rms <x> LSB, peak <p>, R_noise <R> -> rmin = <r> (8x)
 %     'tone'      Tone: |bb| <a> LSB (peak <p>), ADC ~ <d> dBFS (+/-3 dB), offset <df> Hz (<ppm> ppm)   (lenh l)
 %     'mon_start' Monitor tone (any key stops). ...          'mon_stop'  monitor stopped (<n> lines)
@@ -45,9 +58,10 @@ function [kind, v] = app_parse_line(ln)
 %     'rawbegin'  RAW_BEGIN <n>      'rawend'  RAW_END      'xsct_alt'  XSCT alternative: mrd ... <addr> <n>
 %     'rawmem'    RAWMEM 0x<addr> <n>   -> .addr (chuoi) .n          (lenh D, rev 3.8)
 %     'gain_cmd'  gain_shift <g>  (rmin -> <r>)                       (lenh + / -)
-%     'set'       ket qua lenh bat/tat: .field = 'agc'|'fec'|'test'|'nb'|'ltf'|'verbose'|'ch'|'soft'|'clamp'|'pl', .value
+%     'set'       ket qua lenh bat/tat: .field = 'agc'|'fec'|'test'|'nb'|'ltf'|'verbose'|'ch'|'soft'|'clamp'|'pl'|'rx2'|'comb', .value
 %                 (fec: 0 off / 1 ON / 2 REP2 -- rev 3.9 'e' quay vong 0 -> 1 -> 2; rev 4.0: 'S' -> soft 0/1,
-%                 'K' -> clamp 0/1, 'S' tren bitstream rev 4 -> field 'pl' value 4 ("PL khong ho tro"))
+%                 'K' -> clamp 0/1, 'S' tren bitstream rev 4 -> field 'pl' value 4 ("PL khong ho tro");
+%                 rev 4.1: 'R' -> rx2 0/1 ("RX2 ON (...)" cung in o dau lenh g), 'C' -> comb 0/1)
 %     'banner'    OFDM33 RX app rev <x> (...)   -> .rev   (chi in luc khoi dong board, lenh h KHONG in rev)
 %     'help_hdr'  --- OFDM 33 kHz RX (ZCU104) ---   (dau bang help cua lenh h)
 %     'help'      dong help " <phim> <mo ta>"  -> .key   (D: rev 3.8, v: >= 3.6, f: >= 3.5, a: >= 3.2)
@@ -76,8 +90,14 @@ if c1 == 'F' && numel(ln) > 2 && ln(2) == ','
         end
         kind = 'frame';
         v = struct('row', x.', 'fixed', fx, 'text', '', 'len', NaN, 'nfr', NaN, 'ftype', ft, 'erased', er, ...
-                   'soft', sf, 'path', '');
+                   'soft', sf, 'path', '', 'rx2', false, 'ncomb', NaN);
     end
+    return;
+end
+if c1 == 'X' && numel(ln) > 2 && ln(2) == ','                % rev 4.1: khung cua RX2 (che do test)
+    if strncmp(ln, 'X,t_ms', 6), kind = 'xhdr'; return; end
+    x = sscanf(ln(3:end), '%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f');
+    if numel(x) == 12, kind = 'xrow';  v.row = x.'; else, kind = 'other'; end
     return;
 end
 if c1 == '['
@@ -85,7 +105,12 @@ if c1 == '['
                'tokens', 'once');
     if isempty(t), kind = 'other'; return; end
     kind = 'frame';
-    rest = t{8};  fx = NaN;  er = NaN;  ft = '';  txt = '';  pth = '';
+    rest = t{8};  fx = NaN;  er = NaN;  ft = '';  txt = '';  pth = '';  r2 = false;  nc = NaN;
+    t2 = regexp(rest, '\s+rx2( x\d+)?\s*$', 'tokens', 'once');             % rev 4.1: khung do RX2 giai
+    if ~isempty(t2)
+        r2 = true;  nc = 1;  if ~isempty(t2{1}), nc = str2double(t2{1}(3:end)); end
+        rest = regexprep(rest, '\s+rx2( x\d+)?\s*$', '');
+    end
     tp = regexp(rest, '\s+(soft|hard)\s*$', 'tokens', 'once');          % rev 4.0: tag khung mem
     if ~isempty(tp), pth = tp{1};  rest = regexprep(rest, '\s+(soft|hard)\s*$', ''); end
     tf = regexp(rest, '\s+\((FEC|uncoded|REP2) frame\)\s*$', 'tokens', 'once');
@@ -99,7 +124,7 @@ if c1 == '['
     v = struct('row', [str2double(t{2}), str2double(t{3}), strcmp(t{1}, 'OK '), str2double(t{6}), NaN, ...
                        str2double(t{7}), NaN], ...
                'fixed', fx, 'text', txt, 'len', str2double(t{5}), 'nfr', str2double(t{4}), 'ftype', ft, 'erased', er, ...
-               'soft', str2double(t{7}) == 1792, 'path', pth);
+               'soft', str2double(t{7}) == 1792, 'path', pth, 'rx2', r2, 'ncomb', nc);
     return;
 end
 if c1 == 'M' && numel(ln) > 2 && ln(2) == ','
@@ -135,6 +160,25 @@ elseif strncmp(ln, 'SOFT ON (', 9)
     kind = 'soft_on';  v.clamp = double(~isempty(strfind(ln, 'clamp')));
 elseif strncmp(ln, '# PL without soft', 17)
     kind = 'pl_nosoft';
+elseif strncmp(ln, 'rx2:', 4)
+    t = regexp(ln, ['^rx2: (\d+) frames, (\d+) OK \((\d+) missed by the PL path, (\d+) by combining\) \| ' ...
+                    'packet avg ([\d.]+) ms, max ([\d.]+) ms \| overrun (\d+)'], 'tokens', 'once');
+    if ~isempty(t)
+        x = str2double(t);  kind = 'rx2_stop';
+        v = struct('n', x(1), 'ok', x(2), 'only', x(3), 'comb', x(4), 'avg', x(5), 'max', x(6), 'overrun', x(7));
+    end
+elseif strncmp(ln, 'RX2 combining ', 14)
+    kind = 'set';  v.field = 'comb';  v.value = double(strncmp(ln, 'RX2 combining ON', 16));
+elseif strncmp(ln, 'RX2 ON', 6) || strncmp(ln, 'RX2 off', 7)
+    kind = 'set';  v.field = 'rx2';  v.value = double(strncmp(ln, 'RX2 ON', 6));
+elseif strncmp(ln, '# rx2: init', 11)
+    kind = 'rx2_note';  v.what = 'init';  v.val = tokn(ln, 'init (\d+) ms');
+elseif strncmp(ln, '# RX2 is off', 12)
+    kind = 'rx2_note';  v.what = 'off';  v.val = tokn(ln, 'now (\d+)');
+elseif strncmp(ln, '# RX2 stopped', 13)
+    kind = 'rx2_note';  v.what = 'stopped';  v.val = NaN;
+elseif strncmp(ln, '# rx2 bad frame', 15)
+    kind = 'rx2_note';  v.what = 'bad';  v.val = tokn(ln, ' t (\d+) ms');
 elseif strncmp(ln, '>>> message complete', 20)
     t = regexp(ln, '^>>> message complete \((\d+) frames\): (.*)$', 'tokens', 'once');
     if ~isempty(t), kind = 'msg';  v.n = str2double(t{1});  v.text = t{2}; end
@@ -184,6 +228,7 @@ elseif ~isempty(strfind(ln, 'gain_shift')) && ~isempty(strfind(ln, 'sync_en'))
     v.agc = tokn(ln, 'agc (\d)');  v.nb = tokn(ln, 'nb (\d)');  v.ltf = tokn(ln, 'ltf (\d+)');
     v.verbose = tokn(ln, 'verbose (\d)');
     v.soft = tokn(ln, '  soft (\d)');  v.clamp = tokn(ln, 'clamp (\d)');  v.pl = tokn(ln, '  pl (\d)');
+    v.rx2 = tokn(ln, '  rx2 (\d)');  v.comb = tokn(ln, '  comb (\d)');           % rev 4.1
 elseif strncmp(ln, 'gain_shift', 10) && ~isempty(strfind(ln, '(rmin ->'))
     kind = 'gain_cmd';  v.gain = tokn(ln, 'gain_shift (\d+)');  v.rmin = tokn(ln, 'rmin -> (\d+)');
 elseif strncmp(ln, 'Noise:', 6)
@@ -229,7 +274,7 @@ elseif ~isempty(strfind(ln, 'OFDM33 RX app rev'))
     kind = 'banner';  v.rev = toks(ln, 'app rev ([\d.]+)');
 elseif strncmp(ln, '--- OFDM 33 kHz RX', 18)
     kind = 'help_hdr';
-elseif ~isempty(regexp(ln, '^ [A-Za-z+] [a-z(/]', 'once'))
+elseif ~isempty(regexp(ln, '^ [A-Za-z+] [a-z(/]', 'once')) || strncmp(ln, ' C RX2 ', 7)
     kind = 'help';  v.key = ln(2);
 elseif strncmp(ln, '  -> too hot', 12) || strncmp(ln, '  -> weak', 9) || strncmp(ln, '  -> level OK', 13)
     kind = 'tone_hint';  v.state = regexprep(regexprep(strtrim(ln), '^-> (too hot|weak|level OK).*$', '$1'), 'level OK', 'ok');

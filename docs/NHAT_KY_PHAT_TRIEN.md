@@ -235,3 +235,34 @@ Khi khuấy nước hoặc di chuyển, kênh đổi ngay trong một khung 360 
 - Mô phỏng RTL (Icarus): ltf 0 / 4 / 8 trên kênh tĩnh đều 0 bit sai; khoảng nghỉ 5 ms vẫn đúng; SNR thấp không xấu đi. Kênh có tia phản xạ dao động 1 Hz: số bit kênh sai lớn nhất mỗi khung 19 (ltf 0) → 6 (ltf 4); 2 Hz: 50 → 14.
 - Khung MATLAB khớp mô hình Python (sai lệch 6·10⁻⁹); `ofdm_rx_ref.m` giải được cả 3 kiểu.
 - Việc cần làm: build bitstream (`build.tcl impl`), cập nhật XSA, build app rev 3.5, chạy `matlab/test_ltf.m` (nước yên rồi khuấy, 3 kiểu khung, ~5 phút).
+
+## Nhánh `soft` (sau bản nộp ĐATN)
+
+Phần này ghi tiếp cho nhánh `soft`; bản nộp là tag `datn-2026-12` (bitstream rev 4 + app 3.9).
+
+### 10. Quyết định mềm (bitstream rev 5, app rev 4.0, 19–22/12/2026)
+
+- PL gửi 1792 giá trị λ 8 bit mỗi khung thay cho 224 byte bit cứng; Viterbi mềm trên A53. Thiết kế: `docs/ben_soft_design.md`, việc làm: `docs/CLAUDE_TASK_SOFT.md`.
+- Đo ở bể 22/12 (`docs/MEAS_20261222_SOFT.md`): quyết định mềm lợi 1,2–1,8 dB; đổi `gain_shift` 4 lên 7 lợi khoảng 7 dB. Biên độ đạt 90 % khung đúng của đường PL mềm: REP2 A ≈ 0,024, FEC A ≈ 0,034.
+
+### 11. Bộ thu thứ hai trên A53 – RX2 (app rev 4.1, 22/12/2026)
+
+- Lý do: mô phỏng bit-exact cho thấy chỗ hụt lớn nhất còn lại là ước lượng kênh (H từ một ký hiệu LTF, không làm trơn) và bám pha (chỉ 2 pilot cạnh, từng ký hiệu một) trong PL. A53 đã nhận sẵn baseband thô trong lệnh `g`, nên giải lại bằng phần mềm mà không đổi TX, RTL hay bitstream.
+- Pha A: khối `docs/rx2/rx2_block.c` chạy trên PC (`sw/tools/rx2_host.c`), trùng 212/212 khung mẫu trên các dump đã ghi. Ở hồ 06/12: PL 2/8 khung đúng, RX2 5/8.
+- Pha B: đưa vào app 4.1, chạy nguyên app trên bộ giả lập PC (`sw/tools/app_sim`): 19/19 bài.
+- Pha C: `rx_log`, `ofdm33_gui` đọc được dòng của RX2; `matlab/test_rx2.m` so PL và RX2 trên cùng các khung; quy trình `docs/TEST_RX2.md`.
+- Chạy khô `test_rx2.m` trên bộ giả lập (600 khung mỗi mức, **không phải số đo**):
+
+  | REP2, A | PL mềm | RX2 | | FEC, A | PL mềm | RX2 |
+  |---|---|---|---|---|---|---|
+  | 0,029 | 100 % | 100 % | | 0,04 | 100 % | 100 % |
+  | 0,025 | 98 % | 100 % | | 0,034 | 95 % | 100 % |
+  | 0,022 | 71 % | 100 % | | 0,029 | 62 % | 100 % |
+  | 0,016 | 0 % | 100 % | | 0,022 | 0 % | 100 % |
+  | 0,0125 | 0 % | 99 % | | 0,018 | 0 % | 100 % |
+  | 0,011 | 0 % | 84 % | | 0,016 | 0 % | 82 % |
+  | 0,01 | 0 % | 44 % | | 0,014 | 0 % | 17 % |
+  | 0,009 | 0 % | 4 % | |  | |  |
+
+  A₉₀: REP2 0,0241 → 0,0116 (6,4 dB), FEC 0,0331 → 0,0168 (5,9 dB). Không có khung nào PL đúng mà RX2 sai.
+- Còn lại: **chưa chạy trên board**. Thời gian RX2 trên A53 thật và độ lợi thật ở bể phải đo theo `docs/TEST_RX2.md`.

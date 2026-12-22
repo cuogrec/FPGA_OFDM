@@ -3,7 +3,7 @@
 Repo: `C:\Users\npcuo\Documents\ofdm33`, nhánh **`soft`**. Trả lời bằng tiếng Việt.
 Làm lần lượt pha A, B, C. **Xong mỗi pha thì dừng, báo cáo**, chờ người dùng duyệt.
 
-Trạng thái: pha A xong (9ab44fb, đã duyệt). Bản này sửa sau khi chạy thử cả app trên bo giả lập: mục 3, B2, B3, B5, B8, pha C mục 1, mục 4.
+Trạng thái: pha A xong (9ab44fb), pha B xong (994326d), đều đã duyệt. Bản này viết lại pha C.
 
 ## 1. Vì sao làm
 
@@ -144,17 +144,39 @@ Commit: `app rev 4.1: second receiver on A53 (RX2), default gain 7, robust noise
 
 ## Pha C – Công cụ MATLAB, kịch bản đo, tài liệu
 
-1. `app_parse_line`, `rx_log`, `app_rev_detect`, `board_status`: nhận dòng `X`, thẻ `rx2 [x<n>]`, dòng dừng `rx2: …`, trường `rx2`, `comb`. `rx_log('g')` trả thêm `out.xrows` và lưu `<tên lượt>_x.csv`; dòng `X` cũng đặt lại bộ đếm `idle` (ở mức thấp PL không ra dòng `F` nào, nếu không `g` sẽ bị dừng sau 12–15 s), còn `N` vẫn chỉ đếm dòng `F`. Log cũ phải cho kết quả như trước. `rx2_offline`: đổi mặc định `comb` từ 1 sang 0 (bản ghi khi đo là khung thử), và sửa dòng trợ giúp `rx_log('D')` thành `rx_log('d', 'xsct', true)`.
-2. `ofdm33_gui`: hiện thẻ `rx2`, hai nút bật/tắt; phát lại log 3.9 và 4.0 không đổi.
-3. **`matlab/test_rx2.m`** theo khung của `test_soft.m` (có `T.dry_run`):
+**Log mẫu không cần bo.** `app_sim.c` bản mới (chưa commit) có thêm `app_sim -run <phím> test|text fec|rep2 <A> <n> [gap_ms] [seed]`: in ra đúng UART của app 4.1 khi thu ở bể với biên độ phát A. Dùng nó để thử parser, `rx_log` và chạy khô `test_rx2.m`. Ví dụ: `app_sim -run akr6000~eg test rep2 0.0125 150`.
+
+1. **Đọc log.** `app_parse_line`, `rx_log`, `app_rev_detect`, `board_status` nhận dòng `X`, thẻ `rx2 [x<n>]`, dòng dừng `rx2: …`, các dòng `RX2 …`, trường `rx2`, `comb`.
+   - Tách phần đọc UART của lệnh `g` trong `rx_log` thành một hàm riêng (chuỗi UART → `rows`, `xrows`, `summary`), để chạy khô dùng chung.
+   - `rx_log('g')` trả thêm `out.xrows` (đủ cột của dòng `X`) và lưu `<tên lượt>_x.csv`. Dòng `X` cũng đặt lại bộ đếm `idle`; `N` vẫn chỉ đếm dòng `F`. Khung RX2 ở chế độ văn bản (`bytes 0`) không cộng vào số khung của PL.
+   - `rx2_offline`: đổi mặc định `comb` từ 1 sang 0; sửa dòng trợ giúp `rx_log('D')` thành `rx_log('d', 'xsct', true)`.
+2. **GUI.** `ofdm33_gui` hiện thẻ `rx2` và có hai nút bật/tắt RX2, gộp. Phát lại log 3.9 và 4.0 không đổi.
+3. **`matlab/test_rx2.m`** theo khung của `test_soft.m`:
    - Mỗi biên độ chỉ **một** lượt `g`: PL (`soft 1`) và RX2 giải cùng các khung đó, nên so theo cặp.
-   - Mặc định: `T.gain = 7`, `T.thr = 180`, `T.rmin = 6000` (chỉ ảnh hưởng PL), clip 7 dB, khoảng nghỉ 150 ms.
-   - `T.rep2_amps = [0.025 0.02 0.016 0.0125 0.01 0.008]`, `T.fec_amps = [0.034 0.025 0.02 0.016 0.0125]`.
-   - Dừng `g` theo **thời gian** (đủ 150 khung), không theo số dòng `F`, vì ở mức thấp PL không phát hiện được khung nào.
-   - Đếm theo ô nhịp lấy từ dòng `X` (thời điểm tính từ chỉ số mẫu, sai số vài ms): số khung phát, PL đúng, RX2 phát hiện, RX2 đúng, BER kênh theo RX2, SNR trung vị, thời gian xử lý lớn nhất.
-   - Bảng kết quả `RX2_results_<ngày giờ>.txt/.csv`, A90 của PL và RX2 (nội suy như `test_soft.m`) và độ lợi theo dB.
-   - `T.rec = true`: ghi thêm 3 file thô 32,8 s bằng lệnh `D` + XSCT: im lặng, REP2 ở A 0,0125, FEC ở A 0,02. Đây là dữ liệu thô đầu tiên ở gain 7, để giải lại bằng `rx2_offline.m`.
-4. `docs/TEST_RX2.md` (các bước đo như mục 4 dưới đây), `sw/README_SW.md` mục rev 4.1, `docs/NHAT_KY_PHAT_TRIEN.md`.
+   - Mặc định: `T.gain = 7`, `T.thr = 180`, `T.rmin = 6000` (chỉ ảnh hưởng PL), AGC tắt, clip 7 dB, khoảng nghỉ 150 ms, 150 khung.
+   - `T.rep2_amps = [0.029 0.025 0.022 0.016 0.0125 0.011 0.01 0.009]`, `T.fec_amps = [0.04 0.034 0.029 0.022 0.018 0.016 0.014]`.
+   - Dừng `g` theo **thời gian**, không theo số dòng `F` (đặt `N` lớn).
+   - Đếm theo ô nhịp dựng từ dòng `X`: ô `k` ở `t0 + k·T`, dòng `X` thuộc ô nếu lệch không quá 15 ms. Số khung phát = từ ô đầu tới ô cuối có dòng `X`. **Không tính các khung sau dòng `X` cuối**, vì RX2 ra chậm hơn PL tới khoảng 1 s. Dòng `F` thuộc ô nếu `t_F − t_ô` trong −60…+250 ms; ngoài mọi ô là bắt nhầm.
+   - Mỗi lượt ghi: phát, PL thấy/đúng, RX2 thấy/đúng, số khung PL đúng mà RX2 sai, BER kênh và SNR trung vị theo RX2, thời gian lớn nhất mỗi gói, `overrun`.
+   - Bảng `RX2_results_<ngày giờ>.txt/.csv`, A90 của PL và RX2 (nội suy như `test_soft.m`), độ lợi theo dB.
+   - `T.rec = true`: ghi thêm 3 file thô 32,8 s bằng lệnh `D` + XSCT: im lặng, REP2 ở A 0,0125, FEC ở A 0,018, để giải lại bằng `rx2_offline`.
+   - `T.dry_run = true`: thay bo và âm thanh bằng `app_sim -run`, mỗi biên độ một lần gọi.
+4. **Tài liệu.** `docs/TEST_RX2.md` (các bước đo theo mục 4), mục rev 4.1 trong `sw/README_SW.md`, `docs/NHAT_KY_PHAT_TRIEN.md`; bỏ chỗ nhắc `FEC_O2` trong `README_SW.md` và `TEST_SOFT.md`.
+
+**Đạt khi:** `test_soft_tools.m` và các bài phát lại log cũ vẫn PASS; `test_app_sim` vẫn 19/19; chạy khô `test_rx2` ra số gần bảng dưới (lệch vài %), và PL đúng mà RX2 sai = 0.
+
+Số khung đúng (%), cả app 4.1 trên bo giả lập, 600 khung mỗi mức. Cột PL khớp số đo 22/12 (REP2 A 0,025 / 0,022: đo được 91 / 76 %).
+
+| REP2, A | PL mềm | RX2 | | FEC, A | PL mềm | RX2 |
+|---|---|---|---|---|---|---|
+| 0,029 | 100 | 100 | | 0,04 | 100 | 100 |
+| 0,025 | 98 | 100 | | 0,034 | 96 | 100 |
+| 0,022 | 73 | 100 | | 0,029 | 59 | 100 |
+| 0,016 | 0 | 100 | | 0,022 | 0 | 100 |
+| 0,0125 | 0 | 99 | | 0,018 | 0 | 100 |
+| 0,011 | 0 | 84 | | 0,016 | 0 | 84 |
+| 0,01 | 0 | 42 | | 0,014 | 0 | 17 |
+| 0,009 | 0 | 4 | | | | |
 
 Commit: `tools: rev 4.1 parser, test_rx2, docs`.
 

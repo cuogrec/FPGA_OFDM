@@ -10,7 +10,13 @@
  * sim/mc/rtl_model.py (checked: same frames, same lambda bytes on 13 recorded frames).
  * Simulated time: 5 us per register read, 87 us per printed character (115200 baud), decoder / RX2 cost: app_sim_cost.h.
  *
- * Usage: app_sim [-v] [test ...]      -v prints the UART output;  exit code = number of failed tests
+ * Usage: app_sim [-v] [test]          -v prints the UART output;  exit code = number of failed tests
+ *        app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms 150] [seed 1]
+ *            one run of the app, prints only the UART output (as a terminal log). <keys> is typed 0.2 s after power-on
+ *            ('~' = Enter) and must end with g; the first frame starts at 8.0 s, the run stops 2 s after the last one.
+ *            test: n known frames (seq 0..49, 0..49, ...); text: a message of 551 bytes sent n times.
+ *            A: amplitude of the transmitter as in the tank on 22/12/2026, in-band SNR = 7 dB + 20 log10(A / 0.025);
+ *            A = 0: nothing is sent.   Example: app_sim -run akr6000~eg test rep2 0.0125 100
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -339,9 +345,28 @@ static void summary(void)
     printf("        | simulated %.0f s, FIFO full: %d frames, %d raw samples\n", sim_t * 1e-6, bits_lost, raw_lost);
 }
 #include "app_sim_tests.h"
+static int one_run(int n, char **v)                      /* app_sim -run ... */
+{
+    if (n < 5) { printf("usage: app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms] [seed]\n"); return 99; }
+    int text = !strcmp(v[1], "text"), type = !strcmp(v[2], "rep2") ? 2 : 1, cnt = atoi(v[4]); char k[256];
+    double A = atof(v[3]), gap = n > 5 ? atof(v[5]) : 150, rms = A > 0 ? snr2rms(7 + 20 * log10(A / 0.025)) : 0, e;
+    for (unsigned i = 0, c = n > 6 ? (unsigned)atoi(v[6]) : 1u; i < 20 * c; i++) rnd();
+    make_whiten(); fec_init(); rep2_init(); rx2_init();
+    snprintf(k, sizeof k, "%s", v[0]);
+    for (char *p = k; *p; p++) if (*p == '~') *p = '\r';
+    if (text) {
+        int cap = type == 1 ? FEC_TEXT_BYTES : R2_TEXT_BYTES;
+        e = tx_text(8, type, (551 + cap - 1) / cap, cnt, gap, rms);
+    } else e = tx_test(8, type, cnt, gap, rms);
+    if (ntx > NEV - 64 || rms <= 0) { if (rms <= 0) ntx = 0; else { printf("too many frames\n"); return 99; } }
+    key_at(200, k); key_at(1000 * e + 2000, "x");
+    sim_v = 1; run_app();
+    return 0;
+}
 int main(int argc, char **argv)
 {
     int a = 1;
+    if (a < argc && !strcmp(argv[a], "-run")) return one_run(argc - 2, argv + 2);
     if (a < argc && !strcmp(argv[a], "-v")) { sim_v = 1; a++; }
     if (a < argc) {                                      /* one test per process: static data of the app start clean */
         for (int k = 0; k < NTESTS; k++) if (!strcmp(argv[a], tests[k].name)) {

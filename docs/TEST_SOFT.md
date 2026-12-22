@@ -51,7 +51,7 @@ Trong `g`:
    - `g` ở `soft 1`, dừng, gõ `S`, rồi `g` ngay: khung đầu tiên không được BAD vì độ dài. App nhận cả 224 lẫn 1792 byte và giải theo độ dài thực nhận.
    - Làm ngược lại (`soft 0` → `soft 1`).
 3. **Thời gian giải:** ghi `decode avg / max` ở cả FEC và REP2. Ước tính trên PC là ~1 ms/khung ở `-O0`; A53 chậm hơn vài lần, nên dự kiến cỡ 5–20 ms.
-   - Nếu `max` > 100 ms: thêm `FEC_O2` vào `USER_COMPILE_DEFINITIONS` (`C:\vitis_ws5\ofdm33_app\src\UserConfig.cmake`) rồi build lại.
+   - Từ app 4.1 các bộ giải luôn được dịch `-O2`, không cần đặt cờ gì khi build.
    - Giới hạn đạt là < 200 ms.
 4. **`soft 0` trên rev 5 = rev 4:** ở `soft 0`, một lượt REP2 A = 0,2 phải cho kết quả cùng cỡ bảng 17/12 (`matlab/data/rev4_20261217`, 150/150 khung, BER kênh ≈ 9 %).
 

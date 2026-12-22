@@ -24,6 +24,7 @@ Lúc khởi động app in ra địa chỉ các khối và thanh ghi I2S. Kiểm
 | `+` `-` | gain_shift |
 | `t` `o` `b` `r` `c` | ngưỡng thr, toffs, bb_shift, rmin, kênh ADC L/R |
 | `S` `K` | (rev 4.0) quyết định mềm bật/tắt (cần bitstream rev 5), kẹp λ theo trung vị bật/tắt |
+| `R` `C` | (rev 4.1) bộ thu thứ hai RX2 bật/tắt, cộng các lần phát lại của khung văn bản hỏng bật/tắt |
 
 ## Khởi tạo I2S Receiver (PG308)
 `0x08 = 0` → `0x30 = 1` (kênh 0/1) → `0x20 = 2` (SCLK = MCLK / (2·2) = 6.144 MHz = 64 fs) → `0x08 = 1`.
@@ -111,4 +112,17 @@ Cần bitstream rev 5 (`build_soft/ofdm33_rx_rev5.bit`, xsa cùng thư mục) ch
   - Với REP2, `erased` (trường 9) là số bit mã có |λ1 + λ2| ≤ 2 ("xoá mềm").
   - Đầu `g` in thêm `SOFT ON (...)`. Dòng dừng thêm `| soft <n>, hard <n> | decode avg <ms> ms, max <ms> ms` (số khung giải đúng bằng mềm / bằng cứng trong các khung mềm; thời gian giải mỗi khung đo bằng XTime).
 - **Kiểm thử**: `matlab/test_soft_dec.m` so `frame_decode_soft()` (dịch trên PC từ khối `FEC_BEGIN..FEC_END`, `sw/tools/soft_decode_host.c`) với mô hình MATLAB `ofdm_soft_decode.m` trên λ của mô hình pha A. `test_rep2.m` vẫn kiểm bộ giải cứng.
-- Nếu dòng dừng `g` báo thời gian giải trên ~100 ms: thêm `FEC_O2` vào `USER_COMPILE_DEFINITIONS` trong `UserConfig.cmake`; khối giải mã sẽ được dịch `-O2` trong bản build `-O0`.
+
+## rev 4.1 (22/12/2026, nhánh `soft`)
+Thêm **bộ thu thứ hai (RX2)** chạy trên A53 (`docs/CLAUDE_TASK_RX2.md`). Chạy được trên bitstream rev 5 và rev 4; không đổi TX, định dạng khung, RTL hay bitstream. Quy trình đo: `docs/TEST_RX2.md`.
+- **RX2** tự tìm khung và giải lại từ baseband thô mà lệnh `g` vốn đã nhận qua `dma_raw` (trước chỉ dùng để đo mức). Ước lượng kênh được làm trơn, pha bám chung cả 8 pilot qua nhiều ký hiệu. Chỉ xử lý khung FEC / REP2 với `ltf 0`. Khối `RX2_BEGIN … RX2_END` chép nguyên văn từ `docs/rx2/rx2_block.c`: không sửa trong app. Đường PL giữ nguyên và luôn được phục vụ trước.
+- **Lệnh mới**: `R` bật/tắt RX2, `C` bật/tắt cộng các lần phát lại của khung văn bản hỏng (cả hai mặc định bật). Dòng `s` thêm `rx2 0|1  comb 0|1`.
+- **Dòng in** (các dòng cũ không đổi):
+  - Văn bản: khung chỉ RX2 giải được in `[OK ] … bytes 0  fixed <bit kênh sai>` với tag `  rx2` (hoặc `  rx2 x<n>` khi cộng n lần phát), và được ghép vào cùng bản tin. Khung PL đã giải đúng không in lại.
+  - Test: mỗi khung RX2 một dòng `X,t_ms,seq,ok,cfo_hz,bit_err,M,chan_err,snr_db,type,how,ncomb,ms`; khung hỏng có seq, bit_err, chan_err = −1. Dòng `X` ra chậm hơn dòng `F` tới khoảng 1 s.
+  - Dòng dừng thêm `rx2: <n> frames, <ok> OK (<a> missed by the PL path, <c> by combining) | packet avg <x> ms, max <y> ms | overrun <o>`.
+- **Baseband thô trong `g`**: vòng đệm 8 gói (4096 mẫu/gói). RX2 chậm quá 7 gói thì bỏ các gói cũ và bắt đầu lại từ gói mới nhất (`overrun`).
+- **Mặc định mới**: `gain_shift 7`, `rmin 10500` (số đo 22/12: gain 7 lợi khoảng 7 dB so với gain 4). AGC được dùng tới gain 7 và tự về 7 sau 60 s không có khung.
+- **Lệnh `n`** đo 4 gói và lấy trung vị, nên một tiếng gõ ngắn không còn kéo `rmin` lên; in thêm `# noise per packet: …`, và `# noise is not steady` khi các gói lệch nhau nhiều.
+- Các bộ giải mã luôn được dịch `-O2`, kể cả trong bản build `-O0`; không còn cờ biên dịch nào phải đặt.
+- **Kiểm thử không cần board**: `matlab/test_app_sim.m` chạy nguyên app trên bộ giả lập `sw/tools/app_sim` (19 bài); `matlab/test_rx2_host.m` so RX2 với `docs/rx2/expected.txt` trên các dump đã ghi; `matlab/test_rx2_tools.m` kiểm phần đọc log. `matlab/rx2_offline.m` giải lại một file thô trên PC. In UART của một lượt như ở bể: `app_sim -run akr6000~eg test rep2 0.0125 150` (cách dùng ghi ở đầu `app_sim.c`).

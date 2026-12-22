@@ -3,12 +3,16 @@ function st = app_rev_detect(st, ln)
 %   st = app_rev_detect()            trang thai rong
 %   st = app_rev_detect(st, ln)      cap nhat voi mot dong UART
 %   st = app_rev_detect([], lines)   chay het mot cell cac dong (vd doc tu uart.log)
-%   st.rev   : '4.0', '3.9', '3.8', '3.6-3.7', ... hoac '' (chua biet)
+%   st.rev   : '4.1', '4.0', '3.9', '3.8', '3.6-3.7', ... hoac '' (chua biet)
 %   st.exact : true neu rev doc truc tiep tu banner "OFDM33 RX app rev x.y" (uu tien tuyet doi)
-%   st.src   : 'banner' | 'soft' | 'rep2' | 'help' | ''
+%   st.src   : 'banner' | 'rx2' | 'soft' | 'rep2' | 'help' | ''
 %   st.soft  : true neu thay dau hieu app rev 4.0 (che do mem)
+%   st.rx2   : true neu thay dau hieu app rev 4.1 (bo thu thu hai RX2)
 %
 %   Luat (khi khong co banner -- lenh h KHONG in so rev):
+%     * dau hieu RX2 => rev 4.1: dong help " R second receiver RX2 ..." / " C RX2 ...", dong s co "rx2 <n>", dong
+%       "RX2 ON" / "RX2 off" / "RX2 combining ...", "# RX2 ..." / "# rx2 ...", dong X cua lenh g, tag rx2 cuoi dong
+%       khung, dong dung g "rx2: <n> frames, ..."
 %     * dau hieu che do mem => rev 4.0: dong help " S soft decision ...", dong s co "soft <n>  clamp <n>",
 %       "SOFT ON (...)", "soft mode ..." / "soft clamp ...", "# PL without soft output", tag soft/hard cuoi dong khung,
 %       dong dung g co "| soft <n>, hard <n> | decode avg"
@@ -17,7 +21,7 @@ function st = app_rev_detect(st, ln)
 %     * khong co thi suy tu bang help: D -> 3.8, v -> 3.6-3.7, f -> 3.5, a -> 3.2-3.4, khac -> <3.2
 %       (bang help cua 3.9 cung co D, nhung REP2 da quyet dinh 3.9)
 if nargin < 1 || isempty(st)
-    st = struct('rev', '', 'exact', false, 'src', '', 'keys', '', 'rep2', false, 'soft', false);
+    st = struct('rev', '', 'exact', false, 'src', '', 'keys', '', 'rep2', false, 'soft', false, 'rx2', false);
 end
 if nargin < 2, return; end
 if iscell(ln)
@@ -44,8 +48,16 @@ if (strcmp(k, 'help') && v.key == 'S' && ~isempty(strfind(ln, 'soft'))) || ...
    (strcmp(k, 'frame') && isfield(v, 'path') && ~isempty(v.path)) || (strcmp(k, 'stopped') && ~isnan(v.soft))
     st.soft = true;
 end
+if ~isfield(st, 'rx2'), st.rx2 = false; end
+if (strcmp(k, 'help') && any(v.key == 'RC') && ~isempty(strfind(ln, 'RX2'))) || ...
+   any(strcmp(k, {'xrow', 'xhdr', 'rx2_stop', 'rx2_note'})) || (strcmp(k, 'status') && ~isnan(v.rx2)) || ...
+   (strcmp(k, 'set') && any(strcmp(v.field, {'rx2', 'comb'}))) || (strcmp(k, 'frame') && v.rx2)
+    st.rx2 = true;
+end
 if st.exact, return; end
-if st.soft
+if st.rx2
+    st.rev = '4.1';  st.src = 'rx2';
+elseif st.soft
     st.rev = '4.0';  st.src = 'soft';
 elseif st.rep2
     st.rev = '3.9';  st.src = 'rep2';

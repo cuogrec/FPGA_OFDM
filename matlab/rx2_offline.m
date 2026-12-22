@@ -1,11 +1,11 @@
 function R = rx2_offline(file, type, comb, opt)
 % RX2_OFFLINE  Giai lai baseband tho da ghi bang bo thu thu hai (RX2, sw/tools/rx2_host.c) tren PC.
-%   R = rx2_offline(file)                type 1, comb 1
+%   R = rx2_offline(file)                type 1, comb 0
 %   R = rx2_offline(file, type, comb)
-%   file : *.bin (lenh D + XSCT, rx_log('D')) hoac log co RAW_BEGIN..RAW_END (lenh d, rx_log('d'))
+%   file : *.bin (lenh D + XSCT, rx_log('d', 'xsct', true)) hoac log co RAW_BEGIN..RAW_END (lenh d, rx_log('d'))
 %   type : loai ma thu truoc o moi buoc, 1 = FEC, 2 = REP2 (loai kia chi thu o buoc dau)
-%   comb : 1 = cong cac lan phat lai cua khung hong (van ban), 0 = tung khung mot.
-%          Khung thu (lenh k) phai dat 0: cac khung chi khac nhau byte seq nen se bi cong nham.
+%   comb : 0 = tung khung mot (mac dinh), 1 = cong cac lan phat lai cua khung hong (chi dung cho van ban).
+%          Khung thu (lenh k) phai de 0: cac khung chi khac nhau byte seq nen se bi cong nham.
 %   opt.nstep (6)  opt.quiet (false)  opt.cc (''), opt.block ('auto'): xem rx2_host_build
 %
 %   R = bang, moi dong mot khung tim duoc:
@@ -17,7 +17,7 @@ function R = rx2_offline(file, type, comb, opt)
 %     chan_err, ber                    so bit kenh sai / 1792 truoc giai ma (NaN neu khung sai)
 %   R.Properties.UserData: .file .type .comb .samples .ms (thoi gian giai tren PC) .block_src
 if nargin < 2 || isempty(type), type = 1; end
-if nargin < 3 || isempty(comb), comb = 1; end
+if nargin < 3 || isempty(comb), comb = 0; end
 if nargin < 4, opt = struct(); end
 d = struct('nstep', 6, 'quiet', false, 'cc', '', 'block', 'auto');
 f = fieldnames(d);

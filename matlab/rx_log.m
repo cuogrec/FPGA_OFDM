@@ -21,6 +21,10 @@ function out = rx_log(cmd, varargin)
 %   Che do khung thu (dem bit loi): tren board bat lenh k, MATLAB phat run_tx.m voi S.mode = 'test'.
 %   App rev 4.0 (bitstream rev 5): lenh S = che do mem, K = kep; khung mem co bytes = 1792 trong CSV, raw_err = bit
 %   kenh sai, cot erased (REP2) = bit ma |lambda1 + lambda2| <= 2. runs.csv: note them "[soft s clamp c]".
+%   App rev 4.1: lenh R = bo thu thu hai (RX2), C = cong cac lan phat lai. Lenh g tra them out.xrows (khung RX2, 12 cot
+%   nhu dong X; khung van ban do RX2 giai cung vao day, xem parse_g_uart.m) va luu <ten luot>_x.csv. 'N' chi dem khung
+%   PL (dong F / [OK ] / [BAD]); khung RX2 chi dat lai dong ho 'idle'. Muon thu du khung RX2 o tin hieu yeu: dung theo
+%   thoi gian ('N' lon + 'secs'), nhu test_rx2.m. runs.csv: n_frames / crc_ok la cua PL, note "[... rx2 r comb c]".
 o = struct('port', 'COM6', 'baud', 115200, 'dir', '', 'tag', '', 'dist_m', NaN, ...
            'depth_m', NaN, 'note', '', 'N', 200, 'secs', Inf, 'idle', 15, 'npkt', 16, ...
            'analyze', true, 'value', [], 'xsct', false, 'xsct_opt', struct(), ...
@@ -58,6 +62,7 @@ if any(cmd == 'gdm')
     out.status = st;
     fprintf('Board: gain_shift %d, rmin %d, test %d', st.gain_shift, st.rmin, st.test);
     if ~isnan(st.soft), fprintf(', soft %d, clamp %d, pl %d', st.soft, st.clamp, st.pl); end
+    if ~isnan(st.rx2), fprintf(', rx2 %d, comb %d', st.rx2, st.comb); end
     fprintf('\n');
 end
 
@@ -68,25 +73,25 @@ switch cmd
             fprintf('(Che do test dang TAT: chi dem duoc khung OK/CRC. Muon dem bit loi: rx_log(''k''))\n');
         end
         io = send(io, 'g');
-        rows = zeros(0, 8);  t0 = tic;  tl = tic;
-        fprintf('Dang thu %d khung ...\n', o.N);
-        while size(rows, 1) < o.N && toc(t0) < o.secs && toc(tl) < o.idle
+        G = parse_g_uart({});  t0 = tic;  tl = tic;      % dong F / X ... -> G.rows, G.xrows (dung chung voi chay kho)
+        if o.N >= 1e6 && isfinite(o.secs), fprintf('Dang thu %.0f s ...\n', o.secs);
+        else, fprintf('Dang thu %d khung ...\n', o.N); end
+        while size(G.rows, 1) < o.N && toc(t0) < o.secs && toc(tl) < o.idle
             [io, L] = getlines(io);
-            for i = 1:numel(L)
-                v = parse_frame(L{i});
-                if ~isempty(v)
-                    rows(end + 1, :) = v; %#ok<AGROW>
-                    tl = tic;
-                    print_frame(size(rows, 1), v);
-                end
-            end
+            n = size(G.rows, 1);  nx = size(G.xrows, 1);
+            G = parse_g_uart(L, G);
+            for i = n + 1:size(G.rows, 1), print_frame(i, G.rows(i, :)); end
+            for i = nx + 1:size(G.xrows, 1), print_xframe(i, G.xrows(i, :)); end
+            if size(G.rows, 1) > n || size(G.xrows, 1) > nx, tl = tic; end
             pause(0.05);
         end
         if toc(tl) >= o.idle, fprintf('(%.0f s khong nhan duoc khung nao -> dung)\n', o.idle); end
         io = send(io, 'x');
         [io, L] = wait_prompt(io, 5);
-        sm = parse_summary(L);
-        out.rows = rows;  out.summary = sm;
+        rows = G.rows;                                  % khung PL den sau khi da go phim dung: khong dem (nhu cu)
+        G2 = parse_g_uart(L, setfield(G, 'rows', zeros(0, 8))); %#ok<SFLD>
+        sm = G2.summary;  xrows = G2.xrows;             % khung RX2 ra cham hon PL toi ~1 s: lay ca sau phim dung
+        out.rows = rows;  out.summary = sm;  out.xrows = xrows;
         out.raw = io.raw;                               % toan bo text tu board (vd dong '>>> message complete')
         csvf = [base '.csv'];
         % rev 3.9: cot 8 erased = bit ma bi xoa (khung REP2, NaN voi khung khac); raw_err = bit kenh sai
@@ -94,6 +99,12 @@ switch cmd
                    '%.0f,%.0f,%.0f,%.2f,%.0f,%.0f,%.0f,%.0f');
         save_text([base '.log'], io.raw);
         out.files = {csvf, [base '.log']};
+        if isequal(st.rx2, 1) || ~isempty(xrows)        % app rev 4.1
+            xf = [base '_x.csv'];
+            write_rows(xf, 't_ms,seq,ok,cfo_hz,bit_err,M,chan_err,snr_db,type,how,ncomb,ms', xrows, ...
+                       '%.0f,%.0f,%.0f,%.2f,%.0f,%.2f,%.0f,%.1f,%.0f,%.0f,%.0f,%.0f');
+            out.files{end + 1} = xf;
+        end
         n = size(rows, 1);  nok = sum(rows(:, 3));
         ber = sm.ber;                                   % tu dong 'test:' cua app
         if isnan(ber) && n && all(~isnan(rows(:, 5))), ber = sum(rows(:, 5)) / (1768 * n); end
@@ -109,7 +120,16 @@ switch cmd
             fprintf('Giai ma: %d khung dung qua mem, %d qua cung; thoi gian TB %.2f ms, max %.2f ms (%d/%d khung mem)\n', ...
                     sm.soft, sm.hard, sm.dec_avg, sm.dec_max, sum(rows(:, 6) == 1792), n);
         end
-        if ~isnan(st.soft), o.note = strtrim(sprintf('%s [soft %d clamp %d]', o.note, st.soft, st.clamp)); end
+        if ~isnan(sm.rx2_n)                             % app rev 4.1
+            fprintf(['RX2: %d khung, %d dung (%d khung PL khong co, %d nho cong cac lan phat); thoi gian moi goi TB %.0f ms, ' ...
+                     'max %.0f ms; overrun %d\n'], sm.rx2_n, sm.rx2_ok, sm.rx2_only, sm.rx2_comb, sm.rx2_avg, sm.rx2_max, ...
+                     sm.rx2_overrun);
+        end
+        if ~isempty(G2.rx2_note), fprintf('!!! %s\n', G2.rx2_note{:}); end
+        if ~isnan(st.soft)
+            sr = '';  if ~isnan(st.rx2), sr = sprintf(' rx2 %d comb %d', st.rx2, st.comb); end
+            o.note = strtrim(sprintf('%s [soft %d clamp %d%s]', o.note, st.soft, st.clamp, sr));
+        end
         add_run(o, cmd, st, n, nok, sm, ber, mean_or_nan(rows, 4), csvf);
 
     %% ------------------------------------------------------------------ d
@@ -187,7 +207,7 @@ switch cmd
             if ~isfield(lo, 'note'), lo.note = o.note; end
             out.lake = lake_channel(dumpf, lo);
         end
-        add_run(o, cmd, st, nfr, nok, parse_summary({}), ber, cfo, dumpf);
+        add_run(o, cmd, st, nfr, nok, getfield(parse_g_uart({}), 'summary'), ber, cfo, dumpf);
 
     %% ------------------------------------------------------------------ m
     case 'm'
@@ -217,7 +237,7 @@ switch cmd
         if o.analyze && size(rows, 1) > 2 && exist('read_tone_log', 'file')
             out.tone = read_tone_log(logf);
         end
-        add_run(o, cmd, st, size(rows, 1), NaN, parse_summary({}), NaN, NaN, csvf);
+        add_run(o, cmd, st, size(rows, 1), NaN, getfield(parse_g_uart({}), 'summary'), NaN, NaN, csvf);
 
     %% ------------------------------------------------- lenh 1 ky tu khac
     otherwise
@@ -302,25 +322,18 @@ end
 function [io, st] = status(io)
 io = send(io, 's');
 [io, L] = wait_prompt(io, 3);
-st = struct('gain_shift', NaN, 'rmin', NaN, 'test', 0, 'line', '', 'soft', NaN, 'clamp', NaN, 'pl', NaN);
+st = struct('gain_shift', NaN, 'rmin', NaN, 'test', 0, 'line', '', 'soft', NaN, 'clamp', NaN, 'pl', NaN, ...
+            'rx2', NaN, 'comb', NaN);
 for i = 1:numel(L)
     if ~isempty(strfind(L{i}, 'gain_shift'))
         st.line = L{i};
-        [k, x] = app_parse_line(L{i});                  % rev 4.0: soft / clamp / pl (NaN o app cu)
-        if strcmp(k, 'status'), st.soft = x.soft;  st.clamp = x.clamp;  st.pl = x.pl; end
+        [k, x] = app_parse_line(L{i});                  % rev 4.0: soft / clamp / pl, rev 4.1: rx2 / comb (NaN o app cu)
+        if strcmp(k, 'status'), st.soft = x.soft;  st.clamp = x.clamp;  st.pl = x.pl;  st.rx2 = x.rx2;  st.comb = x.comb; end
         t = regexp(L{i}, 'gain_shift (\d+)', 'tokens', 'once');  if ~isempty(t), st.gain_shift = str2double(t{1}); end
         t = regexp(L{i}, 'rmin (\d+)', 'tokens', 'once');        if ~isempty(t), st.rmin = str2double(t{1}); end
         t = regexp(L{i}, 'test (\d)', 'tokens', 'once');         if ~isempty(t), st.test = str2double(t{1}); end
     end
 end
-end
-
-function v = parse_frame(ln)
-% tra ve [t_ms seq crc_ok cfo_hz bit_err bytes raw_err erased] hoac []  (app_parse_line.m, dung chung voi
-% ofdm33_gui). raw_err = bit kenh sai (REP2 cung: erased + 2 x fixed; khung mem, bytes 1792: fixed),
-% erased = NaN tru khung REP2 (rev 3.9; khung mem: bit ma |lambda1 + lambda2| <= 2)
-[k, x] = app_parse_line(ln);
-if strcmp(k, 'frame'), v = [x.row, x.erased]; else, v = []; end
 end
 
 function print_frame(n, v)
@@ -334,20 +347,12 @@ ok = 'CRC';  if v(3), ok = 'OK '; end
 fprintf('%4d  seq %3d  %s  CFO %+6.2f Hz%s\n', n, v(2), ok, v(4), e);
 end
 
-function sm = parse_summary(L)
-% bo dem in khi dung g (app_parse_line.m)
-sm = struct('ok', [], 'bad', [], 'detected', [], 'demapped', [], 'drops', [], 'ber', NaN, 'chber', NaN, ...
-            'soft', NaN, 'hard', NaN, 'dec_avg', NaN, 'dec_max', NaN);
-for i = 1:numel(L)
-    [k, x] = app_parse_line(L{i});
-    switch k
-        case 'stopped'
-            sm.ok = x.ok; sm.bad = x.bad; sm.detected = x.detected; sm.demapped = x.demapped; sm.drops = x.drops;
-            sm.soft = x.soft; sm.hard = x.hard; sm.dec_avg = x.dec_avg; sm.dec_max = x.dec_max;   % rev 4.0 (NaN cu)
-        case 'test', sm.ber = x.ber;
-        case 'fec',  sm.chber = x.chber;
-    end
-end
+function print_xframe(n, v)
+% khung RX2: [t_ms seq ok cfo bit_err M chan_err snr_db type how ncomb ms]
+if ~v(3), fprintf('      RX2 %4d  ---  hong  CFO %+6.2f Hz  M %.2f  SNR %.1f dB\n', n, v(4), v(6), v(8)); return; end
+e = '';  if ~isnan(v(8)), e = sprintf('  SNR %.1f dB', v(8)); end
+if v(11) > 1, e = sprintf('%s  [cong %d lan phat]', e, v(11)); end
+fprintf('      RX2 %4d  seq %3d  OK   CFO %+6.2f Hz  kenh sai %d%s\n', n, v(2), v(4), v(7), e);
 end
 
 function write_rows(f, hdr, rows, fmt)
