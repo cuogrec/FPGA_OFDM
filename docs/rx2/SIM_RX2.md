@@ -35,6 +35,15 @@ SNR cần cho 90 % khung đúng trên các kênh khác: bảng ở `docs/CLAUDE_
 | REP2, 12 khung: SNR thấp nhất nhận đủ mọi bản tin | 6 dB | 0 dB | −3 dB |
 | FEC, 6 khung | 10 dB | 4 dB | 0 dB |
 
+## Cả app chạy trên bo giả lập (`sw/tools/app_sim`)
+
+Bản thử app 4.1 (`app41_proto.diff`), văn bản phát 3 lần, 8 lượt mỗi mức, kênh ba tia nhẹ, nhiễu như bể 22/12. Mức A nhỏ nhất mà cả 8 lượt đều nhận đủ bản tin:
+
+| | app 4.0 mặc định (gain 2) | app 4.0 chỉnh tay (gain 7, rmin 6000) | app 4.1 mặc định |
+|---|---|---|---|
+| REP2, 12 khung | 0,35 | 0,025 | 0,008 |
+| FEC, 6 khung | 0,35 | 0,035 | 0,011 |
+
 ## Nhiễu và chuyển động (120 khung mỗi ô, % khung đúng, PL mềm → RX2)
 
 | Tình huống | REP2, 8 dB | FEC, 11 dB |

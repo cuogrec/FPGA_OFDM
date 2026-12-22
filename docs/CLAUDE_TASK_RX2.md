@@ -3,6 +3,8 @@
 Repo: `C:\Users\npcuo\Documents\ofdm33`, nhánh **`soft`**. Trả lời bằng tiếng Việt.
 Làm lần lượt pha A, B, C. **Xong mỗi pha thì dừng, báo cáo**, chờ người dùng duyệt.
 
+Trạng thái: pha A xong (9ab44fb, đã duyệt). Bản này sửa sau khi chạy thử cả app trên bo giả lập: mục 3, B2, B3, B5, B8, pha C mục 1, mục 4.
+
 ## 1. Vì sao làm
 
 Số đo ở bể 22/12 (`docs/MEAS_20261222_SOFT.md`): đổi gain 4 lên 7 lợi khoảng 7 dB; quyết định mềm chỉ thêm 1,2–1,8 dB.
@@ -48,15 +50,18 @@ Trên dữ liệu thô đã ghi thật (rx2_host, từng khung một, không g�
 - Không commit `matlab/run_tx.m` nếu chỉ khác cài đặt. Không đụng hai thư mục chưa commit trong `ai/`.
 - Mỗi pha: commit rồi `git push origin soft` (chỉ nhánh `soft`).
 
-## 3. File kèm theo trong `docs/rx2/` (chưa commit)
+## 3. File kèm theo
 
-| File | Nội dung |
+| File trong `docs/rx2/` | Nội dung |
 |---|---|
 | `rx2_block.c` | khối `RX2_BEGIN … RX2_END` để chép vào app |
 | `rx2_host.c` | chương trình PC chạy khối này trên file thô (`.bin` của lệnh `D`, hoặc `.txt` của lệnh `d`) |
 | `text_rep2_x3.bin` | tín hiệu tổng hợp: 5 khung văn bản REP2 × 3 lần phát ở SNR −2 dB, để kiểm phần gộp |
 | `expected.txt` | kết quả phải ra khi chạy `rx2_host` trên file trên và trên 27 dump trong `matlab/data` |
 | `SIM_RX2.md` | cách mô phỏng, bảng kết quả đầy đủ, giới hạn |
+| `app41_proto.diff` (mới, chưa commit) | bản thử app 4.1 so với app 4.0, không gồm khối RX2. Đã qua 19/19 bài của bo giả lập. Dùng làm tham khảo; đưa vào app thì viết theo phong cách của repo (chú thích, changelog) |
+
+`sw/tools/app_sim/` (mới, chưa commit): bo giả lập, dịch và chạy nguyên `sw/ofdm33_app.c` trên PC (mục B8).
 
 ---
 
@@ -83,12 +88,12 @@ Commit: `rx2: host build of the second receiver, regression on recorded dumps` (
 ### B2. Luồng thô trong `cmd_run`
 - Hiện `dma_raw` nạp lại đúng vùng đang đọc. Đổi thành vòng 8 ô (8 × 4096 mẫu) trong `raw_buf`: gói xong thì nạp DMA ngay vào ô kế tiếp, rồi mới xử lý ô vừa xong. `level_analyze` chạy ngay như cũ.
 - `rx2_push` một ô **chỉ khi RX2 đã làm hết ô trước** (`rx2_next` đã trả −1). Ô chưa tới lượt nằm chờ trong vòng (một chỉ số ghi, một chỉ số đọc). Nếu DMA sắp ghi đè ô chưa đọc: `rx2_reset()`, đếm `overrun`, in số này ở dòng dừng.
-- Đầu `g`: `rx2_reset()`. Mốc thời gian: khi gói thứ `n` xong (n = 1, 2, …) tính `e = (now_ms() − t0) − 512·n`; gói đầu `rx2_t0 = e`, các gói sau `rx2_t0 = min(e, rx2_t0 + 1)`. Cách này bỏ được độ trễ của vòng lặp và bám được độ lệch giữa xung ADC và xung A53. Khung bắt đầu ở mẫu `start` kết thúc lúc `rx2_t0 + (start + 2880) / 8` ms.
-- DMA thô lỗi và phải reset (mất mẫu): gọi `rx2_reset()` và lấy lại mốc thời gian.
+- Đầu `g`: `rx2_reset()`. Mốc thời gian: `n` = số gói đã xong kể từ lần `rx2_reset()` gần nhất (gói đầu tiên sẽ đẩy vào RX2 là 1). Khi gói thứ `n` xong, tính `e = (now_ms() − t0) − 512·n`; gói đầu `rx2_t0 = e`, các gói sau `rx2_t0 = min(e, rx2_t0 + 1)`. Cách này bỏ được độ trễ của vòng lặp và bám được độ lệch giữa xung ADC và xung A53. Khung bắt đầu ở mẫu `start` kết thúc lúc `rx2_t0 + (start + 2880) / 8` ms.
+- DMA thô lỗi và phải reset (mất mẫu): gọi `rx2_reset()`, bỏ các ô đang chờ và lấy lại mốc thời gian. Tràn vòng cũng vậy, nhưng giữ ô vừa xong làm gói đầu tiên.
 - RX2 chỉ chạy khi `ltf 0`. `ltf` khác 0 thì bỏ qua RX2 và in một dòng `#` ở đầu `g`.
 
 ### B3. Gọi RX2
-- Sau mỗi `rx2_push`: đặt cờ `rx2_more = 1`. Trong vòng lặp, khi DMA bit **không có khung chờ**, gọi `rx2_next()` **một lần mỗi vòng**, tới khi trả −1 thì xóa cờ. Như vậy khung của PL luôn được đọc trước và hai DMA vẫn được thăm đều.
+- Sau mỗi `rx2_push`: đặt cờ `rx2_more = 1`. Trong vòng lặp, chỉ khi **cả hai DMA đều chưa có gì để đọc** (bit: `r == 0`; thô: `dma_done(DMA_RAW) == 0`) mới gọi `rx2_next()`, **một lần mỗi vòng**, tới khi trả −1 thì xóa cờ. Như vậy khung của PL luôn được đọc trước, và gói thô không bị mất trong FIFO khi RX2 chạy chậm.
 - Chú ý: đoạn `if (r == 0) { if (!pend || …) continue; }` hiện nhảy qua phần sau. Phải đặt lời gọi RX2 vào nhánh `r == 0`, trước `continue`.
 - Tham số: `t = S.fec` nếu là 1 hoặc 2, `S.fec = 0` thì `t = 2`; `t2 = 3 − t`; `nstep = 6`; `comb = S.comb` ở chế độ văn bản, **luôn 0 ở chế độ thử `k`** (khung thử chỉ khác nhau byte `seq` nên rất giống nhau, gộp sẽ trộn nhầm).
 
@@ -106,8 +111,10 @@ Commit: `rx2: host build of the second receiver, regression on recorded dumps` (
 - Khi dừng `g` in thêm: `rx2: <n> frames, <ok> OK (<only> missed by the PL path, <c> by combining) | packet avg <a> ms, max <b> ms | overrun <o>`, trong đó thời gian là tổng RX2 (`rx2_push` + mọi `rx2_next`) cho mỗi gói 512 ms.
 
 ### B5. Gain mặc định 7 và tự động mức
+- Lý do: ở mặc định của app 4.0 (gain 2) và không có NE5532, tín hiệu A dưới 0,35 không bao giờ làm AGC tăng gain, nên không thu được gì nếu không chỉnh tay (thấy trên bo giả lập).
 - Mặc định sau khi nạp: `gain_shift 7`, `rmin 10500`; các mục khác giữ nguyên (`thr 180`, `agc 1`, `fec 1`, `soft` theo PL).
 - `AGC_GAIN_MAX` 6 → 7, `AGC_GAIN_IDLE` 2 → 7: khi im lặng, gain tăng dần 1 bậc mỗi 10 s cho tới 7.
+- Ở chế độ tự động, `rmin` luôn ≥ 4 lần nhiễu (luật rev 3.7) nên PL chỉ bắt đủ khung khi SNR từ khoảng 8 dB trở lên. RX2 không phụ thuộc `rmin`. Đây là bình thường, giữ nguyên luật.
 - Giữ điều kiện của rev 3.6 (không tăng nếu khung gần nhất sẽ vượt `LVL_HI`), nhưng bỏ điều kiện này sau 60 s im lặng liên tục. Nếu không, sau một lần phát mạnh gain sẽ không bao giờ về lại 7.
 - Cơ sở: nhiễu làm tròn của DDC ≈ 200 (đơn vị R), nhiễu thật ≈ 2900 ở gain 7 và giảm 4 lần mỗi bậc; ở gain 5 hai phần bằng nhau, từ gain 4 trở xuống nhiễu làm tròn lấn át. Mức tín hiệu: |bb| đo được 151 ở A 0,20, gain 7, nên A 0,9 cho đỉnh khoảng 680 / 2048 = 0,33 toàn thang, còn dưới `LVL_HI` (0,40). Nếu ở chỗ khác tín hiệu mạnh hơn thì AGC tự giảm như cũ.
 
@@ -121,18 +128,23 @@ Lượt 4 ngày 22/12, `n` rơi đúng một đợt nhiễu: `R_noise` 14109 tha
 - Dòng `s` thêm `  rx2 0|1  comb 0|1` ở cuối; đầu `g` in `RX2 ON (…)`. Cập nhật `h`, banner `app rev 4.1`, changelog đầu file.
 
 ### B8. Kiểm
-- `matlab/test_rx2_host.m` chạy lại với khối lấy **từ app**: vẫn trùng 100 % `expected.txt`.
+- `matlab/test_rx2_host.m` chạy lại với khối lấy **từ app**: vẫn trùng 100 % `expected.txt` và khối vẫn nguyên văn.
 - `test_soft_dec.m`, `test_rep2.m` vẫn PASS.
-- Dịch không cảnh báo mới; báo kích thước `.text`/`.bss` và `_STACK_SIZE` trong `lscript.ld` (khối RX2 dùng khoảng 1 KB stack, khoảng 1 MB `.bss`; mảng lớn đều `static`).
+- **Bo giả lập** (`sw/tools/app_sim/`): thanh ghi, DMA, UART, đồng hồ, chuỗi PL (trùng từng byte với mô hình bit-exact trên 162 khung ghi thật) và tín hiệu trong nước đều là phần mềm; app chạy nguyên bản. Viết `matlab/test_app_sim.m` (dùng lại `find_cc` của `rx2_host_build.m`):
+  1. tạo `app_patched.c` từ `sw/ofdm33_app.c` bằng ba phép thay ghi ở đầu `app_sim.c`; phép nào không thay được đúng 1 chỗ thì báo lỗi;
+  2. dịch bằng lệnh gcc ghi ở đầu `app_sim.c`, file tạm để ngoài repo;
+  3. chạy `app_sim` không tham số (khoảng 10–20 giây). Mã thoát 0 = 19/19 bài đạt. `app_sim -v weak` in ra toàn bộ UART của bài `weak`.
+  App 4.0 chỉ đạt 3/19. Nếu cho rằng một bài thử sai thì báo lại, không tự sửa bài thử.
+- Dịch không cảnh báo mới; báo kích thước `.text`/`.bss` và `_STACK_SIZE` trong `lscript.ld` (bản thử: `cmd_run` tới `sv_decode` dùng khoảng 2,5 KB stack; `.bss` tăng khoảng 1 MB; mảng lớn đều `static`).
 - Build vào `C:\vitis_ws5` bằng `docs/build_rev5/build_app_ws5.py`, chép ELF ra `build_soft/ofdm33_app_rev41.elf` (giữ `ofdm33_app_rev40.elf`).
 
-Commit: `app rev 4.1: second receiver on A53 (RX2), default gain 7, robust noise measurement`.
+Commit: `app rev 4.1: second receiver on A53 (RX2), default gain 7, robust noise measurement` (gồm cả `sw/tools/app_sim/`, `docs/rx2/app41_proto.diff` và bản sửa của tài liệu này).
 
 ---
 
 ## Pha C – Công cụ MATLAB, kịch bản đo, tài liệu
 
-1. `app_parse_line`, `rx_log`, `app_rev_detect`, `board_status`: nhận dòng `X`, thẻ `rx2 [x<n>]`, dòng dừng `rx2: …`, trường `rx2`, `comb`. `rx_log('g')` trả thêm `out.xrows` và lưu `<tên lượt>_x.csv`; dòng `X` cũng đặt lại bộ đếm `idle` (ở mức thấp PL không ra dòng `F` nào, nếu không `g` sẽ bị dừng sau 12–15 s), còn `N` vẫn chỉ đếm dòng `F`. Log cũ phải cho kết quả như trước.
+1. `app_parse_line`, `rx_log`, `app_rev_detect`, `board_status`: nhận dòng `X`, thẻ `rx2 [x<n>]`, dòng dừng `rx2: …`, trường `rx2`, `comb`. `rx_log('g')` trả thêm `out.xrows` và lưu `<tên lượt>_x.csv`; dòng `X` cũng đặt lại bộ đếm `idle` (ở mức thấp PL không ra dòng `F` nào, nếu không `g` sẽ bị dừng sau 12–15 s), còn `N` vẫn chỉ đếm dòng `F`. Log cũ phải cho kết quả như trước. `rx2_offline`: đổi mặc định `comb` từ 1 sang 0 (bản ghi khi đo là khung thử), và sửa dòng trợ giúp `rx_log('D')` thành `rx_log('d', 'xsct', true)`.
 2. `ofdm33_gui`: hiện thẻ `rx2`, hai nút bật/tắt; phát lại log 3.9 và 4.0 không đổi.
 3. **`matlab/test_rx2.m`** theo khung của `test_soft.m` (có `T.dry_run`):
    - Mỗi biên độ chỉ **một** lượt `g`: PL (`soft 1`) và RX2 giải cùng các khung đó, nên so theo cặp.
@@ -162,6 +174,9 @@ Dự kiến, quy từ mô phỏng theo số đo 22/12 (kênh và nhiễu như h�
 | REP2, 90 % khung đúng | A ≈ 0,024 (đã đo) | A ≈ 0,011 |
 | FEC, 90 % khung đúng | A ≈ 0,034 (đã đo) | A ≈ 0,018 |
 | Văn bản REP2 phát 3 lần, nhận đủ | A ≈ 0,022 (mô phỏng) | A ≈ 0,008 (có gộp) |
+| Văn bản FEC phát 3 lần, nhận đủ | A ≈ 0,03 (mô phỏng) | A ≈ 0,011 (có gộp) |
+
+Hai dòng văn bản: chạy cả app trên bo giả lập, 8 lượt mỗi mức; cột PL mềm là app 4.0 đã chỉnh tay gain 7, rmin 6000.
 
 **Đạt khi:** RX2 không kém PL ở mọi biên độ; lợi ≥ 4 dB ở mức 90 % khung đúng cho cả REP2 và FEC; thời gian RX2 lớn nhất mỗi gói < 300 ms; `I2S drops 0`.
 

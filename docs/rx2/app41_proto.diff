@@ -1,0 +1,339 @@
+Prototype of app rev 4.1 against app rev 4.0 (sw/ofdm33_app.c, 16b981e), used to test docs/CLAUDE_TASK_RX2.md phase B.
+Passes all 19 tests of sw/tools/app_sim. Reference only: the RX2 block itself (docs/rx2/rx2_block.c) is left out, see the
+placeholder line; comments, help text and changelog still have to be written.
+
+--- a/sw/ofdm33_app.c
++++ b/sw/ofdm33_app.c
+@@ -215,7 +215,9 @@
+     unsigned verbose;   /* rev 3.6: 1 = print text and '#' info lines in 'g' (0 = compact display) */
+     unsigned soft;      /* rev 4.0: 1 = soft decision (soft_en, gpio_cfg bit 7); only written when pl_soft */
+     unsigned clamp;     /* rev 4.0: 1 = clamp |lambda| at 4 x median of the frame before the soft Viterbi */
+-} S = { 2, 0, 1, 0, 180, 0, 2, 4000, 0, 1, 1, 0, 0, 0, 0, 1 };
++    unsigned rx2;       /* rev 4.1: 1 = second receiver on the raw baseband */
++    unsigned comb;      /* rev 4.1: 1 = RX2 adds up repeats of a failed frame (text mode) */
++} S = { 7, 0, 1, 0, 180, 0, 2, 10500, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1 };
+ static unsigned pl_soft;   /* rev 4.0: 1 = the PL has soft_en (bitstream rev 5), found by pl_soft_probe() */
+ 
+ static u32 cfg_value(void)                 /* gpio_cfg ch 1 without soft_en (bit 7) */
+@@ -369,15 +371,30 @@
+     *df = atan2(ci, cr) * FSB / (2.0 * M_PI);
+ }
+ 
++static int cmp_dbl(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
++#define NOISE_NPKT 4
+ static void cmd_noise(void)
+ {
+-    int n = raw_capture(1); if (!n) return;
+-    double p, pk, mr, mi, df; raw_stats(n, &p, &pk, &mr, &mi, &df);
+-    double R = 128.0 * p;
++    static double w[NOISE_NPKT * 63];
++    int n = raw_capture(NOISE_NPKT), nw = 0; if (!n) return;
++    double rp[NOISE_NPKT], pk = 0, lo = 1e30, hi = 0;
++    for (int p = 0; p < NOISE_NPKT; p++) {
++        double e = 0;
++        for (int k = 0; k < RAW_PKT; k++) { double re = (s16)(raw_buf[p * RAW_PKT + k] & 0xFFFF), im = (s16)(raw_buf[p * RAW_PKT + k] >> 16), m = re * re + im * im; e += m; if (m > pk) pk = m; }
++        rp[p] = 128.0 * e / RAW_PKT; if (rp[p] < lo) lo = rp[p]; if (rp[p] > hi) hi = rp[p];
++        for (int h = 0; h < 63; h++) {
++            double x = 0;
++            for (int k = 0; k < 128; k++) { u32 v = raw_buf[p * RAW_PKT + 64 * h + k]; double re = (s16)(v & 0xFFFF), im = (s16)(v >> 16); x += re * re + im * im; }
++            w[nw++] = x;
++        }
++    }
++    qsort(w, (size_t)nw, sizeof w[0], cmp_dbl);
++    double R = 0.5 * (w[nw / 2 - 1] + w[nw / 2]); pk = sqrt(pk);
+     u32 rmin = rmin_sat(8.0 * R);
+     S.rmin = rmin; cfg_write();
+-    printf("Noise: rms %.1f LSB, peak %.0f, R_noise %.0f -> rmin = %lu (8x)\r\n",
+-           sqrt(p), pk, R, (unsigned long)rmin);
++    printf("Noise: rms %.1f LSB, peak %.0f, R_noise %.0f -> rmin = %lu (8x)\r\n", sqrt(R / 128.0), pk, R, (unsigned long)rmin);
++    printf("# noise per packet: R %.0f %.0f %.0f %.0f\r\n", rp[0], rp[1], rp[2], rp[3]);
++    if (hi > 2.0 * lo) printf("# noise is not steady\r\n");
+     if (pk >= 32000) printf("  !! baseband clipping -- lower gain\r\n");
+ }
+ 
+@@ -508,10 +525,10 @@
+     printf("sync frames %lu, demap frames %lu, I2S drops %lu, last CFO %+.2f Hz\r\n",
+            (unsigned long)(s1 & 0xFFFF), (unsigned long)(s2 & DEMAP_CNT_MASK),
+            (unsigned long)(s2 >> 16), ph / 8192.0 * DF);
+-    printf("gain_shift %u  ch %c  sync_en %u  thr %u (%.2f)  toffs %d  bb_shift %u  rmin %lu  test %u  fec %u  agc %u  nb %u  ltf %u  verbose %u  soft %u  clamp %u  pl %u\r\n",
++    printf("gain_shift %u  ch %c  sync_en %u  thr %u (%.2f)  toffs %d  bb_shift %u  rmin %lu  test %u  fec %u  agc %u  nb %u  ltf %u  verbose %u  soft %u  clamp %u  pl %u  rx2 %u  comb %u\r\n",
+            S.gain, S.ch ? 'R' : 'L', S.sync_en, S.thr, S.thr / 256.0, S.toffs, S.bbsh,
+            (unsigned long)S.rmin, S.test, S.fec, S.agc, S.nboff ? 0u : 1u, S.ltf, S.verbose,
+-           (S.soft && pl_soft) ? 1u : 0u, S.clamp, pl_soft ? 5u : 4u);
++           (S.soft && pl_soft) ? 1u : 0u, S.clamp, pl_soft ? 5u : 4u, S.rx2, S.comb);
+ }
+ 
+ /* ---------------- auto level: AGC + rmin from the raw tap ------------------
+@@ -531,7 +548,7 @@
+ #define LVL_CREST_HARD 1.6                  /* crest this low = heavily saturated */
+ #define LVL_CREST_PK  (0.25 * LVL_FS)       /* crest test only above this peak    */
+ #define LVL_NSAMP     8                     /* samples needed above CLIP / HI     */
+-#define AGC_GAIN_MAX  6u
++#define AGC_GAIN_MAX  7u
+ #define RMIN_FLOOR    1500.0                /* above the fixed-point noise of the DDC */
+ #define LVL_WIN       128                   /* = 2L of the frame detector         */
+ #define LVL_HOP       64
+@@ -603,11 +620,13 @@
+  *            AGC_QUIET_PKTS silent packets (10 s), so that a signal that is below
+  *            1 LSB at a very low gain is found again. */
+ #define AGC_QUIET_PKTS 20
+-#define AGC_GAIN_IDLE  2u
++#define AGC_GAIN_IDLE  7u
++#define AGC_FORGET_PKTS 117            /* rev 4.1: 60 s without a frame -> the last level no longer blocks the way up */
++static int agc_sil;
+ static double agc_pk0 = 0;      /* peak of the last packet with a frame, scaled to gain_shift 0 */
+ static int agc_step(const lvl_t *L, unsigned gain, int *c)
+ {
+-    if (L->present) agc_pk0 = L->pk / (double)(1u << gain);
++    if (L->present) { agc_pk0 = L->pk / (double)(1u << gain); agc_sil = 0; } else if (agc_sil < 1000000) agc_sil++;
+     if (L->n_clip >= LVL_NSAMP) {                 /* crest < 1.6: far into saturation -> 4 steps */
+         int d = (L->present && L->crest < LVL_CREST_HARD) ? 4 : 2;
+         c[0] = c[1] = c[2] = 0;
+@@ -626,7 +645,7 @@
+         if (++c[2] >= AGC_QUIET_PKTS) {
+             c[2] = 0;
+             /* only if the last frame stays below LVL_HI after the step (else the next one clips) */
+-            return (gain < AGC_GAIN_IDLE && agc_pk0 * (double)(1u << (gain + 1)) < LVL_HI) ? 1 : 0;
++            return (gain < AGC_GAIN_IDLE && (agc_sil >= AGC_FORGET_PKTS || agc_pk0 * (double)(1u << (gain + 1)) < LVL_HI)) ? 1 : 0;
+         }
+         return 0;
+     }
+@@ -667,7 +686,7 @@
+ 
+ /* rev 4.0: -DFEC_O2 (UserConfig.cmake USER_COMPILE_DEFINITIONS) compiles the decoders below with -O2 even
+  * in a -O0 debug build; only needed if the 'g' stop line shows a decode time above ~100 ms. */
+-#if defined(FEC_O2) && defined(__GNUC__)
++#if defined(__GNUC__)
+ #pragma GCC push_options
+ #pragma GCC optimize ("O2")
+ #endif
+@@ -1025,16 +1044,59 @@
+     return 0;
+ }
+ /* FEC_END -------------------------------------------------------------------- */
+-#if defined(FEC_O2) && defined(__GNUC__)
++#if defined(__GNUC__)
+ #pragma GCC pop_options
+ #endif
+ 
++#if defined(__GNUC__)
++#pragma GCC push_options
++#pragma GCC optimize ("O2")
++#endif
++/* <<< docs/rx2/rx2_block.c, nguyen van >>> */
++#if defined(__GNUC__)
++#pragma GCC pop_options
++#endif
++
++/* rev 4.1: text assembly shared by the PL path and RX2 */
++static u8 seg[256][220], seglen[256], have[256], msg_cur[256 * 220], msg_last[256 * 220];
++static int msg_last_len, msg_rep, nfr_msg;
++static void text_reset(void) { memset(have, 0, sizeof have); msg_last_len = -1; msg_rep = 0; nfr_msg = 0; }
++static void text_frame(const u8 *p, int len)
++{
++    if (p[1] > 0 && p[0] < p[1]) {        /* assemble multi-frame text */
++        if (!have[p[0]]) { have[p[0]] = 1; memcpy(seg[p[0]], &p[3], len); seglen[p[0]] = (u8)len; nfr_msg++; }
++        if (nfr_msg >= p[1]) {
++            /* message = concatenated segments; compare with the last one printed */
++            int mlen = 0, same;
++            for (int f = 0; f < p[1]; f++) {
++                if (mlen + seglen[f] > (int)sizeof msg_cur) break;
++                memcpy(&msg_cur[mlen], seg[f], seglen[f]); mlen += seglen[f];
++            }
++            same = (mlen == msg_last_len && memcmp(msg_cur, msg_last, (size_t)mlen) == 0);
++            if (same && !S.verbose) {
++                printf(">>> message repeated (%d), same as above\r\n", ++msg_rep);
++            } else {
++                if (!S.verbose) printf("------------------------------------------------------------\r\n");
++                printf(">>> message complete (%d frames): ", p[1]);
++                for (int k = 0; k < mlen; k++) putchar(msg_cur[k]);
++                printf("\r\n");
++                if (!S.verbose) printf("------------------------------------------------------------\r\n");
++                memcpy(msg_last, msg_cur, (size_t)mlen); msg_last_len = mlen; msg_rep = 1;
++            }
++            memset(have, 0, sizeof have); nfr_msg = 0;
++        }
++    }
++}
++#define RX2_NSLOT 8
+ static void cmd_run(void)
+ {
+-    static u8 seg[256][220]; static u8 seglen[256]; static u8 have[256];
+-    static u8 msg_cur[256 * 220], msg_last[256 * 220];
+-    int msg_last_len = -1, msg_rep = 0;
+-    int nok = 0, nbad = 0, nfr_msg = 0;
++    int nok = 0, nbad = 0;
++    /* RX2: ring of raw packets, time base, last PL frames */
++    int rx2_on = S.rx2 && S.ltf == 0, wr = 0, rd = 0, nq = 0, more = 0, xn = 0, xok = 0, xonly = 0, xcomb = 0, xovr = 0, xpk = 0;
++    long xt0 = 0; int xnp = 0;
++    XTime xsum = 0, xmax = 0, xcur = 0;
++    struct { long t; int ok, seq; } pf[8]; int npf = 0;
++    memset(pf, 0, sizeof pf);
+     unsigned long berr = 0, bits = 0, rawerr = 0, rawbits = 0, t0 = now_ms();
+     /* level monitor / auto level state */
+     lvl_t L;
+@@ -1047,7 +1109,7 @@
+     int nsoft = 0, nhard = 0, ndec = 0;
+     XTime dec_sum = 0, dec_max = 0;
+ 
+-    memset(have, 0, sizeof have);
++    text_reset(); rx2_reset();
+     S.sync_en = 0; S.tap_en = 0; cfg_write();
+     int stale = dma_drain(DMA_BITS, 20);                /* frames left in fifo_bits */
+     if (stale) printf("(discarded %d old frame(s) left in the FIFO)\r\n", stale);
+@@ -1061,14 +1123,17 @@
+     if (S.fec == 2) printf("FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)\r\n");
+     if (S.soft && pl_soft)
+         printf("SOFT ON (8-bit lambda, soft Viterbi%s, hard fallback)\r\n", S.clamp ? ", clamp 4 x median" : "");
++    if (rx2_on) printf("RX2 ON (second receiver on the raw baseband%s)\r\n", S.comb && !S.test ? ", repeats combined" : "");
++    else if (S.rx2) printf("# RX2 is off: ltf %u\r\n", S.ltf);
+     if (S.agc && S.verbose) printf("# auto level ON: gain_shift and rmin follow the signal ('a' = off)\r\n");
+     if (!S.test && !S.verbose) printf("(compact display: 'v' in the menu shows text per frame and AGC info)\r\n");
+     if (S.test) printf("F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err\r\n");
++    if (S.test && rx2_on) printf("X,t_ms,seq,ok,cfo_hz,bit_err,M,chan_err,snr_db,type,how,ncomb,ms\r\n");
+     /* rev 4.0: always armed for a soft frame (1792 bytes); a hard frame ends early (TLAST) and
+      * S2MM_LEN tells which one came. The PL latches soft_en at the first data symbol of a frame, so
+      * after 'S' the first frame may still have the old length: each frame is decoded by its length. */
+     dma_arm(DMA_BITS, bits_buf, FRAME_SOFT_BYTES);
+-    dma_arm(DMA_RAW, raw_buf, RAW_PKT * 4);             /* arm before enabling the tap */
++    dma_arm(DMA_RAW, &raw_buf[wr * RAW_PKT], RAW_PKT * 4);   /* arm before enabling the tap */
+     S.sync_en = 1; S.tap_en = 1; cfg_write();
+     while (!key_ready()) {
+         /* ---- raw tap: one packet per 0.512 s -> level, AGC, rmin ---------- */
+@@ -1077,11 +1142,19 @@
+             if (rr < 0) {
+                 dma_reset(DMA_RAW);
+                 if (++tap_err > 3) { tap_ok = 0; printf("# level monitor off (raw DMA errors)\r\n"); }
+-                else dma_arm(DMA_RAW, raw_buf, RAW_PKT * 4);
++                else dma_arm(DMA_RAW, &raw_buf[wr * RAW_PKT], RAW_PKT * 4);
++                rx2_reset(); rd = wr; nq = 0; more = 0; xnp = 0;
+             } else if (rr == 1) {
+-                Xil_DCacheInvalidateRange((UINTPTR)raw_buf, RAW_PKT * 4);
+-                level_analyze(raw_buf, &L);
+-                dma_arm(DMA_RAW, raw_buf, RAW_PKT * 4);
++                int cur = wr; wr = (wr + 1) % RX2_NSLOT;
++                if (rx2_on && nq == RX2_NSLOT - 1) { rx2_reset(); rd = cur; nq = 0; more = 0; xnp = 0; xovr++; }   /* RX2 too slow */
++                dma_arm(DMA_RAW, &raw_buf[wr * RAW_PKT], RAW_PKT * 4);
++                Xil_DCacheInvalidateRange((UINTPTR)&raw_buf[cur * RAW_PKT], RAW_PKT * 4);
++                if (rx2_on) {
++                    long e = (long)(now_ms() - t0) - 512L * ++xnp;
++                    xt0 = (xnp == 1 || e < xt0 + 1) ? e : xt0 + 1;
++                    nq++;
++                }
++                level_analyze(&raw_buf[cur * RAW_PKT], &L);
+                 if (skip) skip--;                        /* packet spans a gain change */
+                 else if (!pend) {
+                     unsigned long tn = now_ms();
+@@ -1126,6 +1199,38 @@
+         if (r < 0) { printf("DMA error SR=0x%08lx\r\n", (unsigned long)Xil_In32(DMA_BITS + S2MM_SR));
+                      dma_reset(DMA_BITS); dma_arm(DMA_BITS, bits_buf, FRAME_SOFT_BYTES); continue; }
+         if (r == 0) {
++            if (rx2_on && !more && nq > 0) {                  /* next packet for RX2 */
++                XTime a, b; XTime_GetTime(&a);
++                rx2_push(&raw_buf[rd * RAW_PKT], RAW_PKT); rd = (rd + 1) % RX2_NSLOT; nq--; more = 1;
++                XTime_GetTime(&b); xcur = b - a; xpk++;
++            }
++            if (rx2_on && more && dma_done(DMA_RAW) == 0) {      /* both DMAs are waiting for data */
++                rx2_info I; u8 q[FEC_INFO_BYTES]; u32 st = 0; XTime a, b;
++                memset(&I, 0, sizeof I); memset(q, 0, sizeof q);
++                int t1 = S.fec ? (int)S.fec : 2;
++                XTime_GetTime(&a);
++                int x = rx2_next(t1, 3 - t1, 6, S.comb && !S.test, q, &I, &st);
++                XTime_GetTime(&b); xcur += b - a;
++                if (x < 0) { more = 0; xsum += xcur; if (xcur > xmax) xmax = xcur; }
++                else {
++                    long tx = xt0 + (long)((st + RX2_FRAME) / 8u); int dup = 0, ce = x ? rx2_chan_err(I.type, q) : -1;
++                    double ms = (double)(b - a) * 1000.0 / (double)COUNTS_PER_SECOND;
++                    xn++; if (x) { xok++; ok_t = now_ms(); if (I.ncomb > 1) xcomb++; }
++                    for (int k = 0; k < 8 && k < npf; k++) if (x && pf[k].ok && pf[k].seq == q[0] && pf[k].t - tx >= -60 && pf[k].t - tx <= 250) dup = 1;
++                    if (x && !dup) xonly++;
++                    if (S.test)
++                        printf("X,%ld,%d,%d,%+.2f,%d,%.2f,%d,%.1f,%d,%d,%d,%.0f\r\n", tx, x ? q[0] : -1, x, I.cfo,
++                               x ? (I.type == 1 ? fec_test_biterr(q) : rep2_test_biterr(q)) : -1, I.m, ce, I.snr_db, I.type, I.how, I.ncomb, ms);
++                    else if (x && !dup) {
++                        printf("[OK ] t %ld ms seq %u/%u len %u CFO %+.2f Hz bytes 0  fixed %d", tx, q[0], q[1], q[2], I.cfo, ce);
++                        if (I.type != (int)S.fec) printf("  (%s frame)", I.type == 1 ? "FEC" : "REP2");
++                        printf("  rx2"); if (I.ncomb > 1) printf(" x%d", I.ncomb);
++                        printf("\r\n");
++                        text_frame(q, q[2]);
++                    } else if (!x && S.verbose)
++                        printf("# rx2 bad frame t %ld ms M %.2f CFO %+.2f Hz snr %.1f dB\r\n", tx, I.m, I.cfo, I.snr_db);
++                }
++            }
+             if (!pend || now_ms() - pend_t <= 600) continue;
+             /* a gain change is pending and no frame came for 0.6 s: change now */
+         } else {
+@@ -1152,6 +1257,7 @@
+             if (ok) nok++; else nbad++;
+             unsigned long tf = now_ms() - t0;
+             if (ok) ok_t = tf + t0 ? tf + t0 : 1;
++            { int k = npf < 8 ? npf : 7; if (npf >= 8) memmove(&pf[0], &pf[1], 7 * sizeof pf[0]); else npf++; pf[k].t = (long)tf; pf[k].ok = ok; pf[k].seq = p[0]; }
+             if (S.test) {                                    /* machine-readable line */
+                 int e = ftype == 1 ? fec_test_biterr(p) : ftype == 2 ? rep2_test_biterr(p) : test_biterr(p);
+                 berr += (unsigned long)e;
+@@ -1180,29 +1286,7 @@
+                 if (ok && ftype != (int)S.fec) printf("  (%s frame)", ftype == 1 ? "FEC" : ftype == 2 ? "REP2" : "uncoded");
+                 if (sfr) printf(path ? "  soft" : "  hard");          /* rev 4.0: soft frames only */
+                 printf("\r\n");
+-                if (ok && p[1] > 0 && p[0] < p[1]) {        /* assemble multi-frame text */
+-                    if (!have[p[0]]) { have[p[0]] = 1; memcpy(seg[p[0]], &p[3], len); seglen[p[0]] = (u8)len; nfr_msg++; }
+-                    if (nfr_msg >= p[1]) {
+-                        /* message = concatenated segments; compare with the last one printed */
+-                        int mlen = 0, same;
+-                        for (int f = 0; f < p[1]; f++) {
+-                            if (mlen + seglen[f] > (int)sizeof msg_cur) break;
+-                            memcpy(&msg_cur[mlen], seg[f], seglen[f]); mlen += seglen[f];
+-                        }
+-                        same = (mlen == msg_last_len && memcmp(msg_cur, msg_last, (size_t)mlen) == 0);
+-                        if (same && !S.verbose) {
+-                            printf(">>> message repeated (%d), same as above\r\n", ++msg_rep);
+-                        } else {
+-                            if (!S.verbose) printf("------------------------------------------------------------\r\n");
+-                            printf(">>> message complete (%d frames): ", p[1]);
+-                            for (int k = 0; k < mlen; k++) putchar(msg_cur[k]);
+-                            printf("\r\n");
+-                            if (!S.verbose) printf("------------------------------------------------------------\r\n");
+-                            memcpy(msg_last, msg_cur, (size_t)mlen); msg_last_len = mlen; msg_rep = 1;
+-                        }
+-                        memset(have, 0, sizeof have); nfr_msg = 0;
+-                    }
+-                }
++                if (ok) text_frame(p, len);
+             }
+         }
+         if (pend) {                                         /* a frame just ended (gap), or timeout */
+@@ -1235,6 +1319,9 @@
+     if (npk)
+         printf("level: last peak %.0f, max %.0f of %.0f, crest %.1f | gain_shift %u, rmin %lu, auto %s, %d gain change(s)\r\n",
+                pk_last, pk_max, LVL_FS, cr_last, S.gain, (unsigned long)S.rmin, S.agc ? "on" : "off", nchg);
++    if (rx2_on)
++        printf("rx2: %d frames, %d OK (%d missed by the PL path, %d by combining) | packet avg %.0f ms, max %.0f ms | overrun %d\r\n", xn, xok, xonly, xcomb,
++               xpk ? (double)xsum / xpk / tps : 0.0, (double)xmax / tps, xovr);
+     dma_drain(DMA_RAW, 800);                            /* the tap finishes its last packet */
+ }
+ 
+@@ -1266,12 +1353,14 @@
+ int main(void)
+ {
+     Xil_DCacheEnable();
+-    printf("\r\n\r\nOFDM33 RX app rev 4.0 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
++    printf("\r\n\r\nOFDM33 RX app rev 4.1 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
+            (unsigned long)I2S_BASE, (unsigned long)DMA_BITS, (unsigned long)DMA_RAW,
+            (unsigned long)GPIO_CFG, (unsigned long)GPIO_STAT);
+     make_whiten();
+     fec_init();
+     rep2_init();
++    { XTime a, b; XTime_GetTime(&a); rx2_init(); XTime_GetTime(&b);
++      printf("# rx2: init %.0f ms\r\n", (double)(b - a) * 1000.0 / (double)COUNTS_PER_SECOND); }
+     S.sync_en = 0; cfg_write();
+     i2s_init();
+     dma_reset(DMA_BITS); dma_reset(DMA_RAW);
+@@ -1319,6 +1408,8 @@
+                       break;
+             case 'K': S.clamp ^= 1u;
+                       printf("soft clamp %s\r\n", S.clamp ? "ON (|lambda| <= 4 x median of the frame)" : "off"); break;
++            case 'R': S.rx2 ^= 1u; printf("RX2 %s\r\n", S.rx2 ? "ON" : "off"); break;
++            case 'C': S.comb ^= 1u; printf("RX2 combining %s\r\n", S.comb ? "ON" : "off"); break;
+             case 'k': S.test ^= 1u;
+                       printf("test mode %s (MATLAB run_tx.m: S.mode = 'test')\r\n", S.test ? "ON" : "off"); break;
+             case 'e': S.fec = (S.fec + 1u) % 3u;           /* rev 3.9: off -> FEC -> REP2 -> off */

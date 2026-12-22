@@ -5,6 +5,7 @@ function B = rx2_host_build(opt)
 %   opt.force (false)            luon dich lai
 %   opt.block ('auto')           khoi RX2 lay tu dau: 'auto' = app neu da co, chua co thi docs/rx2/rx2_block.c;
 %                                'app' | 'docs' = bat buoc nguon do
+%   opt.cc_only (false)          chi tim trinh dich, khong trich / dich gi: B co .cc va .pre (test_app_sim dung)
 %   B: .exe .pre (lenh dat PATH cho DLL cua MinGW) .cc .block_src ('app' | 'docs') .same_as_docs (khoi = ban mau)
 %      .warn (canh bao cua trinh dich, '' neu khong co hoac khong dich lai) .built
 %
@@ -12,9 +13,14 @@ function B = rx2_host_build(opt)
 %   Khong chep ma nguon: fec_block.inc = crc16() + FEC_BEGIN..FEC_END cua sw/ofdm33_app.c, rx2_block.inc = RX2_BEGIN..
 %   RX2_END. File tam: tempdir/rx2_host.
 if nargin < 1, opt = struct(); end
-d = struct('cc', '', 'force', false, 'block', 'auto');
+d = struct('cc', '', 'force', false, 'block', 'auto', 'cc_only', false);
 f = fieldnames(d);
 for i = 1:numel(f), if ~isfield(opt, f{i}), opt.(f{i}) = d.(f{i}); end, end
+[B.cc, why] = find_cc(opt.cc);
+assert(~isempty(B.cc), 'Khong co trinh dich C: %s', why);
+B.pre = '';
+if ~isempty(fileparts(B.cc)), B.pre = sprintf('set "PATH=%s;%%PATH%%" && ', fileparts(B.cc)); end
+if opt.cc_only, return; end
 root = fileparts(fileparts(mfilename('fullpath')));
 tmp = fullfile(tempdir, 'rx2_host');
 if exist(tmp, 'dir') ~= 7, mkdir(tmp); end
@@ -40,10 +46,6 @@ B.same_as_docs = isequal(blk, doc);
 %% dich
 hsrc = fileread(fullfile(root, 'sw', 'tools', 'rx2_host.c'));
 B.exe = fullfile(tmp, 'rx2_host.exe');  B.warn = '';  B.built = false;
-[B.cc, why] = find_cc(opt.cc);
-assert(~isempty(B.cc), 'Khong co trinh dich C: %s', why);
-B.pre = '';
-if ~isempty(fileparts(B.cc)), B.pre = sprintf('set "PATH=%s;%%PATH%%" && ', fileparts(B.cc)); end
 new = {'fec_block.inc', strjoin(fec, newline); 'rx2_block.inc', strjoin(blk, newline); 'rx2_host.c', hsrc; 'cc.txt', B.cc};
 chg = opt.force || exist(B.exe, 'file') ~= 2;
 for i = 1:size(new, 1)
