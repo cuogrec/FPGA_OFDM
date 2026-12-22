@@ -85,7 +85,10 @@ f09 = fullfile(here, 'data', 'gui_20261209_163859', 'uart.log');
 r = soft_frame_count(rows, sm, 410);
 c0 = classify_frames(rows, 410);
 T(end + 1) = add('09/12 REP2 A 0,2: phat hien 150 (bo dem board), dung 23', r.detected == 150 && r.ok == 23 && ...
-                 r.phat >= 145 && r.phat <= 150 && r.junk <= 10, cnt_str(r, c0));
+                 r.phat == 147 && r.mat == 3 && r.junk == 6, cnt_str(r, c0));
+T(end + 1) = add('09/12 REP2 A 0,2: det_pct = (phat - mat) / phat = 98,0 % (khong phai 102 %)', ...
+                 abs(r.det_pct - 100 * 144 / 147) < 1e-9, sprintf('det_pct %.1f %%, detected / phat %.1f %%', r.det_pct, ...
+                 100 * r.detected / r.phat));
 [rows, sm] = g_run(f09, 'stopped: 12 OK, 138 CRC errors');            % FEC A 0,3, rmin 1200
 r = soft_frame_count(rows, sm, 410);
 c0 = classify_frames(rows, 410);
@@ -102,7 +105,7 @@ keep = true(20, 1);  keep(12) = false;
 rows = [t, (0:19).', okv, zeros(20, 1), zeros(20, 1), 1792 * ones(20, 1), raw, 5 * ones(20, 1)];  rows = rows(keep, :);
 r = soft_frame_count(rows, struct('detected', 19, 'dec_max', 40), per);
 c = r.ok == 16 && r.junk == 1 && r.phat == 20 && r.mat == 2 && r.late_ms == 40 && strcmp(r.chber_on, 'ok') && ...
-    abs(r.chber - 20 / 1792) < 1e-12 && r.chber_n == 16 && abs(r.ok_pct - 80) < 1e-9 && abs(r.det_pct - 95) < 1e-9;
+    abs(r.chber - 20 / 1792) < 1e-12 && r.chber_n == 16 && abs(r.ok_pct - 80) < 1e-9 && abs(r.det_pct - 90) < 1e-9;
 T(end + 1) = add('tong hop: tre <= dec_max khong bat nham; som 60 ms = bat nham + mat; BER mem chi khung dung', c, cnt_str(r));
 rows(:, 3) = 0;
 r = soft_frame_count(rows, struct('detected', 19), per);
@@ -110,8 +113,15 @@ T(end + 1) = add('tong hop: khong co khung CRC dung -> bat nham NaN, dung 0 %', 
                  r.phat >= 19, cnt_str(r));
 rows(:, 6) = 224;  rows(:, 3) = 1;
 r = soft_frame_count(rows, [], per);
-T(end + 1) = add('tong hop: luot cung -> BER kenh tren moi dong F; thieu dong dung g -> phat hien NaN', ...
-                 strcmp(r.chber_on, 'all') && r.chber_n == 19 && isnan(r.detected) && isnan(r.det_pct), cnt_str(r));
+T(end + 1) = add('tong hop: luot cung -> BER kenh tren moi dong F; thieu dong dung g -> phat hien NaN, det_pct van co', ...
+                 strcmp(r.chber_on, 'all') && r.chber_n == 19 && isnan(r.detected) && abs(r.det_pct - 95) < 1e-9, cnt_str(r));
+% 150 o nhip, 20 khung that mat, 20 bat nham lech nhip (som 200 ms): detected 150 / phat 150 = 100 % che khung mat
+t = 1000 + per * (0:149).';  im = (5:7:138).';  okv = ones(150, 1);  okv(im) = 0;  t(im) = t(im) - 200;
+rows = [t, mod((0:149).', 50), okv, zeros(150, 2), 224 * ones(150, 1), 20 * ones(150, 1), NaN(150, 1)];
+r = soft_frame_count(rows, struct('detected', 150), per);
+T(end + 1) = add('tong hop: mat 20 + bat nham 20 / 150 -> det_pct 86,7 % < 95 % (bi canh bao)', r.mat == 20 && ...
+                 r.junk == 20 && r.phat == 150 && r.det_pct < 95 && abs(r.det_pct - 100 * 130 / 150) < 1e-9, ...
+                 sprintf('%s, det_pct %.1f %%', cnt_str(r), r.det_pct));
 
 %% 5. GUI replay
 if opt.gui

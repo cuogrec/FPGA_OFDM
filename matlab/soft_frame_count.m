@@ -16,7 +16,9 @@ function r = soft_frame_count(rows, sm, per_ms, opt)
 %   Bat nham = CRC sai VA lech nhip. Khong co khung CRC dung -> khong co moc nhip: junk = NaN, moi dong F coi
 %     nhu dung nhip (phat = theo thoi gian cua moi dong F, chu ky danh nghia).
 %   phat = round((t cuoi - t dau) / b) + 1 tren khung dung nhip;  mat = phat - so o nhip co dong F (>= 0).
-%   ok = so dong F CRC dung;  ok_pct = 100 ok / phat;  det_pct = 100 detected / phat.
+%   ok = so dong F CRC dung;  ok_pct = 100 ok / phat;  det_pct = 100 (phat - mat) / phat.
+%     det_pct KHONG dung detected: bo dem board gom ca bat nham nen che khung mat (09/12 REP2 A 0,2: 150 / 147 = 102 %
+%     du mat 3 khung; dung ra 98,0 %). Khong co khung CRC dung (junk = NaN): van tinh, tren moi dong F.
 %   BER kenh: luot cung (224 byte) = sum raw_err / (1792 x so dong F), moi dong F (nhu classify cu, chber_on 'all');
 %     luot mem (1792 byte) CHI tren khung CRC dung (chber_on 'ok'): raw_err khung mem = so bit dau khac tu ma ma hoa
 %     lai tu ban tin giai duoc -> chi bang so bit kenh sai khi giai dung.
@@ -66,7 +68,7 @@ r.real = sum(inr);
 r.phat = max(ks) - min(ks) + 1;
 r.mat  = max(r.phat - numel(ks), 0);
 r.ok_pct  = 100 * r.ok / r.phat;
-r.det_pct = 100 * r.detected / r.phat;
+r.det_pct = 100 * (r.phat - r.mat) / r.phat;
 
 % ---- BER kenh / bit xoa ----
 if r.soft, use = ok; r.chber_on = 'ok'; else, use = true(n, 1); end

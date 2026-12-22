@@ -109,24 +109,25 @@ Script không dùng `classify_frames.m`. Hàm đó coi khung CRC sai có `raw_er
 | Cột | Cách tính |
 |---|---|
 | **phát** | Số ô nhịp khung từ dòng `F` đúng nhịp đầu tiên đến cuối cùng: `round((t cuối − t đầu) / chu kỳ) + 1`. Chu kỳ được khớp trên các khung CRC đúng. Với `test_soft` chu kỳ danh nghĩa là 510 ms (360 ms khung + 150 ms nghỉ). |
-| **phát hiện** | Bộ đếm của board ở dòng dừng `g` (`detected n`), tính cả khung bắt nhầm. Dấu `!` nghĩa là phát hiện < 95 % số phát. |
+| **phát hiện** | Bộ đếm của board ở dòng dừng `g` (`detected n`), tính cả khung bắt nhầm. Chỉ để tham khảo, **không** dùng để tính tỉ lệ. Dấu `!` nghĩa là (phát − mất) / phát < 95 %. |
 | **đúng** | Số dòng `F` có CRC đúng. % đúng = đúng / phát, **không** chia cho 150 cố định. |
 | **mất** | Số ô nhịp không có dòng `F` nào. |
-| **bắt nhầm** | Khung CRC sai **và** lệch nhịp. Khung CRC sai mà đúng nhịp là lỗi giải mã. Nếu không có khung CRC đúng nào để làm mốc nhịp thì ghi `-` (NaN). |
+| **bắt nhầm** | Khung CRC sai **và** lệch nhịp. Khung CRC sai mà đúng nhịp là lỗi giải mã. Nếu không có khung CRC đúng nào để làm mốc nhịp thì ghi `-` (NaN) và cuối dòng có `khong co moc nhip`; phát / mất vẫn được tính, trên mọi dòng `F`. |
 
 **Cửa sổ "đúng nhịp" là [−5, 5 + trễ] ms, không phải ±5 ms.** App lấy `t_ms` **sau** khi giải mã (`sw/ofdm33_app.c`, `cmd_run`), và khung giải hỏng phải thử hết các bộ giải nên tới trễ hơn.
 - Log 09/12 (app 3.9): **mọi** khung CRC sai đều trễ 9–12 ms so với nhịp của khung đúng.
 - Nếu dùng ±5 ms, FEC A = 0,3 sẽ ra 138 bắt nhầm trên 150 khung, trong khi thực tế không có khung nào.
 - Trễ = max(15 ms, thời gian giải lớn nhất của lượt). Đặt `T.late_ms` để chọn tay; `T.late_ms = 0` cho cửa sổ đối xứng ±5 ms.
 - Khung tới **sớm** (ví dụ −45 ms) là bộ dò kích nhầm trong khoảng lặng trước khung. Trường hợp này thường kéo theo khung thật bị mất ở ô đó.
-- Lượt có phát hiện < 95 % số phát: script in cảnh báo, và phần đánh giá bỏ biên độ đó (cả cứng lẫn mềm) khi tính dB.
+- **Tỉ lệ bắt được khung** `det_pct` = 100·(phát − mất) / phát. Không dùng bộ đếm của board, vì nó gồm cả bắt nhầm nên che khung mất: 09/12 REP2 A = 0,2 mất 3 khung mà phát hiện / phát ra 102 %, còn `det_pct` là 98,0 %.
+- `det_pct` < 95 %: script in cảnh báo (`mat x / phat y`), và phần đánh giá bỏ biên độ đó (cả cứng lẫn mềm) khi tính dB.
 
 Kiểm trên log 09/12 (`test_soft_tools`, mục 4):
 
-| Lượt (09/12, app 3.9) | phát hiện | đúng | phát | mất | bắt nhầm | `classify_frames` cũ |
-|---|---|---|---|---|---|---|
-| REP2 A 0,2, rmin 800 | 150 | 23 | 147 | 3 | 6 | 23 khung thật, 127 bắt nhầm |
-| FEC A 0,3, rmin 1200 | 150 | 12 | 150 | 0 | 0 | 12 khung thật, 138 bắt nhầm |
+| Lượt (09/12, app 3.9) | phát hiện | đúng | phát | mất | bắt nhầm | `det_pct` | `classify_frames` cũ |
+|---|---|---|---|---|---|---|---|
+| REP2 A 0,2, rmin 800 | 150 | 23 | 147 | 3 | 6 | 98,0 % | 23 khung thật, 127 bắt nhầm |
+| FEC A 0,3, rmin 1200 | 150 | 12 | 150 | 0 | 0 | 100 % | 12 khung thật, 138 bắt nhầm |
 
 Làm tay bằng GUI cũng được: ô **mềm (S)** / **kẹp (K)** ở cột điều khiển. Ô trạng thái FEC hiện `· mềm`; bảng khung có cột loại `REP2 mềm` / `FEC cứng`; dòng dừng có thời gian giải. Nút Preset bể không đổi soft, cũng như không đổi loại khung.
 
@@ -155,7 +156,7 @@ File `.csv` cùng tên có đủ các cột, cùng với `f_rows` (số dòng F)
 **Tiêu chí chính: lợi REP2 ≥ 1,5 dB** (`T.gain_db`).
 - Lợi = 20·log10(A₉₀ cứng / A₉₀ mềm), trong đó A₉₀ là biên độ đạt 90 % khung đúng (đúng / phát).
 - A₉₀ được nội suy theo dB giữa biên độ **lớn nhất còn < 90 %** và biên độ ngay trên nó. Cách chọn này chịu được một điểm nhiễu bất thường.
-- Chỉ dùng các biên độ có phát hiện ≥ 95 % số phát ở cả lượt cứng lẫn lượt mềm.
+- Chỉ dùng các biên độ có `det_pct` = (phát − mất) / phát ≥ 95 % ở cả lượt cứng lẫn lượt mềm.
 - Nếu một A₉₀ nằm ngoài dải đo, script in **cận**, ví dụ `loi >= 1.8 dB`. Kết luận chỉ là `DAT` khi cận đã chắc chắn ≥ 1,5 dB. Ngược lại script in `CHUA KET LUAN` kèm gợi ý mở rộng dải biên độ.
 - Mô phỏng pha A dự đoán REP2 lợi khoảng 1–2,5 dB trên kênh bể/hồ, FEC khoảng 0,5–4 dB.
 
