@@ -11,7 +11,7 @@ function r = soft_frame_count(rows, sm, per_ms, opt)
 %   Khung dung nhip: -5 <= ph <= 5 + late (ms). Khung CRC dung luon tinh la khung that.
 %     t_ms cua app lay SAU khi giai ma (sw/ofdm33_app.c, cmd_run: tf = now_ms() - t0 sau frame_decode*):
 %     khung giai hong thu het cac bo giai nen den tre hon khung dung. Log 09/12 (app 3.9, gui_20261209_163859):
-%     MOI khung CRC sai tre 9..12 ms -> cua so doi xung +/-5 ms se goi gan het khung giai hong la bat nham.
+%     263/271 khung CRC sai tre 9..12 ms -> cua so doi xung +/-5 ms se goi gan het khung giai hong la bat nham.
 %     late = opt.late_ms neu co; khong thi max(15, sm.dec_max) (app 4.0: tre toi da = thoi gian giai lon nhat).
 %   Bat nham = CRC sai VA lech nhip. Khong co khung CRC dung -> khong co moc nhip: junk = NaN, moi dong F coi
 %     nhu dung nhip (phat = theo thoi gian cua moi dong F, chu ky danh nghia).

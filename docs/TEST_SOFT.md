@@ -116,7 +116,7 @@ Script không dùng `classify_frames.m`. Hàm đó coi khung CRC sai có `raw_er
 | **bắt nhầm** | Khung CRC sai **và** lệch nhịp. Khung CRC sai mà đúng nhịp là lỗi giải mã. Nếu không có khung CRC đúng nào để làm mốc nhịp thì ghi `-` (NaN) và cuối dòng có `khong co moc nhip, khong ro mat dau luot`; phát / mất vẫn được tính, trên mọi dòng `F`. |
 
 **Cửa sổ "đúng nhịp" là [−5, 5 + trễ] ms, không phải ±5 ms.** App lấy `t_ms` **sau** khi giải mã (`sw/ofdm33_app.c`, `cmd_run`), và khung giải hỏng phải thử hết các bộ giải nên tới trễ hơn.
-- Log 09/12 (app 3.9): **mọi** khung CRC sai đều trễ 9–12 ms so với nhịp của khung đúng.
+- Log 09/12 (app 3.9): 263/271 khung CRC sai trễ 9–12 ms so với nhịp của khung đúng. 8 khung còn lại đều ở lượt REP2 A = 0,2: 2 khung lệch trong ±5 ms và 6 khung tới sớm 45–76 ms.
 - Nếu dùng ±5 ms, FEC A = 0,3 sẽ ra 138 bắt nhầm trên 150 khung, trong khi thực tế không có khung nào.
 - Trễ = max(15 ms, thời gian giải lớn nhất của lượt). Đặt `T.late_ms` để chọn tay; `T.late_ms = 0` cho cửa sổ đối xứng ±5 ms.
 - Khung tới **sớm** (ví dụ −45 ms) là bộ dò kích nhầm trong khoảng lặng trước khung. Trường hợp này thường kéo theo khung thật bị mất ở ô đó.
