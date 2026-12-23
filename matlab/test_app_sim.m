@@ -1,6 +1,6 @@
 function T = test_app_sim(opt)
 % TEST_APP_SIM  Chay nguyen sw/ofdm33_app.c tren bo gia lap sw/tools/app_sim (docs/CLAUDE_TASK_RX2.md muc B8).
-%   T = test_app_sim()      dich, chay moi bai thu, in bang PASS/FAIL (khoang 10-20 giay). App 4.1: 19/19, app 4.0: 3/19
+%   T = test_app_sim()      dich, chay moi bai thu, in bang PASS/FAIL (khoang 10-20 giay). App 4.2: 21/21, app 4.1: 19/21
 %   opt.tests ({})          chi chay cac bai nay, vd {'weak', 'agc'} ({} = tat ca)
 %   opt.verbose (false)     in ca UART cua app (app_sim -v)
 %   opt.cc ('')             trinh dich C ('' = tu tim, xem rx2_host_build)

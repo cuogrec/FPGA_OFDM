@@ -21,6 +21,13 @@
  *    + / -  gain_shift up / down      t  threshold   o  timing offset
  *    b  bb_shift                      c  ADC channel L/R     r  rmin
  *
+ *  Rev 4.2 (23/12/2026), runs on bitstream rev 4 and rev 5 (docs/CLAUDE_TASK_RX2B.md):
+ *    * RX2 searches a CFO range of +-48 Hz (was +-12 Hz), so it also finds frames while the distance changes
+ *      by up to +-2.2 m/s (22 Hz per m/s at 33 kHz); rev 4.1 found no frame from about 1.5 m/s on. Matched
+ *      filter in 8 segments of 40 samples, 25 CFO steps; the CFO search is skipped where the metric cannot
+ *      reach the threshold. Only the RX2 block (docs/rx2/rx2_block.c) changed: same commands, same printed
+ *      lines, same PL path as rev 4.1.
+ *
  *  Rev 4.1 (22/12/2026), runs on bitstream rev 4 and rev 5 (docs/CLAUDE_TASK_RX2.md phase B):
  *    * second receiver RX2 on the A53: 'g' already receives the whole raw baseband (tap -> dma_raw) for the
  *      level meter; RX2 finds and decodes the frames again from these samples with a better channel estimate
@@ -1104,7 +1111,7 @@ static int frame_decode_soft(const s8 *lam, int expect, int clamp, u8 *p, int *t
 /* RX2_BEGIN ------------------------------------------------------------------
  * Second receiver, runs on the A53 from the raw baseband (axis_tap_pkt, int16 I/Q, 8 kHz).
  * No change of TX, frame or bitstream. Per frame:
- *   1. matched filter with the known preamble + LTF (320 samples), CFO grid +-12 Hz -> start sample t0
+ *   1. matched filter with the known preamble + LTF (320 samples), CFO grid +-48 Hz (+-2.2 m/s) -> start sample t0
  *   2. 18 FFTs of 128 points, window 8 samples early in the cyclic prefix
  *   3. fine CFO from preamble -> LTF; noise variance from their difference on the even subcarriers
  *   4. MMSE channel estimate from preamble + LTF (fixed delay profile, matrix chosen by SNR)
@@ -1123,6 +1130,8 @@ static int frame_decode_soft(const s8 *lam, int expect, int clamp, u8 *p, int *t
 #define RX2_DMAX    80
 #define RX2_MTHR    0.09f               /* matched-filter threshold: Gaussian noise reaches 0.04 in 16 s, a tone 0.04, an 8 ms pulse train 0.06 */
 #define RX2_PEAK    200
+#define RX2_NSEG    8                   /* matched filter: 8 segments of 40 samples (5 ms), loss 0.8 dB at 48 Hz */
+#define RX2_NCF     25                  /* CFO grid -48 .. 48 Hz, step 4 Hz */
 #define RX2_BUF     8192                /* float samples kept: rest of the last search + one tap packet */
 #define RX2_NPOOL   48                  /* failed frames kept for combining with their repeats */
 #define RX2_CMIN    0.15f               /* same frame when the LLR correlation is above this (other frames: < 0.12 at low SNR) */
@@ -1134,7 +1143,7 @@ typedef struct {
     int type, ncomb;                    /* 1 FEC / 2 REP2; copies added up (1 = this frame alone) */
     int how, ntry;                      /* step that worked: 0 = A, 1 / 2 = B, 3.. = decision directed, -1 = none; decodes used */
 } rx2_info;
-static cf32  rx2_ref[RX2_NREF], rx2_scv[32], rx2_tw[64], rx2_seg[7][4];
+static cf32  rx2_ref[RX2_NREF], rx2_scv[32], rx2_tw[64], rx2_seg[RX2_NCF][RX2_NSEG];
 static float rx2_eref, rx2_ltf[64];
 static u8    rx2_ev[32], rx2_rev[128], rx2_di[56], rx2_pi[8];
 static cf32  rx2_wm[RX2_NLV][64][96];
@@ -1222,27 +1231,28 @@ static void rx2_init(void)
     for (int n = 0; n < RX2_NREF; n++) rx2_eref += rx2_ref[n].r * rx2_ref[n].r + rx2_ref[n].i * rx2_ref[n].i;
     for (int k = 0; k < 64; k++) { rx2_tw[k].r = (float)cos(2 * RX2_PI * k / 128); rx2_tw[k].i = (float)-sin(2 * RX2_PI * k / 128); }
     for (int i = 0; i < 128; i++) { int r = 0; for (int q = 0; q < 7; q++) if (i >> q & 1) r |= 1 << (6 - q); rx2_rev[i] = (u8)r; }
-    for (int c = 0; c < 7; c++) for (int q = 0; q < 4; q++) {                 /* CFO -12..12 Hz, segments of 80 samples */
-        double p = -2.0 * RX2_PI * (4 * c - 12) * (80 * q + 40) / 8000.0;
+    for (int c = 0; c < RX2_NCF; c++) for (int q = 0; q < RX2_NSEG; q++) {
+        double p = -2.0 * RX2_PI * (4 * c - 2 * (RX2_NCF - 1)) * (40 * q + 20) / 8000.0;
         rx2_seg[c][q].r = (float)cos(p); rx2_seg[c][q].i = (float)sin(p);
     }
     rx2_matrices();
 }
-/* matched filter at start sample d of x; returns the metric 0..1, *cfo = best grid value */
+/* matched filter at start sample d of x; returns the metric 0..1 (0 when it cannot reach RX2_MTHR), *cfo = best grid value */
 static float rx2_metric(const cf32 *x, float e, float *cfo)
 {
-    cf32 C[4]; float best = 0;
-    for (int q = 0; q < 4; q++) {
+    cf32 C[RX2_NSEG]; float best = 0, s = 0;
+    for (int q = 0; q < RX2_NSEG; q++) {
         float r = 0, i = 0;
-        const cf32 *a = x + 80 * q, *h = rx2_ref + 80 * q;
-        for (int n = 0; n < 80; n++) { r += a[n].r * h[n].r + a[n].i * h[n].i; i += a[n].i * h[n].r - a[n].r * h[n].i; }
-        C[q].r = r; C[q].i = i;
+        const cf32 *a = x + 40 * q, *h = rx2_ref + 40 * q;
+        for (int n = 0; n < 40; n++) { r += a[n].r * h[n].r + a[n].i * h[n].i; i += a[n].i * h[n].r - a[n].r * h[n].i; }
+        C[q].r = r; C[q].i = i; s += r * r + i * i;
     }
-    for (int c = 0; c < 7; c++) {
+    if (RX2_NSEG * s < RX2_MTHR * rx2_eref * e) return 0;            /* |sum|^2 <= NSEG x sum of squares: skips the grid on noise */
+    for (int c = 0; c < RX2_NCF; c++) {
         float r = 0, i = 0;
-        for (int q = 0; q < 4; q++) { r += C[q].r * rx2_seg[c][q].r - C[q].i * rx2_seg[c][q].i; i += C[q].r * rx2_seg[c][q].i + C[q].i * rx2_seg[c][q].r; }
+        for (int q = 0; q < RX2_NSEG; q++) { r += C[q].r * rx2_seg[c][q].r - C[q].i * rx2_seg[c][q].i; i += C[q].r * rx2_seg[c][q].i + C[q].i * rx2_seg[c][q].r; }
         float m = r * r + i * i;
-        if (m > best) { best = m; *cfo = (float)(4 * c - 12); }
+        if (m > best) { best = m; *cfo = (float)(4 * c - 2 * (RX2_NCF - 1)); }
     }
     return e > 0 ? best / (rx2_eref * e) : 0;
 }
@@ -1960,7 +1970,7 @@ static void agc_manual(const char *cmd)
 int main(void)
 {
     Xil_DCacheEnable();
-    printf("\r\n\r\nOFDM33 RX app rev 4.1 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
+    printf("\r\n\r\nOFDM33 RX app rev 4.2 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
            (unsigned long)I2S_BASE, (unsigned long)DMA_BITS, (unsigned long)DMA_RAW,
            (unsigned long)GPIO_CFG, (unsigned long)GPIO_STAT);
     make_whiten();

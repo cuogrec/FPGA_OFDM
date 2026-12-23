@@ -98,6 +98,8 @@ def main():
     runs = []
     # de quy: du lieu do duoc xep theo dot vao thu muc con (log .log nam canh file .csv)
     for p in sorted(glob.glob(os.path.join(a.data, '**', '*_g_*.csv'), recursive=True)):
+        if p.endswith('_x.csv'):              # khung của RX2 (app 4.1+), khác cột; file cùng tên không có _x là khung PL
+            continue
         r = load_run(p)
         if r is not None:
             runs.append(r)

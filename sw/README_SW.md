@@ -24,7 +24,7 @@ Lúc khởi động app in ra địa chỉ các khối và thanh ghi I2S. Kiểm
 | `+` `-` | gain_shift |
 | `t` `o` `b` `r` `c` | ngưỡng thr, toffs, bb_shift, rmin, kênh ADC L/R |
 | `S` `K` | (rev 4.0) quyết định mềm bật/tắt (cần bitstream rev 5), kẹp λ theo trung vị bật/tắt |
-| `R` `C` | (rev 4.1) bộ thu thứ hai RX2 bật/tắt, cộng các lần phát lại của khung văn bản hỏng bật/tắt |
+| `R` `C` | (từ rev 4.1) bộ thu thứ hai RX2 bật/tắt, cộng các lần phát lại của khung văn bản hỏng bật/tắt |
 
 ## Khởi tạo I2S Receiver (PG308)
 `0x08 = 0` → `0x30 = 1` (kênh 0/1) → `0x20 = 2` (SCLK = MCLK / (2·2) = 6.144 MHz = 64 fs) → `0x08 = 1`.
@@ -125,4 +125,10 @@ Thêm **bộ thu thứ hai (RX2)** chạy trên A53 (`docs/CLAUDE_TASK_RX2.md`).
 - **Mặc định mới**: `gain_shift 7`, `rmin 10500` (số đo 22/12: gain 7 lợi khoảng 7 dB so với gain 4). AGC được dùng tới gain 7 và tự về 7 sau 60 s không có khung.
 - **Lệnh `n`** đo 4 gói và lấy trung vị, nên một tiếng gõ ngắn không còn kéo `rmin` lên; in thêm `# noise per packet: …`, và `# noise is not steady` khi các gói lệch nhau nhiều.
 - Các bộ giải mã luôn được dịch `-O2`, kể cả trong bản build `-O0`; không còn cờ biên dịch nào phải đặt.
-- **Kiểm thử không cần board**: `matlab/test_app_sim.m` chạy nguyên app trên bộ giả lập `sw/tools/app_sim` (19 bài); `matlab/test_rx2_host.m` so RX2 với `docs/rx2/expected.txt` trên các dump đã ghi; `matlab/test_rx2_tools.m` kiểm phần đọc log. `matlab/rx2_offline.m` giải lại một file thô trên PC. In UART của một lượt như ở bể: `app_sim -run akr6000~eg test rep2 0.0125 150` (cách dùng ghi ở đầu `app_sim.c`).
+- **Kiểm thử không cần board**: `matlab/test_app_sim.m` chạy nguyên app trên bộ giả lập `sw/tools/app_sim` (19 bài, từ rev 4.2 là 21); `matlab/test_rx2_host.m` so RX2 với `docs/rx2/expected.txt` trên các dump đã ghi; `matlab/test_rx2_tools.m` kiểm phần đọc log. `matlab/rx2_offline.m` giải lại một file thô trên PC. In UART của một lượt như ở bể: `app_sim -run akr6000~eg test rep2 0.0125 150` (cách dùng ghi ở đầu `app_sim.c`).
+
+## rev 4.2 (23/12/2026, nhánh `soft`)
+Chỉ thay khối RX2 (`docs/CLAUDE_TASK_RX2B.md`); lệnh, dòng in và đường PL y hệt rev 4.1, nên chỉ phân biệt được bằng dòng chào.
+- RX2 dò lệch tần **±48 Hz** (trước ±12 Hz), tức chịu được khoảng cách thay đổi tới **±2,2 m/s** (22 Hz mỗi m/s ở 33 kHz). App 4.1 không thấy khung nào từ khoảng 1,5 m/s.
+- Bộ lọc phối hợp chia 8 đoạn 40 mẫu (trước 4 đoạn 80 mẫu), 25 mức lệch tần cách nhau 4 Hz; bỏ qua phần dò lệch tần ở những vị trí chắc chắn dưới ngưỡng, nên thời gian tính trên PC không tăng.
+- **Kiểm thử**: thêm hai bài `fast` (+2 m/s) và `away` (−2 m/s) trong `app_sim`; app 4.1 trượt cả hai. `app_sim -run … <seed> <v>` nhận thêm tốc độ (m/s). `test_rx2.m` có thêm phần đo tốc độ.

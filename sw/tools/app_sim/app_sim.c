@@ -11,11 +11,12 @@
  * Simulated time: 5 us per register read, 87 us per printed character (115200 baud), decoder / RX2 cost: app_sim_cost.h.
  *
  * Usage: app_sim [-v] [test]          -v prints the UART output;  exit code = number of failed tests
- *        app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms 150] [seed 1]
+ *        app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms 150] [seed 1] [v 0]
  *            one run of the app, prints only the UART output (as a terminal log). <keys> is typed 0.2 s after power-on
  *            ('~' = Enter) and must end with g; the first frame starts at 8.0 s, the run stops 2 s after the last one.
  *            test: n known frames (seq 0..49, 0..49, ...); text: a message of 551 bytes sent n times.
  *            A: amplitude of the transmitter as in the tank on 22/12/2026, in-band SNR = 7 dB + 20 log10(A / 0.025);
+ *            v: speed towards the receiver in m/s (time scale 1 + v / 1500 and CFO 22 Hz per m/s).
  *            A = 0: nothing is sent.   Example: app_sim -run akr6000~eg test rep2 0.0125 100
  */
 #include <stdio.h>
@@ -84,6 +85,7 @@ static txf  tx[NEV]; static int ntx, itx;
 static cf32 txw[2880 + 16]; static int txw_i = -1;       /* waveform of frame txw_i after the channel */
 static double sim_ppm, sim_cfo = 1.3;                    /* ADC clock against CPU clock, CFO */
 static double sim_a2 = 0.2, sim_dop;                     /* second path: amplitude, Doppler against the first (Hz) */
+static double sim_mps;                                   /* m/s towards the receiver: time scale and CFO */
 typedef struct { double t0, t1, gain; } burst;           /* noise x gain (amplitude) between two times (s) */
 static burst nb[8]; static int nnb;
 static unsigned long long rs = 88172645463325252ULL;
@@ -95,13 +97,23 @@ static double grand(void) { return sqrt(-2.0 * log(rnd())) * cos(6.2831853071795
 static double snr2rms(double db) { return sqrt(pow(10, db / 10) * SIM_NIN * (SIM_NV + SIM_RV)); }   /* in-band SNR at gain 7 */
 static void tx_wave(const txf *f)
 {
-    static cf32 v[2880]; static u8 cb[1792]; cf32 X[64]; double p = 0;
-    memcpy(v, rx2_ref, sizeof rx2_ref);
+    static cf32 v[2880], X[18][64]; static u8 cb[1792]; double p = 0;
+    memset(X, 0, sizeof X);
+    for (int e = 0; e < 32; e++) X[0][rx2_ev[e]] = rx2_scv[e];
+    for (int a = 0; a < 64; a++) X[1][a].r = rx2_ltf[a];
     rx2_encode(f->type, f->info, cb);
     for (int s = 0; s < 16; s++) {
-        for (int k = 0; k < 8; k++) { X[rx2_pi[k]].r = 1; X[rx2_pi[k]].i = 0; }
-        for (int k = 0; k < 56; k++) { X[rx2_di[k]].r = cb[112 * s + 2 * k] ? -0.70710678f : 0.70710678f; X[rx2_di[k]].i = cb[112 * s + 2 * k + 1] ? -0.70710678f : 0.70710678f; }
-        rx2_sym(X, v + 320 + 160 * s);
+        for (int k = 0; k < 8; k++) X[s + 2][rx2_pi[k]].r = 1;
+        for (int k = 0; k < 56; k++) {
+            X[s + 2][rx2_di[k]].r = cb[112 * s + 2 * k] ? -0.70710678f : 0.70710678f;
+            X[s + 2][rx2_di[k]].i = cb[112 * s + 2 * k + 1] ? -0.70710678f : 0.70710678f;
+        }
+    }
+    for (int n = 0; n < 2880; n++) {                     /* OFDM signal at the (scaled) time t */
+        double t = n * (1 + sim_mps / 1500), u, r = 0, i = 0; int s = (int)(t / 160); if (s > 17) s = 17;
+        u = t - 160 * s - 32;
+        for (int a = 0; a < 64; a++) { double q = 6.283185307179586 * rx2_f(a) * u / 128, c = cos(q), d = sin(q); r += X[s][a].r * c - X[s][a].i * d; i += X[s][a].r * d + X[s][a].i * c; }
+        v[n].r = (float)(r / sqrt(128)); v[n].i = (float)(i / sqrt(128));
     }
     for (int n = 0; n < 2880; n++) p += v[n].r * v[n].r + v[n].i * v[n].i;
     double g = f->rms / sqrt(p / 2880) / sqrt(1.0 + sim_a2 * sim_a2 + 0.01);
@@ -124,7 +136,7 @@ static void src(int i, double *re, double *im)           /* baseband at gain_shi
     while (itx < ntx && i >= tx[itx].start + 2880 + 16) itx++;
     if (itx < ntx && i >= tx[itx].start) {
         if (txw_i != itx) { tx_wave(&tx[itx]); txw_i = itx; }
-        double p = 6.283185307179586 * sim_cfo * i / 8000.0, c = cos(p), s = sin(p); cf32 w = txw[i - tx[itx].start];
+        double p = 6.283185307179586 * (sim_cfo + sim_mps * 22) * i / 8000.0, c = cos(p), s = sin(p); cf32 w = txw[i - tx[itx].start];
         r += w.r * c - w.i * s; q += w.r * s + w.i * c;
     }
     *re = r; *im = q;
@@ -347,7 +359,8 @@ static void summary(void)
 #include "app_sim_tests.h"
 static int one_run(int n, char **v)                      /* app_sim -run ... */
 {
-    if (n < 5) { printf("usage: app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms] [seed]\n"); return 99; }
+    if (n < 5) { printf("usage: app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms] [seed] [v]\n"); return 99; }
+    sim_mps = n > 7 ? atof(v[7]) : 0;
     int text = !strcmp(v[1], "text"), type = !strcmp(v[2], "rep2") ? 2 : 1, cnt = atoi(v[4]); char k[256];
     double A = atof(v[3]), gap = n > 5 ? atof(v[5]) : 150, rms = A > 0 ? snr2rms(7 + 20 * log10(A / 0.025)) : 0, e;
     for (unsigned i = 0, c = n > 6 ? (unsigned)atoi(v[6]) : 1u; i < 20 * c; i++) rnd();
@@ -358,6 +371,7 @@ static int one_run(int n, char **v)                      /* app_sim -run ... */
         int cap = type == 1 ? FEC_TEXT_BYTES : R2_TEXT_BYTES;
         e = tx_text(8, type, (551 + cap - 1) / cap, cnt, gap, rms);
     } else e = tx_test(8, type, cnt, gap, rms);
+    for (int i = 0; i < ntx; i++) tx[i].start = 64000 + (int)((tx[i].start - 64000) / (1 + sim_mps / 1500) + 0.5);   /* frame period too */
     if (ntx > NEV - 64 || rms <= 0) { if (rms <= 0) ntx = 0; else { printf("too many frames\n"); return 99; } }
     key_at(200, k); key_at(1000 * e + 2000, "x");
     sim_v = 1; run_app();

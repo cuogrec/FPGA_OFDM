@@ -1,14 +1,14 @@
 function T = test_rx2_tools(opt)
-% TEST_RX2_TOOLS  Kiem thu cong cu MATLAB voi UART cua app rev 4.1 (RX2), khong can board (docs/CLAUDE_TASK_RX2.md pha C).
+% TEST_RX2_TOOLS  Kiem thu cong cu MATLAB voi UART cua app rev 4.1 / 4.2 (RX2), khong can board (docs/CLAUDE_TASK_RX2.md pha C).
 %   T = test_rx2_tools()        chay tat ca, in bang PASS/FAIL (~1 phut)
-%   opt.gui (true)              phat lai log 4.1 qua ofdm33_gui('replay')
-%   Log 4.1 lay tu bo gia lap (app_sim_build.m, app_sim -run): dung cac dong app that in ra.
+%   opt.gui (true)              phat lai log 4.2 qua ofdm33_gui('replay')
+%   Log 4.2 lay tu bo gia lap (app_sim_build.m, app_sim -run): dung cac dong app that in ra.
 %   1. app_parse_line: dong s, X, tag rx2 [x<n>], "rx2: ..." khi dung g, "RX2 ...", "# RX2 ...", bang help
-%   2. app_rev_detect: 4.1 tu banner va khi khong co banner
+%   2. app_rev_detect: 4.2 tu banner, 4.1 khi khong co banner (hai ban in y het nhau); gui_preset_for theo rev
 %   3. parse_g_uart: che do test (rows / xrows / summary khop dong dung g), van ban (khung RX2 khong vao khung PL),
 %      doc tung dong = doc mot lan
-%   4. rx2_slot_count: ca tong hop (khung sau dong X cuoi, bat nham, khung PL truoc dong X dau, lech dong ho, khong co X)
-%   5. ofdm33_gui: loai '... rx2', o RX2 / gop theo lenh R / C, runs.csv chi dem khung PL
+%   4. rx2_slot_count: ca tong hop (khung sau dong X cuoi, bat nham, khung PL truoc dong X dau, lech dong ho, khong co X), +-2 m/s
+%   5. ofdm33_gui: loai '... rx2', o RX2 / gop theo lenh R / C, runs.csv chi dem khung PL, preset theo rev
 %   File tam: tempdir/test_rx2_tools.
 if nargin < 1, opt = struct(); end
 if ~isfield(opt, 'gui'), opt.gui = true; end
@@ -23,6 +23,8 @@ Lt = sim('-run akr6000~eg test rep2 0.022 60');             % test: PL thay mot 
 Lx = sim('-run r6000~eg text rep2 0.01 3');                 % van ban, A yeu: chi RX2, co cong cac lan phat
 Lm = sim('-run r6000~g text rep2 0.022 2');                 % van ban, PL va RX2 xen ke; loai dang chon FEC -> co tag loai
 Lk = sim('-run hsRsCsRCsRkg test fec 0.05 3');              % lenh R / C, roi g voi RX2 tat
+Lv = cell(1, 2);  vel = [2 -2];                             % chuyen dong +-2 m/s (app 4.2: RX2 do +-48 Hz)
+for i = 1:2, Lv{i} = sim(sprintf('-run akr6000~eg test rep2 0.0125 40 150 1 %g', vel(i))); end
 
 %% 1. parser
 P = cellfun(@parse, [Lt, Lx, Lm, Lk]);
@@ -63,8 +65,14 @@ T(end + 1) = add('khong con dong rx2 nao thanh "other"', isempty(un), strjoin(un
 s1 = app_rev_detect([], Lt);  no = @(L) L(~contains(L, 'OFDM33 RX app rev'));
 s2 = app_rev_detect([], no(Lt));  s3 = app_rev_detect([], Lx(find(startsWith(Lx, 'Receiving')) + 2:end));
 s4 = app_rev_detect([], {' R second receiver RX2 on/off (raw baseband on the A53, FEC / REP2 frames, ltf 0; default on)'});
-T(end + 1) = add('app_rev_detect: 4.1 (banner / khong banner / chi phan g / chi help)', all(strcmp({s1.rev, s2.rev, s3.rev, s4.rev}, '4.1')) && ...
-                 s1.exact && ~s2.exact && strcmp(s2.src, 'rx2'), strjoin({s1.src, s2.src, s3.src, s4.src}, ' '));
+T(end + 1) = add('app_rev_detect: 4.2 (banner), 4.1 (khong banner / chi phan g / chi help)', strcmp(s1.rev, '4.2') && ...
+                 all(strcmp({s2.rev, s3.rev, s4.rev}, '4.1')) && s1.exact && ~s2.exact && strcmp(s2.src, 'rx2'), strjoin({s1.src, s2.src, s3.src, s4.src}, ' '));
+
+rv = {'4.2', '4.1', '4.10', '5.0', '4.0', '3.9', '3.6-3.7', '<3.2', ''};
+pr = cellfun(@(x) gui_preset_for(x), rv);
+K = gui_preset_keys(struct('gain', 7, 'agc', 1, 'test', 0, 'ltf', 0, 'ch', 'L'), pr(1));       % board vua bat, app 4.2
+T(end + 1) = add('gui_preset_for: tu 4.1 gain 7 rmin 10500, cu hon gain 4 rmin 1000', isequal([pr.gain], [7 7 7 7 4 4 4 4 4]) && ...
+                 isequal([pr.rmin], [10500 * ones(1, 4), 1000 * ones(1, 5)]) && isequal(K, {'a', []; 'k', []; 'r', 10500; 's', []}), strjoin(K(:, 1).', ' '));
 
 %% 3. parse_g_uart
 G = parse_g_uart(strjoin(Lt, newline));  sm = G.summary;
@@ -107,11 +115,18 @@ T(end + 1) = add('o nhip: dong ho lech 200 ppm / 200 khung, 1 dong X lech nhip',
 r = rx2_slot_count(F, zeros(0, 12), per, struct('frames', 20));
 T(end + 1) = add('o nhip: khong co dong X', r.sent == 20 && r.pl_ok == 20 && r.rx_ok == 0 && isnan(r.junk) && ~isempty(r.warn), cs(r));
 
+for i = 1:2                                                  % chu ky khung nhan duoc = 510 * 1500 / (1500 + v)
+    G = parse_g_uart(Lv{i});  r = rx2_slot_count(G.rows, G.xrows, per * 1500 / (1500 + vel(i)), struct('frames', 40));
+    f0 = median(G.xrows(G.xrows(:, 3) == 1, 4));
+    T(end + 1) = add(sprintf('o nhip o %+g m/s: RX2 thay va giai duoc, lech tan 22 Hz moi m/s', vel(i)), r.sent == 40 && r.rx_ok >= 38 && ...
+                     r.x_junk == 0 && isempty(r.warn) && abs(f0 - 22 * vel(i)) < 3, sprintf('%s, %+.1f Hz', cs(r), f0)); %#ok<AGROW>
+end
+
 %% 5. GUI
 if opt.gui
     g = replay(Lt, tmp, 'test');  z = parse_g_uart(Lt);  sm = z.summary;
     nx = sum(contains(g.ftype, 'REP2 rx2'));
-    c = strcmp(g.S.rev, '4.1') && g.S.rx2 == 1 && g.S.comb == 1 && nx == sm.rx2_n && numel(g.ftype) == nx + size(z.rows, 1) && ...
+    c = strcmp(g.S.rev, '4.2') && g.S.rx2 == 1 && g.S.comb == 1 && nx == sm.rx2_n && numel(g.ftype) == nx + size(z.rows, 1) && ...
         contains(g.cnt, sprintf('RX2 %d/%d đúng', sm.rx2_ok, sm.rx2_n)) && startsWith(g.frames_tile, sprintf('%d/', sm.ok)) && ...
         g.nrun(1) == size(z.rows, 1) && g.nrun(2) == sm.ok;
     T(end + 1) = add('GUI che do test: dong X trong bang, o + runs.csv chi dem PL', c, sprintf('%s | %s', g.frames_tile, g.cnt));
@@ -122,6 +137,9 @@ if opt.gui
     g = replay(Lk, tmp, 'phim');
     T(end + 1) = add('GUI lenh R / C: o RX2 tat, gop bat; g khong co khung rx2', g.S.rx2 == 0 && g.S.comb == 1 && ...
                      ~any(contains(g.ftype, 'rx2')) && ~contains(g.cnt, 'RX2'), g.cnt);
+    g4 = replay(strrep(Lk, 'app rev 4.2', 'app rev 4.0'), tmp, 'rev40');
+    T(end + 1) = add('GUI Preset be theo rev app: 4.2 gain 7 rmin 10500, 4.0 gain 4 rmin 1000', isequal([g.preset.gain g.preset.rmin], [7 10500]) && ...
+                     isequal([g4.preset.gain g4.preset.rmin], [4 1000]), sprintf('rev %s | rev %s', g.S.rev, g4.S.rev));
 end
 
 fprintf('\n================ test_rx2_tools: PASS/FAIL ================\n');
@@ -148,7 +166,7 @@ s = sprintf('phat %g, PL %d/%d, RX2 %d/%d, bat nham %g, PL>RX2 %d, RX2>PL %d, sa
 end
 
 function g = replay(L, tmp, name)
-f = fullfile(tmp, ['uart_rev41_' name '.log']);
+f = fullfile(tmp, ['uart_rev42_' name '.log']);
 fid = fopen(f, 'w');  fprintf(fid, '%s\n', L{:});  fclose(fid);
 h = ofdm33_gui('replay', f, 'speed', Inf, 'datadir', tmp);
 t = tic;

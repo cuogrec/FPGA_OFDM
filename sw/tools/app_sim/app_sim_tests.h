@@ -197,6 +197,16 @@ static void t_moving(void)
     check(num("rx2:", "rx2: ") == 36, "RX2 found %g of 36", num("rx2:", "rx2: "));
     check(num("rx2:", "frames, ") >= 32, "RX2 OK %g of 36 (step A alone: 3)", num("rx2:", "frames, "));
 }
+/* 2 m/s towards / away from the receiver (CFO +-44 Hz), 6 dB: RX2 must find and decode the frames like standing still */
+static void fast(double v)
+{
+    double e = tx_text(3, 1, 6, 4, 150, snr2rms(6)); sim_mps = v;
+    key_at(1000, "g"); key_at(1000 * e + 1500, "x"); run_app();
+    check(num("rx2:", "rx2: ") == 24 && num("rx2:", "frames, ") >= 23, "24 frames sent at %.1f m/s, RX2 found %g, OK %g", v, num("rx2:", "rx2: "), num("rx2:", "frames, "));
+    check(count(">>> message complete") == 1 && msg_right(6) == 1, "message complete %d, text right %d", count(">>> message complete"), msg_right(6));
+}
+static void t_fast(void) { fast(2); }
+static void t_away(void) { fast(-2); }
 /* silence: nothing printed */
 static void t_silence(void)
 {
@@ -224,6 +234,8 @@ static const tst tests[] = {
     { "type",    "board set to FEC, REP2 received", t_type },
     { "twice",   "'g' started twice", t_twice },
     { "moving",  "second path 0.8 turning at 2 Hz", t_moving },
+    { "fast",    "2 m/s towards the receiver", t_fast },
+    { "away",    "2 m/s away", t_away },
     { "silence", "2 min of noise", t_silence },
 };
 #define NTESTS ((int)(sizeof tests / sizeof tests[0]))

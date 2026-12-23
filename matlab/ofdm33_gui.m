@@ -31,10 +31,9 @@ function h = ofdm33_gui(varargin)
 %        moi lan g / d / m them 1 dong vao <datadir>/runs.csv (che do phat lai: runs.csv trong thu muc phien).
 %   rmin sau lenh n: rmin_rule.m (sqrt(R_noise x R_signal) neu da co muc tin hieu, khong thi 8 x R_noise).
 
-%% ---------------- PRESET BE (sua o day) ----------------
-% 09/12/2026: preset KHONG doi loai khung (dropdown FEC off / FEC / REP2 giu nguyen); rmin 1000 cho be khong ampli
-% (do 09/12: rmin 800 an toan khi im lang, 1200-2000 dung tot; 50000 chan het khung). Luon kiem g im lang tai cho.
-PRESET = struct('gain', 4, 'rmin', 1000, 'agc', 0, 'test', 1, 'ltf', 0, 'ch', 'L');
+%% ---------------- PRESET BE (sua trong gui_preset_for.m) ----------------
+% theo rev app: tu 4.1 gain 7, rmin 10500; cu hon hoac chua biet gain 4, rmin 1000. Cap nhat khi nhan ra rev (set_preset).
+PRESET = gui_preset_for('');
 
 %% ---------------- tuy chon ----------------
 here = fileparts(mfilename('fullpath'));
@@ -142,9 +141,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         end
         U.mode = uilabel(top, 'Text', '', 'FontWeight', 'bold');  U.mode.Layout.Row = 2;  U.mode.Layout.Column = [1 4];
         U.preset = uibutton(top, 'Text', 'Preset bể', 'FontWeight', 'bold', 'ButtonPushedFcn', @(~, ~) on_preset(), ...
-                            'Tooltip', sprintf(['gain %d, rmin %d, AGC tắt, test bật, ltf %d, kênh %s. ' ...
-                                                'KHÔNG đổi loại khung (dropdown FEC giữ nguyên). Luôn kiểm g im lặng tại chỗ.'], ...
-                                               PRESET.gain, PRESET.rmin, PRESET.ltf, PRESET.ch));
+                            'Tooltip', preset_tip());
         U.preset.Layout.Row = 2;  U.preset.Layout.Column = 12;
 
         % ---------- cot dieu khien ----------
@@ -433,7 +430,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         try, flush(sp); catch, end
         rxbuf = '';  rxpend = uint8([]);  idle = true;  q = {};  pend_val = [];  busy = '';
         U.conn.Text = 'Ngắt';  U.lamp.Color = [0 0.75 0];  U.lampLbl.Text = sprintf('đã kết nối %s', port);
-        revst = app_rev_detect();  S.rev = '';
+        revst = app_rev_detect();  S.rev = '';  set_preset();
         enqueue('h');  enqueue('s');                 % h: bang help -> suy rev (xem case 'help'), s: trang thai
     end
 
@@ -511,6 +508,17 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         if REPLAY, ulog('[GUI] phát lại: không gửi'); return; end
         if isempty(sp), return; end
         raw_send(txt);  idle = false;  t_idle = tic;  U.cmd.Value = '';
+    end
+
+    function set_preset()                            % rev app vua doi: preset 4.1+ khac ban cu
+        PRESET = gui_preset_for(S.rev);
+        U.preset.Tooltip = preset_tip();
+    end
+
+    function s = preset_tip()
+        s = sprintf(['gain %d, rmin %d, AGC tắt, test bật, ltf %d, kênh %s (theo rev app). ' ...
+                     'KHÔNG đổi loại khung (dropdown FEC giữ nguyên). Luôn kiểm g im lặng tại chỗ.'], ...
+                    PRESET.gain, PRESET.rmin, PRESET.ltf, PRESET.ch);
     end
 
     function on_preset()
@@ -666,7 +674,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         [k, v] = app_parse_line(ln);
         % rev: banner "app rev x.y" neu co; khong thi dau hieu REP2 (help / fec 2 / FEC REP2) -> 3.9; khong thi bang help
         revst = app_rev_detect(revst, ln);
-        if ~strcmp(S.rev, revst.rev), S.rev = revst.rev;  dirty.status = true; end
+        if ~strcmp(S.rev, revst.rev), S.rev = revst.rev;  dirty.status = true;  set_preset(); end
         if run.pending && ~any(strcmp(k, {'test', 'fec', 'level', 'rx2_stop', 'empty', 'msg', 'msg_rep'}))
             finalize_run();
         end
@@ -1580,7 +1588,7 @@ h = struct('fig', U.fig, 'isDone', @is_done, 'tab', @sel_tab, 'export', @(f) exp
         st = struct('S', S, 'run', run, 'tone', tone, 'dumps', D, 'busy', busy, 'nrun', nrun, 'sessdir', sessdir, ...
                     'uart', {uart}, 'frames_tile', U.f_ok.Text, 'cnt', U.f_cnt.Text, 'alt', alt, 'rounds', altr, ...
                     'acc_n', size(acc.rows, 1), 'sig', sig, 'xs_busy', ~isempty(xs), 'nq', numel(ana_q), ...
-                    'tab', U.tg.SelectedTab.Title, 'mode', U.mode.Text, 'dinfo', U.d_info.Text);
+                    'tab', U.tg.SelectedTab.Title, 'mode', U.mode.Text, 'dinfo', U.d_info.Text, 'preset', PRESET);
     end
 
     function on_close()

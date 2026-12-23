@@ -1,5 +1,5 @@
 function [kind, v] = app_parse_line(ln)
-% APP_PARSE_LINE  Nhan dang MOT dong UART cua app ZCU104 (sw/ofdm33_app.c rev 3.9 ... 4.1) -> loai + truong.
+% APP_PARSE_LINE  Nhan dang MOT dong UART cua app ZCU104 (sw/ofdm33_app.c rev 3.9 ... 4.2) -> loai + truong.
 %   [kind, v] = app_parse_line(ln)        (ln: mot dong, da bo CR/LF)
 %   Dung chung cho parse_g_uart.m (rx_log.m, test_rx2.m), board_status.m va ofdm33_gui.m.
 %   Dinh dang lay tu printf trong ofdm33_app.c rev 3.9:

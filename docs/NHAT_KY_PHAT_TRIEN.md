@@ -266,3 +266,11 @@ Phần này ghi tiếp cho nhánh `soft`; bản nộp là tag `datn-2026-12` (bi
 
   A₉₀: REP2 0,0241 → 0,0116 (6,4 dB), FEC 0,0331 → 0,0168 (5,9 dB). Không có khung nào PL đúng mà RX2 sai.
 - Còn lại: **chưa chạy trên board**. Thời gian RX2 trên A53 thật và độ lợi thật ở bể phải đo theo `docs/TEST_RX2.md`.
+
+### 12. RX2 chịu chuyển động tới ±2,2 m/s (app rev 4.2, 23/12/2026)
+- Lỗi thiết kế của app 4.1: RX2 chỉ dò lệch tần ±12 Hz, trong khi chuyển động 1 m/s đã gây lệch 22 Hz. Từ khoảng 1,5 m/s (cỡ tốc độ AUV) RX2 không thấy khung nào.
+- Khối mới dò ±48 Hz: bộ lọc phối hợp 8 đoạn × 40 mẫu, 25 mức lệch tần. Vẫn trùng `expected.txt` (29/29 lượt); không chậm hơn khối cũ (đo trên PC: ×0,91 trong nhiễu, ×0,92–0,96 khi có tín hiệu).
+- Nguyên app trên bộ giả lập: 21/21 bài. App 4.1 với cùng bộ bài: 19/21, trượt đúng hai bài chuyển động `fast` và `away`.
+- `test_rx2.m` có thêm phần tốc độ: hai đầu dò đứng yên, co giãn tín hiệu phát bằng `resample(y, 1500, 1500 + v)`. Chạy khô 300 khung mỗi ô ở 0 / 1 / 2 / −2 m/s: REP2 A 0,0125 đúng 99 / 99 / 100 / 100 %, FEC A 0,022 đúng 100 % cả bốn. Bảng biên độ giữ như app 4.1.
+- Nút "Preset bể" của GUI chọn theo rev app: từ 4.1 là gain 7, rmin 10500. `ai/link_quality/build_dataset.py` bỏ qua file `_x.csv` của RX2.
+- Còn lại: vẫn **chưa chạy trên board**. Phần tốc độ chỉ giả lập lệch tần và co giãn thời gian; kênh đa đường thay đổi theo chuyển động thì phải đo với đầu dò chuyển động thật.

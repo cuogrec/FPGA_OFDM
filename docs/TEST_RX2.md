@@ -1,23 +1,23 @@
-# Thử bộ thu thứ hai (RX2) ở bể – bitstream rev 5 + app rev 4.1 (nhánh `soft`)
+# Thử bộ thu thứ hai (RX2) ở bể – bitstream rev 5 + app rev 4.2 (nhánh `soft`)
 
-Kế hoạch đo cho pha C của `docs/CLAUDE_TASK_RX2.md`. Mục tiêu: so **PL mềm** (đường cũ: phát hiện khung và giải điều chế trên FPGA, `soft 1`) với **RX2** (A53 tự tìm khung và giải lại từ baseband thô) trên **cùng các khung của cùng một lượt `g`**.
+Kế hoạch đo cho pha C của `docs/CLAUDE_TASK_RX2.md` và `docs/CLAUDE_TASK_RX2B.md`. Mục tiêu: so **PL mềm** (đường cũ: phát hiện khung và giải điều chế trên FPGA, `soft 1`) với **RX2** (A53 tự tìm khung và giải lại từ baseband thô) trên **cùng các khung của cùng một lượt `g`**; và kiểm RX2 còn thu được khi khoảng cách thay đổi tới 2 m/s (giả lập bằng tín hiệu phát).
 
-Bản demo bảo vệ (bitstream rev 4 + app 3.9, `C:\vitis_ws2` / `C:\vitis_ws3`) **không bị đụng**. Thời gian: khoảng 30–40 phút, trong đó `test_rx2.m` khoảng 25 phút.
+Bản demo bảo vệ (bitstream rev 4 + app 3.9, `C:\vitis_ws2` / `C:\vitis_ws3`) **không bị đụng**. Thời gian: khoảng 40–50 phút, trong đó `test_rx2.m` khoảng 35 phút (25 phút bảng biên độ, 10 phút phần tốc độ).
 
-App 4.1 mới chỉ chạy trên bộ giả lập trên PC. Buổi đo này là lần đầu chạy trên board, nên phải xem kỹ thời gian RX2 (`packet … max`) và `overrun`.
+App 4.2 (và 4.1) mới chỉ chạy trên bộ giả lập trên PC. Buổi đo này là lần đầu chạy trên board, nên phải xem kỹ thời gian RX2 (`packet … max`) và `overrun`.
 
-## 1. Nạp bitstream rev 5 + app 4.1
+## 1. Nạp bitstream rev 5 + app 4.2
 
 | Mục | Đường dẫn | md5 |
 |---|---|---|
 | Bitstream rev 5 | `build_soft/ofdm33_rx_rev5.bit` (như buổi đo 22/12) | `a256cc5b…` |
 | Workspace Vitis | `C:\vitis_ws5`, platform `ofdm33_plat_r5`, app `ofdm33_app` | |
-| ELF app 4.1 | `C:\vitis_ws5\ofdm33_app\build\ofdm33_app.elf` (bản sao `build_soft/ofdm33_app_rev41.elf`) | `55c28bc2…` |
+| ELF app 4.2 | `C:\vitis_ws5\ofdm33_app\build\ofdm33_app.elf` (bản sao `build_soft/ofdm33_app_rev42.elf`) | `0172bdb9…` |
 
 1. Nạp như `docs/TEST_SOFT.md` mục 1 (*Run* từ `C:\vitis_ws5`).
-2. Dòng chào phải là `OFDM33 RX app rev 4.1 (...)`, có dòng `# rx2: init <n> ms`, không có `# PL without soft output ...`.
+2. Dòng chào phải là `OFDM33 RX app rev 4.2 (...)`: app 4.1 in y hệt ở mọi dòng khác, nhưng sẽ trượt phần tốc độ. Phải có dòng `# rx2: init <n> ms`, không có `# PL without soft output ...`.
 3. Bấm `s`, dòng trạng thái phải có: `gain_shift 7`, `soft 1`, `clamp 1`, `pl 5`, `rx2 1`, `comb 1`.
-4. Nếu dùng `ofdm33_gui`: **đừng bấm "Preset bể"** (preset đặt gain 4 và rmin 1000 cho các bản cũ). Hai ô mới `RX2 (R)` và `gộp lần phát (C)` phải được tích.
+4. Nếu dùng `ofdm33_gui`: nút "Preset bể" tự chọn theo rev app, từ 4.1 trở lên là gain 7, rmin 10500 (bản cũ vẫn gain 4, rmin 1000). Hai ô mới `RX2 (R)` và `gộp lần phát (C)` phải được tích.
 
 ### Lệnh và dòng in mới
 
@@ -56,11 +56,21 @@ test_rx2             % sửa khối T.* đầu file nếu cần (COM, biên đ�
 - Mỗi biên độ **một** lượt `g`, 150 khung, khoảng nghỉ 150 ms, cắt đỉnh 7 dB.
 - `g` dừng theo thời gian (hết tín hiệu thêm 4 s), vì ở tín hiệu yếu PL gần như không ra dòng `F` nào.
 - `T.rec = true`: ghi thêm 3 file thô 32,8 s bằng lệnh `D` + XSCT (cần cáp JTAG): im lặng, REP2 ở A 0,0125, FEC ở A 0,018. Script tự giải thử một lần bằng `rx2_offline`; giải lại sau: `rx2_offline(file, 2)` cho REP2, `rx2_offline(file, 1)` cho FEC. File im lặng không được có khung đúng nào.
-- `T.dry_run = true`: không cần board, mỗi biên độ chạy nguyên app 4.1 trên bộ giả lập (`app_sim -run`), khoảng 1 phút. Bảng in ra ghi rõ "BO GIA LAP".
+- `T.dry_run = true`: không cần board, mỗi lượt chạy nguyên app 4.2 trên bộ giả lập (`app_sim -run`), khoảng 1,5 phút cho cả hai phần. Bảng in ra ghi rõ "BO GIA LAP".
+
+### Phần tốc độ (chạy ngay sau bảng biên độ)
+
+Chuyển động 1 m/s gây lệch tần 22 Hz. RX2 của app 4.1 chỉ dò ±12 Hz nên mất hết khung từ khoảng 1,5 m/s; app 4.2 dò ±48 Hz, tức tới ±2,2 m/s.
+
+- Hai đầu dò **vẫn đứng yên**. Script co giãn tín hiệu phát: `y = resample(y, 1500, 1500 + v)`, `v > 0` là lại gần nhau. Tần số và chu kỳ khung thay đổi đúng như khi chuyển động thật (chu kỳ 510 · 1500 / (1500 + v) ms).
+- Mặc định `T.speeds = [1 2 -2]` m/s, REP2 ở `T.speed_rep2 = 0.0125`, FEC ở `T.speed_fec = 0.022`: 6 lượt `g`, tên lượt có đuôi `_vp1`, `_vp2`, `_vm2`. `T.speeds = []` để bỏ phần này; muốn chỉ đo tốc độ thì đặt `T.rep2_amps = []` và `T.fec_amps = []`.
+- PL ở hai biên độ này gần như bằng 0 là bình thường: tín hiệu quá yếu cho PL, kể cả khi đứng yên.
+- Cột `lech Hz` là lệch tần RX2 đo được, phải gần 22·v cộng với lệch đồng hồ sẵn có (vài Hz). Nếu cột này gần 0 ở mọi tốc độ thì tín hiệu phát chưa được co giãn.
+- Đây chỉ là phần lệch tần và co giãn thời gian của chuyển động. Kênh đa đường trong bể vẫn đứng yên, nên kết quả không thay cho phép đo với đầu dò chuyển động thật.
 
 ### Cách đếm khung (`matlab/rx2_slot_count.m`)
 
-- Ô nhịp dựng từ dòng `X`: ô `k` ở `t0 + k·T` (T = 510 ms), dòng `X` thuộc ô nếu lệch không quá 15 ms.
+- Ô nhịp dựng từ dòng `X`: ô `k` ở `t0 + k·T` (T = 510 ms, phần tốc độ là 510 · 1500 / (1500 + v) ms), dòng `X` thuộc ô nếu lệch không quá 15 ms.
 - **phat** = từ ô đầu tới ô cuối có dòng `X`. Khung sau dòng `X` cuối không tính, vì RX2 ra chậm hơn PL.
 - Dòng `F` thuộc ô nếu `t_F − t_ô` trong −60…+250 ms; ngoài mọi ô là bắt nhầm (`batnham`).
 - `PL>RX2` = số khung PL đúng mà RX2 sai hoặc không thấy (mong đợi 0). `RX2>PL` là ngược lại.
@@ -70,7 +80,7 @@ test_rx2             % sửa khối T.* đầu file nếu cần (COM, biên đ�
 
 Trong `matlab/data/rx2_<yyyymmdd>/`:
 - `<lượt>.csv` (khung PL), **`<lượt>_x.csv`** (khung RX2, đủ cột dòng `X`), `<lượt>.log`, `runs.csv` (số khung là của PL; cột note có `[soft … clamp … rx2 … comb …]`);
-- `RX2_results_<thời gian>.txt` và `.csv`.
+- `RX2_results_<thời gian>.txt` và `.csv` (cột `speed_mps` = 0 ở bảng biên độ).
 
 ## 4. Văn bản ở tín hiệu yếu (≈ 10 phút)
 
@@ -103,6 +113,14 @@ Dự kiến quy từ mô phỏng theo số đo 22/12, với kênh và nhiễu nh
 2. Lợi ≥ 4 dB ở mức 90 % khung đúng, cho cả REP2 và FEC. Lợi = 20·log10(A₉₀ PL / A₉₀ RX2), nội suy theo dB như `test_soft.m`. A₉₀ nằm ngoài dải đo thì script in cận và chỉ kết luận khi cận đã đủ.
 3. Thời gian RX2 lớn nhất mỗi gói < 300 ms (một gói baseband dài 512 ms), `overrun 0`.
 4. `I2S drops 0`.
+5. Phần tốc độ: RX2 đúng ≥ 95 % ở mọi tốc độ. Trên bộ giả lập (300 khung mỗi ô):
+
+| RX2 đúng | 0 m/s | 1 m/s | 2 m/s | −2 m/s |
+|---|---|---|---|---|
+| REP2, A 0,0125: app 4.1 / app 4.2 | 99 / 99 % | 88 / 99 % | 0 / 100 % | 0 / 100 % |
+| FEC, A 0,022: app 4.1 / app 4.2 | 100 / 100 % | 99 / 100 % | 0 / 100 % | 0 / 100 % |
+
+Nếu ở bể RX2 đứng yên tại A 0,0125 đã dưới 95 % thì phần tốc độ không nói lên gì: tăng `T.speed_rep2` tới mức đứng yên đạt ~100 % rồi đo lại.
 
 Nếu biên độ lớn nhất PL vẫn < 90 %, hoặc nhỏ nhất RX2 vẫn ≥ 90 %: thêm biên độ vào `T.rep2_amps` / `T.fec_amps` rồi chạy lại riêng loại đó (đặt loại kia `[]`).
 
