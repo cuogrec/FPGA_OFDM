@@ -1,0 +1,39 @@
+s
+sync frames 110, demap frames 110, I2S drops 0, last CFO +2.97 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+> g
+Receiving... (any key = stop)  rmin 6000  gain_shift 7  TEST MODE
+FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)
+SOFT ON (8-bit lambda, soft Viterbi, clamp 4 x median, hard fallback)
+RX2 ON (second receiver on the raw baseband)
+F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+X,t_ms,seq,ok,cfo_hz,bit_err,M,chan_err,snr_db,type,how,ncomb,ms
+X,3243,-1,0,+15.31,-1,0.10,-1,-4.4,2,-1,1,10
+X,3752,-1,0,+19.06,-1,0.11,-1,-8.6,2,-1,1,10
+X,4772,-1,0,+20.23,-1,0.11,-1,-1.6,2,-1,1,10
+F,13591,240,0,+3.23,218,1792,563,82
+F,17832,29,0,+2.53,224,1792,546,73
+X,25668,-1,0,+20.47,-1,0.09,-1,-3.0,2,-1,1,8
+X,30255,-1,0,+31.47,-1,0.10,-1,-2.9,2,-1,1,8
+X,31784,-1,0,+27.20,-1,0.10,-1,-3.0,2,-1,1,18
+X,32293,-1,0,+19.70,-1,0.09,-1,-0.3,2,-1,1,12
+F,40498,105,0,+1.98,211,1792,583,59
+X,51152,-1,0,+27.23,-1,0.10,-1,-30.0,2,-1,1,16
+X,51661,-1,0,+24.46,-1,0.13,-1,-9.6,2,-1,1,12
+X,54210,-1,0,+23.34,-1,0.12,-1,-0.6,2,-1,1,16
+X,54719,-1,0,+20.33,-1,0.09,-1,-2.8,2,-1,1,12
+X,55229,-1,0,+20.03,-1,0.11,-1,-3.2,2,-1,1,12
+X,66951,-1,0,+23.32,-1,0.11,-1,-10.4,2,-1,1,15
+X,68480,-1,0,+19.20,-1,0.12,-1,-4.5,2,-1,1,15
+X,71538,-1,0,+23.43,-1,0.10,-1,-4.9,2,-1,1,14
+X,73577,-1,0,+17.50,-1,0.09,-1,-2.4,2,-1,1,14
+X,75106,-1,0,+24.42,-1,0.09,-1,-3.1,2,-1,1,14
+X,76634,-1,0,+24.65,-1,0.10,-1,-5.1,2,-1,1,14
+X,77654,-1,0,+20.36,-1,0.12,-1,-5.5,2,-1,1,14
+F,80623,120,0,+3.30,203,1792,545,127
+stopped: 0 OK, 4 CRC errors | detected 4, demapped 4, I2S drops 0 | soft 0, hard 0 | decode avg 5.35 ms, max 5.35 ms
+test: 856 bit errors / 1664 bits, BER 5.14e-01, frames with errors 4 of 4
+fec: 2237 channel bit errors corrected / 7168 coded bits, channel BER 3.12e-01
+level: last peak 21, max 30 of 2048, crest 0.0 | gain_shift 7, rmin 6000, auto off, 0 gain change(s)
+rx2: 19 frames, 0 OK (0 missed by the PL path, 0 by combining) | packet avg 11 ms, max 18 ms | overrun 0
+> 

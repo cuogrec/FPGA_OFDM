@@ -1,0 +1,37 @@
+s
+sync frames 114, demap frames 114, I2S drops 0, last CFO +3.30 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+> g
+Receiving... (any key = stop)  rmin 6000  gain_shift 7  TEST MODE
+FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)
+SOFT ON (8-bit lambda, soft Viterbi, clamp 4 x median, hard fallback)
+RX2 ON (second receiver on the raw baseband)
+F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+X,t_ms,seq,ok,cfo_hz,bit_err,M,chan_err,snr_db,type,how,ncomb,ms
+X,8341,-1,0,+45.33,-1,0.12,-1,-6.4,2,-1,1,10
+F,14896,161,0,+5.02,200,1792,565,88
+X,20056,-1,0,+41.78,-1,0.09,-1,-2.6,2,-1,1,9
+X,22093,-1,0,+42.06,-1,0.12,-1,-4.7,2,-1,1,8
+X,23112,-1,0,+48.50,-1,0.10,-1,-6.3,2,-1,1,8
+X,25149,-1,0,+46.97,-1,0.11,-1,-4.0,2,-1,1,8
+X,27695,-1,0,+44.27,-1,0.09,-1,-3.6,2,-1,1,8
+X,28714,-1,0,+43.75,-1,0.12,-1,-4.5,2,-1,1,8
+X,32789,-1,0,+45.82,-1,0.09,-1,-3.6,2,-1,1,18
+X,33807,-1,0,+42.50,-1,0.09,-1,-12.4,2,-1,1,18
+X,38391,-1,0,+41.07,-1,0.10,-1,-3.5,2,-1,1,17
+X,40428,-1,0,+42.76,-1,0.09,-1,-4.3,2,-1,1,17
+X,40938,-1,0,+51.01,-1,0.10,-1,-6.1,2,-1,1,12
+X,41956,-1,0,+45.11,-1,0.12,-1,-9.5,2,-1,1,17
+X,47559,-1,0,+38.00,-1,0.10,-1,-30.0,2,-1,1,16
+X,48068,-1,0,+41.53,-1,0.09,-1,-2.3,2,-1,1,12
+X,57745,-1,0,+48.80,-1,0.10,-1,-12.1,2,-1,1,15
+X,58764,-1,0,+43.49,-1,0.11,-1,-3.7,2,-1,1,15
+X,60292,-1,0,+41.51,-1,0.10,-1,-6.5,2,-1,1,15
+X,66913,-1,0,+40.67,-1,0.09,-1,-6.0,2,-1,1,14
+X,77099,-1,0,+43.78,-1,0.10,-1,-15.7,2,-1,1,13
+stopped: 0 OK, 1 CRC errors | detected 1, demapped 1, I2S drops 0 | soft 0, hard 0 | decode avg 5.36 ms, max 5.36 ms
+test: 200 bit errors / 416 bits, BER 4.81e-01, frames with errors 1 of 1
+fec: 565 channel bit errors corrected / 1792 coded bits, channel BER 3.15e-01
+level: last peak 16, max 30 of 2048, crest 1.8 | gain_shift 7, rmin 6000, auto off, 0 gain change(s)
+rx2: 20 frames, 0 OK (0 missed by the PL path, 0 by combining) | packet avg 11 ms, max 18 ms | overrun 0
+> 

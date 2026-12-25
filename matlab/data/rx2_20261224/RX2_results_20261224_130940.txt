@@ -1,0 +1,58 @@
+Thiet lap: bitstream rev 5 + app 4.2, AGC tat, gain_shift 7, thr 180, rmin 6000, nb bat, ltf 0, soft 1, rx2 1, cat dinh 7 dB, 150 khung/luot, chu ky 510 ms
+
+File tho im lang: C:\Users\npcuo\Documents\ofdm33\matlab\data\rx2_20261224\20261224_134025_d_RX2_tho_imlang_A0000_raw.bin
+  rx2_offline: 0 khung tim duoc, 0 dung
+File tho REP2: C:\Users\npcuo\Documents\ofdm33\matlab\data\rx2_20261224\20261224_134112_d_RX2_tho_rep2_A0125_raw.bin
+  rx2_offline: 22 khung tim duoc, 0 dung
+File tho FEC: C:\Users\npcuo\Documents\ofdm33\matlab\data\rx2_20261224\20261224_134154_d_RX2_tho_fec_A0180_raw.bin
+  rx2_offline: 63 khung tim duoc, 0 dung
+
+loai       A  phat |     PL thay     PL dung batnham |    RX2 thay    RX2 dung | PL>RX2 RX2>PL |  BER kenh    SNR |   ms max  tran I2Smat
+REP2  0.0290   150 |     5 (3 %)     0 (0 %)       2 |  139 (93 %)  135 (90 %) |      0    135 |    18.3 %    1.2 |       12     0      0
+REP2  0.0250   150 |     4 (3 %)     0 (0 %)       2 |  109 (73 %)   69 (46 %) |      0     69 |    21.1 %   -0.4 |       20     0      0
+REP2  0.0220   148 |     2 (1 %)     0 (0 %)       1 |   82 (55 %)    10 (7 %) |      0     10 |    23.5 %   -1.6 |       18     0      0
+REP2  0.0160   149 |     4 (3 %)     0 (0 %)       0 |   66 (44 %)     0 (0 %) |      0      0 |         -   -3.8 |       17     0      0
+REP2  0.0125   141 |     0 (0 %)     0 (0 %)       0 |   48 (34 %)     0 (0 %) |      0      0 |         -   -5.6 |       20     0      0
+REP2  0.0110   140 |     0 (0 %)     0 (0 %)       0 |   20 (14 %)     0 (0 %) |      0      0 |         -   -5.1 |       17     0      0
+REP2  0.0100   110 |     1 (1 %)     0 (0 %)       0 |     4 (4 %)     0 (0 %) |      0      0 |         -   -8.6 |       18     0      0
+REP2  0.0090     1 |     0 (0 %)     0 (0 %)       0 |   1 (100 %)     0 (0 %) |      0      0 |         -   -3.7 |       12     0      0
+FEC   0.0400   150 |   33 (22 %)     0 (0 %)       0 | 150 (100 %)  124 (83 %) |      0    124 |    10.4 %    3.8 |       18     0      0
+FEC   0.0340   150 |   18 (12 %)     0 (0 %)       0 |  138 (92 %)     1 (1 %) |      0      1 |    11.4 %    2.1 |       27     0      0
+FEC   0.0290   150 |    13 (9 %)     0 (0 %)       2 |  109 (73 %)     0 (0 %) |      0      0 |         -    0.8 |       21     0      0
+FEC   0.0220   149 |     5 (3 %)     0 (0 %)       3 |   61 (41 %)     0 (0 %) |      0      0 |         -   -0.9 |       27     0      0
+FEC   0.0180   149 |     2 (1 %)     0 (0 %)       3 |   73 (49 %)     0 (0 %) |      0      0 |         -   -2.8 |       27     0      0
+FEC   0.0160   141 |     4 (3 %)     0 (0 %)       1 |   64 (45 %)     0 (0 %) |      0      0 |         -   -3.5 |       27     0      0
+FEC   0.0140   149 |     1 (1 %)     0 (0 %)       0 |   47 (32 %)     0 (0 %) |      0      0 |         -   -4.9 |       21     0      0
+  phat: so o nhip tu dong X dau toi dong X cuoi cua luot; dung % = so o co khung dung / phat
+  bat nham: dong F nam ngoai moi o nhip (-60 ... +250 ms); PL>RX2: khung PL dung ma RX2 sai; RX2>PL: nguoc lai
+  BER kenh: tren khung RX2 dung (truoc giai ma); SNR: trung vi theo RX2 (dB, moi song mang, moi khung RX2 thay)
+  ms max: thoi gian RX2 lon nhat cho mot goi 512 ms; tran: goi baseband bi bo vi RX2 khong kip; I2Smat: I2S drops
+
+TOC DO (gia lap bang co gian tin hieu phat, hai dau do dung yen; 22 Hz moi m/s; PL o hai bien do nay gan 0 la binh thuong):
+loai       A   m/s  phat |     PL thay     PL dung |    RX2 thay    RX2 dung |  lech Hz    SNR | ms max  tran I2Smat
+REP2  0.0125    +1   147 |     2 (1 %)     0 (0 %) |   19 (13 %)     0 (0 %) |        -   -3.2 |     18     0      0
+REP2  0.0125    +2   136 |     0 (0 %)     0 (0 %) |   20 (15 %)     0 (0 %) |        -   -5.3 |     18     0      0
+REP2  0.0125    -2   103 |     4 (4 %)     0 (0 %) |   16 (16 %)     0 (0 %) |        -   -4.2 |     20     0      0
+FEC   0.0220    +1   150 |    10 (7 %)     0 (0 %) |   67 (45 %)     0 (0 %) |        -   -2.5 |     27     0      0
+FEC   0.0220    +2   145 |     1 (1 %)     0 (0 %) |   80 (55 %)     0 (0 %) |        -   -1.2 |     27     0      0
+FEC   0.0220    -2   137 |     3 (2 %)     0 (0 %) |   64 (47 %)     0 (0 %) |        -   -1.1 |     21     0      0
+
+DANH GIA (docs/TEST_RX2.md: RX2 khong kem PL; loi >= 4 dB o muc 90 %; toc do >= 95 %; < 300 ms moi goi; I2S drops 0):
+  REP2: A90 PL > 0.0290, RX2 0.0290 -> loi >= 0.0 dB : chua ket luan (mo rong dai bien do)
+  FEC : A90 PL > 0.0400, RX2 > 0.0400 -> loi chua xac dinh : chua ket luan (mo rong dai bien do)
+  RX2 khong kem PL o moi bien do: DAT
+  RX2 dung < 95 % o: REP2 +1 m/s (0 %), REP2 +2 m/s (0 %), REP2 -2 m/s (0 %), FEC +1 m/s (0 %), FEC +2 m/s (0 %), FEC -2 m/s (0 %) : CHUA DAT
+  Khung PL dung ma RX2 sai: 0 (ca bang)
+  Thoi gian RX2 lon nhat moi goi: 27 ms : DAT
+  I2S drops: 0 : DAT;  goi bi bo (overrun): 0
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! CANH BAO !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!! REP2 A 0.0125: chi 141 o nhip / 150 khung da phat (RX2 khong thay cac khung o dau / cuoi, hoac g bat dau tre)
+!!! REP2 A 0.0110: chi 140 o nhip / 150 khung da phat (RX2 khong thay cac khung o dau / cuoi, hoac g bat dau tre)
+!!! REP2 A 0.0100: chi 110 o nhip / 150 khung da phat (RX2 khong thay cac khung o dau / cuoi, hoac g bat dau tre)
+!!! REP2 A 0.0090: chi 1 o nhip / 150 khung da phat (RX2 khong thay cac khung o dau / cuoi, hoac g bat dau tre)
+!!! FEC A 0.0160: chi 141 o nhip / 150 khung da phat (RX2 khong thay cac khung o dau / cuoi, hoac g bat dau tre)
+!!! REP2 A 0.0125, +2 m/s: chi 136 o nhip / 150 khung da phat (RX2 khong thay cac khung o dau / cuoi, hoac g bat dau tre)
+!!! REP2 A 0.0125, -2 m/s: chi 103 o nhip / 150 khung da phat (RX2 khong thay cac khung o dau / cuoi, hoac g bat dau tre)
+!!! FEC A 0.0220, -2 m/s: chi 137 o nhip / 150 khung da phat (RX2 khong thay cac khung o dau / cuoi, hoac g bat dau tre)
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!

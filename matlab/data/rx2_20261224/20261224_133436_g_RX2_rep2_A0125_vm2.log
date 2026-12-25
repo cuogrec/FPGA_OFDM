@@ -1,0 +1,41 @@
+s
+sync frames 115, demap frames 115, I2S drops 0, last CFO +5.02 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+> g
+Receiving... (any key = stop)  rmin 6000  gain_shift 7  TEST MODE
+FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)
+SOFT ON (8-bit lambda, soft Viterbi, clamp 4 x median, hard fallback)
+RX2 ON (second receiver on the raw baseband)
+F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+X,t_ms,seq,ok,cfo_hz,bit_err,M,chan_err,snr_db,type,how,ncomb,ms
+F,10282,249,0,+1.42,211,1792,562,110
+X,14999,-1,0,-45.41,-1,0.11,-1,-4.0,2,-1,1,10
+X,16531,-1,0,-39.69,-1,0.11,-1,-9.3,2,-1,1,10
+X,17552,-1,0,-40.69,-1,0.12,-1,-6.0,2,-1,1,10
+X,18063,-1,0,-53.79,-1,0.09,-1,-15.7,2,-1,1,10
+X,19084,-1,0,-37.13,-1,0.09,-1,-7.0,2,-1,1,10
+X,20106,-1,0,-44.58,-1,0.10,-1,-6.6,2,-1,1,10
+F,25450,177,0,+3.45,215,1792,544,88
+F,27968,131,0,+5.82,210,1792,565,63
+F,36121,100,0,+4.75,190,1792,537,58
+F,37815,52,0,+5.91,222,1792,550,90
+F,40201,132,0,+4.02,202,1792,538,91
+X,50236,-1,0,-39.04,-1,0.11,-1,-2.4,2,-1,1,8
+X,55342,-1,0,-38.51,-1,0.10,-1,-16.0,2,-1,1,8
+X,56874,-1,0,-42.16,-1,0.11,-1,0.0,2,-1,1,8
+X,57385,-1,0,-34.81,-1,0.10,-1,-2.0,2,-1,1,12
+X,58917,-1,0,-50.94,-1,0.13,-1,-6.1,2,-1,1,18
+X,59428,-1,0,-46.64,-1,0.12,-1,-1.8,2,-1,1,12
+X,59939,-1,0,-46.37,-1,0.11,-1,-4.2,2,-1,1,12
+X,60449,-1,0,-45.71,-1,0.12,-1,-1.2,2,-1,1,12
+X,65556,-1,0,-46.71,-1,0.09,-1,-2.4,2,-1,1,18
+X,67088,-1,0,-39.46,-1,0.11,-1,-4.3,2,-1,1,18
+F,78444,44,0,-0.43,207,1792,558,148
+F,78957,241,0,-1.89,218,1792,568,83
+F,84213,219,0,+1.18,212,1792,541,117
+stopped: 0 OK, 9 CRC errors | detected 9, demapped 9, I2S drops 0 | soft 0, hard 0 | decode avg 5.35 ms, max 5.36 ms
+test: 1887 bit errors / 3744 bits, BER 5.04e-01, frames with errors 9 of 9
+fec: 4963 channel bit errors corrected / 16128 coded bits, channel BER 3.08e-01
+level: last peak 23, max 33 of 2048, crest 1.8 | gain_shift 7, rmin 6000, auto off, 0 gain change(s)
+rx2: 16 frames, 0 OK (0 missed by the PL path, 0 by combining) | packet avg 11 ms, max 20 ms | overrun 0
+> 

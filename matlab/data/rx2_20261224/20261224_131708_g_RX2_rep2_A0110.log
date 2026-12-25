@@ -1,0 +1,34 @@
+s
+sync frames 20, demap frames 20, I2S drops 0, last CFO +3.92 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+> g
+Receiving... (any key = stop)  rmin 6000  gain_shift 7  TEST MODE
+FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)
+SOFT ON (8-bit lambda, soft Viterbi, clamp 4 x median, hard fallback)
+RX2 ON (second receiver on the raw baseband)
+F,t_ms,seq,crc_ok,cfo_hz,bit_err,bytes,raw_err
+X,t_ms,seq,ok,cfo_hz,bit_err,M,chan_err,snr_db,type,how,ncomb,ms
+X,4773,-1,0,+0.95,-1,0.09,-1,-3.5,2,-1,1,10
+X,11913,-1,0,+1.27,-1,0.09,-1,-5.2,2,-1,1,10
+X,21603,-1,0,-2.53,-1,0.10,-1,-5.5,2,-1,1,9
+X,23133,-1,0,-0.34,-1,0.12,-1,-2.0,2,-1,1,9
+X,25173,-1,0,+4.87,-1,0.11,-1,-6.6,2,-1,1,9
+X,32823,-1,0,-2.91,-1,0.10,-1,-30.0,2,-1,1,8
+X,47103,-1,0,-4.17,-1,0.10,-1,-10.1,2,-1,1,17
+X,49653,-1,0,+6.71,-1,0.09,-1,-4.5,2,-1,1,17
+X,55263,-1,0,-3.11,-1,0.10,-1,-2.6,2,-1,1,17
+X,56793,-1,0,-0.02,-1,0.12,-1,-2.9,2,-1,1,16
+X,59343,-1,0,-0.66,-1,0.10,-1,-4.8,2,-1,1,16
+X,60363,-1,0,-6.10,-1,0.10,-1,-4.8,2,-1,1,16
+X,61383,-1,0,+1.31,-1,0.09,-1,-5.1,2,-1,1,16
+X,63933,-1,0,-3.56,-1,0.10,-1,-5.1,2,-1,1,16
+X,64953,-1,0,+3.50,-1,0.09,-1,-5.5,2,-1,1,16
+X,68013,-1,0,+1.16,-1,0.09,-1,-2.0,2,-1,1,16
+X,71583,-1,0,-0.44,-1,0.09,-1,-10.0,2,-1,1,15
+X,72093,-1,0,+2.82,-1,0.09,-1,-7.4,2,-1,1,12
+X,73113,-1,0,+0.09,-1,0.10,-1,-3.5,2,-1,1,15
+X,75663,-1,0,+0.31,-1,0.10,-1,-5.1,2,-1,1,15
+stopped: 0 OK, 0 CRC errors | detected 0, demapped 0, I2S drops 0 | soft 0, hard 0 | decode avg 0.00 ms, max 0.00 ms
+level: last peak 15, max 23 of 2048, crest 0.0 | gain_shift 7, rmin 6000, auto off, 0 gain change(s)
+rx2: 20 frames, 0 OK (0 missed by the PL path, 0 by combining) | packet avg 11 ms, max 17 ms | overrun 0
+> 

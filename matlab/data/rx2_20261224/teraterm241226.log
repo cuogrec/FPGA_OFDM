@@ -1,0 +1,51 @@
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 10500  test 0  fec 1  agc 1  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+> g
+Receiving... (any key = stop)  rmin 10500  gain_shift 7
+FEC ON (rate 1/2, Viterbi)
+SOFT ON (8-bit lambda, soft Viterbi, clamp 4 x median, hard fallback)
+RX2 ON (second receiver on the raw baseband, repeats combined)
+(compact display: 'v' in the menu shows text per frame and AGC info)
+stopped: 0 OK, 0 CRC errors | detected 0, demapped 0, I2S drops 0 | soft 0, hard 0 | decode avg 0.00 ms, max 0.00 ms
+level: last peak 14, max 28 of 2048, crest 1.8 | gain_shift 7, rmin 11388, auto on, 0 gain change(s)
+rx2: 0 frames, 0 OK (0 missed by the PL path, 0 by combining) | packet avg 10 ms, max 10 ms | overrun 0
+> g
+Receiving... (any key = stop)  rmin 11388  gain_shift 7
+FEC ON (rate 1/2, Viterbi)
+SOFT ON (8-bit lambda, soft Viterbi, clamp 4 x median, hard fallback)
+RX2 ON (second receiver on the raw baseband, repeats combined)
+(compact display: 'v' in the menu shows text per frame and AGC info)
+stopped: 0 OK, 0 CRC errors | detected 0, demapped 0, I2S drops 0 | soft 0, hard 0 | decode avg 0.00 ms, max 0.00 ms
+level: last peak 29, max 29 of 2048, crest 0.0 | gain_shift 7, rmin 69036, auto on, 0 gain change(s)
+rx2: 7 frames, 0 OK (0 missed by the PL path, 0 by combining) | packet avg 12 ms, max 25 ms | overrun 0
+> g
+Receiving... (any key = stop)  rmin 69036  gain_shift 7
+FEC ON (rate 1/2, Viterbi)
+SOFT ON (8-bit lambda, soft Viterbi, clamp 4 x median, hard fallback)
+RX2 ON (second receiver on the raw baseband, repeats combined)
+(compact display: 'v' in the menu shows text per frame and AGC info)
+[OK ] t 2961 ms seq 0/6 len 106 CFO +0.39 Hz bytes 0  fixed 153  rx2
+[OK ] t 3371 ms seq 1/6 len 106 CFO +0.50 Hz bytes 0  fixed 154  rx2
+[OK ] t 3781 ms seq 2/6 len 106 CFO +0.94 Hz bytes 0  fixed 144  rx2
+[OK ] t 4191 ms seq 3/6 len 106 CFO +0.77 Hz bytes 0  fixed 147  rx2
+[OK ] t 4601 ms seq 4/6 len 106 CFO +1.26 Hz bytes 0  fixed 174  rx2
+[OK ] t 5011 ms seq 5/6 len 21 CFO +0.91 Hz bytes 0  fixed 161  rx2
+------------------------------------------------------------
+>>> message complete (6 frames): Hello ZCU104! Thu nghiem OFDM thuy am 33khz, WICOMLAB E715 NGAY 18/11/2026. Có những mối quan hệ kết thúc không phải vì hết yêu, mà vì yêu đến đâu cũng không thể có 1 cái kết. Đau nhất là lúc phải tự tay buông người mình vẫn còn thương trong khi trái tim mình van xin được ở lại. Mình biết chấm dứt là đúng nhưng trong lòng chẳng có gì là nhẹ nhõm cả. Chỉ là từ hôm đó mỗi ngày đều phải học cách sống tiếp với 1 người mình vẫn còn yêu
+------------------------------------------------------------
+[OK ] t 5831 ms seq 1/6 len 106 CFO -1.51 Hz bytes 0  fixed 173  rx2
+[OK ] t 6241 ms seq 2/6 len 106 CFO +0.73 Hz bytes 0  fixed 177  rx2
+[OK ] t 6651 ms seq 3/6 len 106 CFO +1.18 Hz bytes 0  fixed 193  rx2
+[OK ] t 7061 ms seq 4/6 len 106 CFO +1.50 Hz bytes 0  fixed 196  rx2
+[OK ] t 7471 ms seq 5/6 len 21 CFO +1.55 Hz bytes 0  fixed 169  rx2
+[OK ] t 7881 ms seq 0/6 len 106 CFO +0.15 Hz bytes 0  fixed 216  rx2 x2
+>>> message repeated (2), same as above
+[OK ] t 8291 ms seq 1/6 len 106 CFO -0.55 Hz bytes 0  fixed 180  rx2
+[OK ] t 8701 ms seq 2/6 len 106 CFO -0.79 Hz bytes 0  fixed 193  rx2
+[OK ] t 9111 ms seq 3/6 len 106 CFO -0.58 Hz bytes 0  fixed 150  rx2
+[OK ] t 9521 ms seq 4/6 len 106 CFO +1.73 Hz bytes 0  fixed 153  rx2
+stopped: 0 OK, 0 CRC errors | detected 0, demapped 0, I2S drops 0 | soft 0, hard 0 | decode avg 0.00 ms, max 0.00 ms
+level: last peak 27, max 34 of 2048, crest 0.0 | gain_shift 7, rmin 68344, auto on, 0 gain change(s)
+rx2: 18 frames, 16 OK (16 missed by the PL path, 1 by combining) | packet avg 9 ms, max 15 ms | overrun 0
+> 

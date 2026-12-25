@@ -1,0 +1,115 @@
+--- 2026-12-24 13:09:42  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 68344  test 0  fec 1  agc 1  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:43  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 68344  test 0  fec 1  agc 1  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:44  lenh a ---
+a
+auto level off (AGC + rmin from the measured level while 'g' runs)
+--- 2026-12-24 13:09:44  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 68344  test 0  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:45  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 68344  test 0  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:46  lenh t ---
+thr (1/256, e.g. 150) [180]: 180
+--- 2026-12-24 13:09:46  lenh f ---
+LTF repeat period (0 = off, 4, 8) [0]: 0
+LTF repeat 0 (bitstream rev 3 or later; transmitter must use the same value)
+--- 2026-12-24 13:09:47  lenh r ---
+rmin [68344]: 6000
+--- 2026-12-24 13:09:47  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 0  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:48  lenh k ---
+k
+test mode ON (MATLAB run_tx.m: S.mode = 'test')
+--- 2026-12-24 13:09:48  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:49  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:49  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:50  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:50  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:51  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:51  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:09:52  lenh e ---
+e
+FEC REP2 (MATLAB run_tx.m: S.fec = 'rep2')
+--- 2026-12-24 13:09:52  lenh s ---
+s
+sync frames 0, demap frames 0, I2S drops 0, last CFO +0.00 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:21:28  lenh s ---
+s
+sync frames 23, demap frames 23, I2S drops 0, last CFO +7.83 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:21:29  lenh e ---
+e
+FEC off (MATLAB run_tx.m: S.fec = true)
+--- 2026-12-24 13:21:29  lenh s ---
+s
+sync frames 23, demap frames 23, I2S drops 0, last CFO +7.83 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 0  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:21:30  lenh e ---
+e
+FEC ON (MATLAB run_tx.m: S.fec = true)
+--- 2026-12-24 13:21:30  lenh s ---
+s
+sync frames 23, demap frames 23, I2S drops 0, last CFO +7.83 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:31:40  lenh s ---
+s
+sync frames 110, demap frames 110, I2S drops 0, last CFO +2.97 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:31:40  lenh e ---
+e
+FEC REP2 (MATLAB run_tx.m: S.fec = 'rep2')
+--- 2026-12-24 13:31:41  lenh s ---
+s
+sync frames 110, demap frames 110, I2S drops 0, last CFO +2.97 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:36:03  lenh s ---
+s
+sync frames 124, demap frames 124, I2S drops 0, last CFO +1.18 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 2  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:36:03  lenh e ---
+e
+FEC off (MATLAB run_tx.m: S.fec = true)
+--- 2026-12-24 13:36:03  lenh s ---
+s
+sync frames 124, demap frames 124, I2S drops 0, last CFO +1.18 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 0  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+--- 2026-12-24 13:36:04  lenh e ---
+e
+FEC ON (MATLAB run_tx.m: S.fec = true)
+--- 2026-12-24 13:36:04  lenh s ---
+s
+sync frames 124, demap frames 124, I2S drops 0, last CFO +1.18 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1

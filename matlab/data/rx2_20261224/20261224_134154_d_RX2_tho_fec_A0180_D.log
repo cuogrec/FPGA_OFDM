@@ -1,0 +1,8 @@
+s
+sync frames 145, demap frames 145, I2S drops 0, last CFO +4.75 Hz
+gain_shift 7  ch L  sync_en 0  thr 180 (0.70)  toffs 0  bb_shift 2  rmin 6000  test 1  fec 1  agc 0  nb 1  ltf 0  verbose 0  soft 1  clamp 1  pl 5  rx2 1  comb 1
+> D
+packets of 4096 samples (0.512 s each) [16]: 64
+RAWMEM 0x0002acc0 262144
+XSCT: xsct sw/tools/get_raw.tcl 0x0002acc0 262144 raw.bin   (int16 I,Q per word; read before the next n/l/m/g/d/D)
+> 
