@@ -10,7 +10,7 @@ Mở `run_tx.m`, sửa khối **THIẾT LẬP**, bấm Run. Không cần toolbox
 | `S.amp` | biên độ đỉnh 0…1 |
 | `S.papr_clip_db` | cắt đỉnh baseband (ví dụ 7) để tăng công suất trung bình; `Inf` = tắt |
 | `S.play`, `S.loop` | phát qua Focusrite, số lần phát (`Inf` = liên tục, Ctrl+C dừng) |
-| `S.device`, `S.driver`, `S.out_ch` | tên thiết bị (`'Focusrite'`), `'ASIO'` nếu dùng Audio Toolbox, Output 1/2 |
+| `S.device`, `S.driver`, `S.out_ch` | tên thiết bị (`'Focusrite'`), `'ASIO'` nếu dùng Audio Toolbox, Output 1/2 (0 = cả hai, mặc định; một ngõ ra yếu hơn khoảng 6 dB) |
 | `S.selftest` | trước khi phát, tự giải lại qua kênh xô nước giả lập (4 tia, nhiễu) và in số bit lỗi |
 
 Mỗi lần chạy luôn ghi `ofdm_tx.wav` (96 kHz, 24 bit) để phát lại hoặc đưa vào mô phỏng.

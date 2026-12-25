@@ -1,7 +1,11 @@
 %% ======================================================================
-%  test_rx2.m -- BO THU THU HAI (RX2) O BE (bitstream rev 5 + app rev 4.2), docs/TEST_RX2.md
+%  test_rx2.m -- BO THU THU HAI (RX2) O BE (bitstream rev 5 + app rev 4.3), docs/TEST_RX2.md
 %  Muc dich: so PL mem (duong cu: bo do + giai dieu che tren FPGA, soft 1) voi RX2 (giai tu baseband tho tren A53).
 %  Ca hai giai CUNG cac khung cua CUNG mot luot g -> so theo cap, moi bien do chi mot luot.
+%  Bien do A trong khoi T.* va trong bang la THANG 22/12: SNR = 7 + 20 log10(A / 0,025) dB (docs/MEAS_20261224_RX2.md: 24/12
+%    cung A cho SNR thap hon 7 dB). T.auto_level = true: truoc bang chay mot luot g REP2 30 khung o T.level_amp, doc SNR tu
+%    dong X -> att = SNR phai co - SNR do duoc; moi bien do phat that = A * 10^(att/20), toi da 0,9. Vay cung mot A la cung
+%    mot SNR o moi buoi do, khong phai tu doi dai bien do.
 %  Cau hinh: khong ampli, Focusrite max, cat dinh 7 dB, gain_shift 7 (AGC tat), thr 180, nb bat, ltf 0, soft 1, kep bat,
 %    che do test (lenh k), T.frames khung / luot, khoang nghi 150 ms. rmin 6000 chi anh huong PL (RX2 khong dung rmin).
 %  g dung theo THOI GIAN (het tin hieu + T.tail_s), khong theo so dong F: o tin hieu yeu PL gan nhu khong ra khung nao.
@@ -11,18 +15,19 @@
 %    "PL>RX2" = so khung PL dung ma RX2 sai hoac khong thay (mong doi 0).
 %  Phan toc do (sau bang bien do): REP2 o T.speed_rep2, FEC o T.speed_fec, moi toc do T.speeds (m/s, > 0 = lai gan) mot
 %    luot g. Hai dau do VAN DUNG YEN: chuyen dong gia lap bang cach co gian tin hieu phat, y = resample(y, 1500, 1500 + v)
-%    -> lech tan 22 Hz moi m/s va chu ky khung PER * 1500 / (1500 + v). Can app rev 4.2 (app 4.1 chi do +-12 Hz).
+%    -> lech tan 22 Hz moi m/s va chu ky khung PER * 1500 / (1500 + v). Can app rev 4.2 tro len (4.1 chi do +-12 Hz).
 %  Tieu chi (docs/TEST_RX2.md): RX2 khong kem PL o moi bien do; loi >= T.gain_db o muc 90 % khung dung cho ca REP2 va
-%    FEC (A90 PL / A90 RX2, noi suy theo dB nhu test_soft.m); RX2 dung >= T.speed_pct % o moi toc do;
+%    FEC (A90 PL / A90 RX2, noi suy theo dB nhu test_soft.m, tinh theo A thang 22/12); RX2 dung >= T.speed_pct % o moi toc do;
 %    thoi gian RX2 lon nhat moi goi < T.ms_max; I2S drops 0.
 %  Luu: T.dir = matlab/data/rx2_<yyyymmdd>/ (CSV / log / _x.csv tung luot g, runs.csv, RX2_results_*.txt / .csv).
 %  T.rec = true: ghi them 3 file tho 32,8 s (lenh D + XSCT, can cap JTAG): im lang, REP2 o T.rec_rep2, FEC o T.rec_fec;
 %    giai lai tren PC bang rx2_offline(file, type) (script tu goi thu mot lan).
-%  T.dry_run = true: KHONG can board / am thanh: moi luot chay nguyen app 4.2 tren bo gia lap (app_sim_build.m,
+%  T.dry_run = true: KHONG can board / am thanh: moi luot chay nguyen app 4.3 tren bo gia lap (app_sim_build.m,
 %    app_sim -run), UART cua no di qua cung parser va cach dem. T.rec khong co tac dung.
+%    T.dry_att_db: gia lap duong truyen yeu hon 22/12 bay nhieu dB (de thu tu chinh muc); T.dry_tone: tone nhieu 30 kHz (LSB).
 %  T.rep2_amps hoac T.fec_amps = [] -> bo loai do;  T.speeds = [] -> bo phan toc do (T.speed_rep2 / T.speed_fec = [] -> bo
 %    loai do trong phan toc do).
-%  Truoc khi chay: DONG TERA TERM va ofdm33_gui; nap bitstream rev 5 + app rev 4.2 (docs/TEST_RX2.md muc 1). ~35 phut.
+%  Truoc khi chay: DONG TERA TERM va ofdm33_gui; nap bitstream rev 5 + app rev 4.3 (docs/TEST_RX2.md muc 1). ~22 phut.
 %  ======================================================================
 clear; clc;
 
@@ -34,11 +39,13 @@ T.thr      = 180;
 T.rmin     = 6000;               % chi anh huong PL
 T.clip_db  = 7;
 T.gap_ms   = 150;
-T.frames   = 150;                % boi cua 50 (50 khung thu seq 0..49 lap lai)
-T.rep2_amps = [0.029 0.025 0.022 0.016 0.0125 0.011 0.01 0.009];
-T.fec_amps  = [0.04 0.034 0.029 0.022 0.018 0.016 0.014];
+T.frames   = 100;                % boi cua 50 (50 khung thu seq 0..49 lap lai)
+T.auto_level = true;             % do muc truoc bang roi bu bien do phat (false = phat dung A)
+T.level_amp = 0.06;              % bien do phat cua luot do muc (thu lai mot lan o x4 neu RX2 thay < 20 / 30 khung)
+T.rep2_amps = [0.036 0.029 0.025 0.0145 0.0125 0.011 0.01];      % A thang 22/12
+T.fec_amps  = [0.05 0.04 0.034 0.029 0.02 0.018 0.016];
 T.speeds   = [1 2 -2];           % phan toc do (m/s, > 0 = lai gan nhau); [] = bo
-T.speed_rep2 = 0.0125;  T.speed_fec = 0.022;                     % bien do o phan toc do
+T.speed_rep2 = 0.0145;  T.speed_fec = 0.023;                     % A (thang 22/12) o phan toc do
 T.speed_pct = 95;                % tieu chi: RX2 dung (%) o moi toc do
 T.gain_db  = 4;                  % tieu chi: loi cua RX2 so voi PL o muc 90 % (dB)
 T.ms_max   = 300;                % tieu chi: thoi gian RX2 lon nhat moi goi (ms)
@@ -48,24 +55,26 @@ T.rec      = false;              % ghi them 3 file tho (D + XSCT)
 T.rec_rep2 = 0.0125;  T.rec_fec = 0.018;  T.rec_npkt = 64;       % 64 goi = 32,8 s
 T.dry_run  = false;
 T.dry_seed = 1;
+T.dry_att_db = 0;                % chay kho: duong truyen yeu hon 22/12 (dB)
+T.dry_tone = 0;                  % chay kho: tone nhieu 30 kHz (LSB o gain 7; be 24/12: toi khoang 10)
 T.dir      = fullfile(fileparts(mfilename('fullpath')), 'data', ['rx2_' datestr(now, 'yyyymmdd')]);
 
 P   = ofdm_params();
 PER = (P.N + P.CP) * P.frame_syms / P.fsb + T.gap_ms / 1000;          % chu ky khung (s)
-rep = ceil(T.frames / 50);  T.frames = 50 * rep;
+T.frames = 50 * ceil(T.frames / 50);
 if T.dry_run, T.dir = fullfile(tempdir, 'test_rx2_dry'); end
 guard_datadir(T.dir);
 if ~exist(T.dir, 'dir'), mkdir(T.dir); end
 stamp = datestr(now, 'yyyymmdd_HHMMSS');
 
 %% ---------------- thiet lap board ----------------
-devid = [];  exe = '';  B = struct('pre', '');
+H = struct('P', P, 'devid', [], 'exe', '', 'pre', '');                  % dung chung cho moi luot phat (one_g)
 if T.dry_run
-    fprintf('CHAY KHO: dich app 4.2 voi bo gia lap ...\n');
-    [exe, B] = app_sim_build();
+    fprintf('CHAY KHO: dich app 4.3 voi bo gia lap ...\n');
+    [H.exe, B] = app_sim_build();  H.pre = B.pre;
 else
     st = board_status(T.port, 'dir', T.dir);
-    if isnan(st.rx2), error('App tren board khong co RX2 (dong s khong co "rx2"): nap app rev 4.2 tu C:\\vitis_ws5.'); end
+    if isnan(st.rx2), error('App tren board khong co RX2 (dong s khong co "rx2"): nap app rev 4.3 tu C:\\vitis_ws5.'); end
     if st.pl ~= 5, error('Bitstream tren board khong co ngo ra mem (pl %g): nap build_soft/ofdm33_rx_rev5.bit.', st.pl); end
     board_ensure(T.port, 'agc', 'a', 0, 'dir', T.dir);
     for k = 1:12
@@ -83,12 +92,45 @@ else
     if st.agc ~= 0 || st.rmin ~= T.rmin || st.ltf ~= 0
         error('Thiet lap board khong dung: agc %g, rmin %g (can %d), ltf %g.', st.agc, st.rmin, T.rmin, st.ltf);
     end
-    devid = find_device(T.device);
+    H.devid = find_device(T.device);
 end
-R = {sprintf(['Thiet lap: bitstream rev 5 + app 4.2%s, AGC tat, gain_shift %d, thr %d, rmin %d, nb bat, ltf 0, soft 1, rx2 1, ' ...
-              'cat dinh %g dB, %d khung/luot, chu ky %.0f ms'], ifs(T.dry_run, ' (BO GIA LAP, khong phai so do)', ''), T.gain, ...
+R = {sprintf(['Thiet lap: bitstream rev 5 + app 4.3%s, AGC tat, gain_shift %d, thr %d, rmin %d, nb bat, ltf 0, soft 1, rx2 1, ' ...
+              'cat dinh %g dB, %d khung/luot, chu ky %.0f ms'], ifs(T.dry_run, sprintf(' (BO GIA LAP, khong phai so do; yeu di %g dB, tone 30 kHz %g LSB)', T.dry_att_db, T.dry_tone), ''), T.gain, ...
               T.thr, T.rmin, T.clip_db, T.frames, 1000 * PER)};
 fprintf('-> %s\n', R{1});
+
+%% ---------------- do muc: bien do phat ung voi thang 22/12 ----------------
+SNR0 = @(a) 7 + 20 * log10(a / 0.025);                 % SNR (dB) cua bien do phat a theo so do 22/12
+att = 0;  W = {};  md0 = '';                           % W: canh bao, in ngay, in lai cuoi bang
+if T.auto_level
+    if ~T.dry_run, board_ensure(T.port, 'fec', 'e', 2, 'dir', T.dir); end
+    md0 = 'rep2';  nl = 30;
+    for m = [1 4]
+        a = min(0.9, T.level_amp * m);
+        fprintf('\n===== do muc: REP2, phat %.4f, %d khung =====\n', a, nl);
+        o = one_g('rep2', a, 0, nl, ['RX2_muc' ifs(m > 1, '_lan2', '')], T, H);
+        r = rx2_slot_count(o.rows, o.xrows, 1000 * PER, struct('frames', nl));
+        nx = r.rx_seen;
+        fprintf('-> RX2 thay %d / %d khung, SNR trung vi %.1f dB\n', nx, nl, r.snr);
+        if nx >= 20, break; end
+    end
+    if nx < 20
+        error(['Do muc: RX2 chi thay %d / %d khung ke ca khi phat %.2f. Kiem DAY DAU DO THU (ca day mass), NUM FOCUSRITE ' ...
+               '(max), am luong Windows roi chay lai.'], nx, nl, a);
+    end
+    att = SNR0(a) - r.snr;
+    R{end + 1} = sprintf('Tu chinh muc: phat %.4f do duoc SNR %.1f dB, theo 22/12 phai la %.1f dB -> att %+.1f dB: bien do phat = A x %.3f', ...
+                         a, r.snr, SNR0(a), att, 10^(att / 20));
+    fprintf('-> %s\n', R{end});
+    if abs(att) > 4
+        W = warn_big(W, sprintf(['tin hieu %s 22/12 %.1f dB (da bu bang bien do phat, van do tiep): nen kiem day dau do thu, num ' ...
+                                 'Focusrite, am luong Windows, vi tri dau do'], ifs(att > 0, 'yeu hon', 'manh hon'), abs(att)));
+    end
+    T.note = sprintf('%s att %+.1f dB', T.note, att);
+else
+    R{end + 1} = 'Tu chinh muc: TAT (T.auto_level = false), phat dung A; cot SNRdat chi dung neu duong truyen nhu 22/12';
+end
+atx = @(A) min(0.9, A * 10^(att / 20));                % A thang 22/12 -> bien do phat that
 
 %% ---------------- cac luot do ----------------
 Q = cell(0, 3);                                        % {loai, A, v}: bang bien do (v = 0), roi phan toc do
@@ -97,30 +139,25 @@ for A = T.fec_amps(:).',  Q(end + 1, :) = {'fec', A, 0}; end %#ok<SAGROW>
 nA = size(Q, 1);
 for v = T.speeds(:).', for A = T.speed_rep2(:).', Q(end + 1, :) = {'rep2', A, v}; end, end %#ok<SAGROW>
 for v = T.speeds(:).', for A = T.speed_fec(:).',  Q(end + 1, :) = {'fec', A, v}; end, end %#ok<SAGROW>
-RES = struct([]);  W = {};  md0 = '';                  % W: canh bao, in ngay, in lai cuoi bang
+RES = struct([]);
 for iq = 1:size(Q, 1)
     [md, A, v] = Q{iq, :};
     if ~T.dry_run && ~strcmp(md, md0)
         board_ensure(T.port, 'fec', 'e', ifs(strcmp(md, 'rep2'), 2, 1), 'dir', T.dir);           % loai thu truoc = loai dang phat
-        pl = payloads(md, P);
     end
     md0 = md;
     tag = sprintf('RX2_%s_A%04d', md, round(A * 10000));  nm = sprintf('%s A %.4f', upper(md), A);
-    if iq > nA                                         % vd RX2_rep2_A0125_vm2 = -2 m/s
+    if iq > nA                                         % vd RX2_rep2_A0145_vm2 = -2 m/s
         tag = [tag '_v' strrep(strrep(strrep(sprintf('%+g', v), '+', 'p'), '-', 'm'), '.', '_')]; %#ok<AGROW>
         nm = sprintf('%s, %+g m/s', nm, v);
     end
-    fprintf('\n===== %s =====\n', nm);
-    if T.dry_run
-        o = dry_g(exe, B.pre, md, A, v, T, tag);
-    else
-        y = move(ofdm_tx_signal(pl, P, tx_set(P, T, A, rep)), v);
-        po = audioplayer(y, P.fs, 24, devid);  play(po);
-        secs = numel(y) / P.fs + T.tail_s;                             % g bat dau sau play ~1 s -> dung sau het tin hieu
-        o = rx_log('g', 'port', T.port, 'dir', T.dir, 'note', T.note, 'tag', tag, 'N', 1e6, 'secs', secs, 'idle', secs + 10);
-        stop(po);  pause(0.5);
-    end
+    fprintf('\n===== %s (phat %.4f) =====\n', nm, atx(A));
+    o = one_g(md, atx(A), v, T.frames, tag, T, H);
     [x, wn] = result(o, md, A, v, T, PER * 1500 / (1500 + v));
+    x.amp_tx = atx(A);  x.snr_set = SNR0(x.amp_tx) - att;
+    if A * 10^(att / 20) > 0.9
+        wn{end + 1} = sprintf('bien do phat bi chan o 0,9: SNR dat chi %.1f dB thay vi %.1f dB', x.snr_set, SNR0(A)); %#ok<SAGROW>
+    end
     RES = [RES, x]; %#ok<AGROW>
     fprintf('-> %s\n', row_str(x));
     for k = 1:numel(wn), W = warn_big(W, sprintf('%s: %s', nm, wn{k})); end
@@ -133,18 +170,18 @@ if T.rec && ~T.dry_run
     R{end + 1} = '';
     recs = {'im lang', 'imlang', 'rep2', 0; 'REP2', 'rep2', 'rep2', T.rec_rep2; 'FEC', 'fec', 'fec', T.rec_fec};
     for k = 1:size(recs, 1)
-        A = recs{k, 4};  po = [];
-        fprintf('\n===== file tho: %s A %.4f =====\n', recs{k, 1}, A);
+        A = recs{k, 4};  po = [];                      % A thang 22/12, phat atx(A)
+        fprintf('\n===== file tho: %s A %.4f (phat %.4f) =====\n', recs{k, 1}, A, atx(A));
         if A > 0                                       % phat du lau hon doan chup
-            y = ofdm_tx_signal(payloads(recs{k, 3}, P), P, tx_set(P, T, A, ceil((0.512 * T.rec_npkt + 10) / (50 * PER))));
-            po = audioplayer(y, P.fs, 24, devid);  play(po);  pause(T.preroll_s);
+            y = ofdm_tx_signal(payloads(recs{k, 3}, P), P, tx_set(P, T, atx(A), ceil((0.512 * T.rec_npkt + 10) / (50 * PER))));
+            po = audioplayer(y, P.fs, 24, H.devid);  play(po);  pause(T.preroll_s);
         end
         try
             od = rx_log('d', 'port', T.port, 'dir', T.dir, 'note', T.note, 'tag', sprintf('RX2_tho_%s_A%04d', recs{k, 2}, round(A * 10000)), ...
                         'npkt', T.rec_npkt, 'xsct', true, 'analyze', false);
             if ~isempty(po), stop(po); end
             f = od.files{1};
-            R{end + 1} = sprintf('File tho %s: %s', recs{k, 1}, f); %#ok<SAGROW>
+            R{end + 1} = sprintf('File tho %s A %.4f (phat %.4f): %s', recs{k, 1}, A, atx(A), f); %#ok<SAGROW>
             Z = rx2_offline(f, ifs(strcmp(recs{k, 3}, 'rep2'), 2, 1));
             R{end + 1} = sprintf('  rx2_offline: %d khung tim duoc, %d dung', height(Z), sum(Z.ok)); %#ok<SAGROW>
         catch err
@@ -156,18 +193,19 @@ end
 
 %% ---------------- bang + danh gia ----------------
 R{end + 1} = '';
-R{end + 1} = sprintf('%-5s %6s %5s | %11s %11s %7s | %11s %11s | %6s %6s | %9s %6s | %8s %5s %6s', 'loai', 'A', 'phat', ...
+R{end + 1} = sprintf('%-5s %6s %6s %6s %5s | %11s %11s %7s | %11s %11s | %6s %6s | %9s %6s | %8s %5s %6s', 'loai', 'A', 'A phat', 'SNRdat', 'phat', ...
                      'PL thay', 'PL dung', 'batnham', 'RX2 thay', 'RX2 dung', 'PL>RX2', 'RX2>PL', 'BER kenh', 'SNR', 'ms max', ...
                      'tran', 'I2Smat');
 for k = 1:numel(AMP), R{end + 1} = row_str(AMP(k)); end %#ok<SAGROW>
 R = [R, { ...
+    '  A: thang 22/12; A phat: bien do phat that; SNRdat = 7 + 20 log10(A / 0,025) dB (thap hon neu A phat bi chan 0,9)', ...
     '  phat: so o nhip tu dong X dau toi dong X cuoi cua luot; dung % = so o co khung dung / phat', ...
     '  bat nham: dong F nam ngoai moi o nhip (-60 ... +250 ms); PL>RX2: khung PL dung ma RX2 sai; RX2>PL: nguoc lai', ...
     '  BER kenh: tren khung RX2 dung (truoc giai ma); SNR: trung vi theo RX2 (dB, moi song mang, moi khung RX2 thay)', ...
     '  ms max: thoi gian RX2 lon nhat cho mot goi 512 ms; tran: goi baseband bi bo vi RX2 khong kip; I2Smat: I2S drops'}];
 if ~isempty(SPD)
     R = [R, {'', 'TOC DO (gia lap bang co gian tin hieu phat, hai dau do dung yen; 22 Hz moi m/s; PL o hai bien do nay gan 0 la binh thuong):', ...
-         sprintf('%-5s %6s %5s %5s | %11s %11s | %11s %11s | %8s %6s | %6s %5s %6s', 'loai', 'A', 'm/s', 'phat', 'PL thay', 'PL dung', ...
+         sprintf('%-5s %6s %6s %6s %5s %5s | %11s %11s | %11s %11s | %8s %6s | %6s %5s %6s', 'loai', 'A', 'A phat', 'SNRdat', 'm/s', 'phat', 'PL thay', 'PL dung', ...
                  'RX2 thay', 'RX2 dung', 'lech Hz', 'SNR', 'ms max', 'tran', 'I2Smat')}];
     for k = 1:numel(SPD), R{end + 1} = speed_str(SPD(k)); end %#ok<SAGROW>
 end
@@ -176,7 +214,7 @@ if ~isempty(W)
     R = [R, {'', '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! CANH BAO !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'}, strcat({'!!! '}, W), ...
          {'!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'}];
 end
-fprintf('\n================ TOM TAT BO THU THU HAI RX2 (rev 5 + app 4.2) ================\n');
+fprintf('\n================ TOM TAT BO THU THU HAI RX2 (rev 5 + app 4.3) ================\n');
 f = fullfile(T.dir, sprintf('RX2_results_%s.txt', stamp));
 fid = fopen(f, 'w');
 for k = 1:numel(R), fprintf('%s\n', R{k}); if fid > 0, fprintf(fid, '%s\n', R{k}); end, end
@@ -184,7 +222,7 @@ if fid > 0, fclose(fid); fprintf('Da luu %s\n', f); end
 fc = fullfile(T.dir, sprintf('RX2_results_%s.csv', stamp));
 fid = fopen(fc, 'w');
 if fid > 0
-    c = {'mode', 'amp', 'speed_mps', 'sent', 'pl_seen', 'pl_ok', 'pl_pct', 'junk', 'rx_seen', 'rx_ok', 'rx_pct', 'pl_only', 'rx_only', 'chber', ...
+    c = {'mode', 'amp', 'amp_tx', 'snr_set', 'speed_mps', 'sent', 'pl_seen', 'pl_ok', 'pl_pct', 'junk', 'rx_seen', 'rx_ok', 'rx_pct', 'pl_only', 'rx_only', 'chber', ...
          'snr_db', 'cfo_hz', 'ms_avg', 'ms_max', 'overrun', 'i2s_drops', 'f_before', 'f_after', 'x_junk', 'file'};
     fprintf(fid, '%s\n', strjoin(c, ','));
     for k = 1:numel(RES)
@@ -211,10 +249,22 @@ if v == 0, return; end
 y = resample(y, p, q);
 end
 
-function o = dry_g(exe, pre, md, A, v, T, tag)
-% mot luot g cua app 4.2 tren bo gia lap; phim nhu khi do that (gain mac dinh cua app la 7)
+function o = one_g(md, a, v, n, tag, T, H)
+% mot luot g: n khung loai md o bien do phat that a, co gian theo toc do v (m/s)
+if T.dry_run, o = dry_g(H, md, a / 10^(T.dry_att_db / 20), v, n, T, tag); return; end
+pl = payloads(md, H.P);
+if n < 50, pl = pl(1:n, :); end
+y = move(ofdm_tx_signal(pl, H.P, tx_set(H.P, T, a, ceil(n / 50))), v);
+po = audioplayer(y, H.P.fs, 24, H.devid);  play(po);
+secs = numel(y) / H.P.fs + T.tail_s;                   % g bat dau sau play ~1 s -> dung sau het tin hieu
+o = rx_log('g', 'port', T.port, 'dir', T.dir, 'note', T.note, 'tag', tag, 'N', 1e6, 'secs', secs, 'idle', secs + 10);
+stop(po);  pause(0.5);
+end
+
+function o = dry_g(H, md, a, v, n, T, tag)
+% mot luot g cua app 4.3 tren bo gia lap; phim nhu khi do that (gain mac dinh cua app la 7)
 keys = ['a' repmat(ifs(T.gain > 7, '+', '-'), 1, abs(T.gain - 7)) sprintf('t%d~r%d~k', T.thr, T.rmin) ifs(strcmp(md, 'rep2'), 'e', '') 'g'];
-[st, txt] = system(sprintf('%s"%s" -run %s test %s %g %d %g %d %g', pre, exe, keys, md, A, T.frames, T.gap_ms, T.dry_seed, v));
+[st, txt] = system(sprintf('%s"%s" -run %s test %s %.6g %d %g %d %g %g', H.pre, H.exe, keys, md, a, n, T.gap_ms, T.dry_seed, v, T.dry_tone));
 assert(st == 0, 'app_sim loi (%d): %s', st, txt(1:min(end, 300)));
 G = parse_g_uart(txt);
 f = fullfile(T.dir, [tag '.log']);
@@ -229,7 +279,7 @@ G = parse_g_uart(o.raw);
 dr = sm.drops;  if isempty(dr), dr = NaN; end
 [~, nm] = fileparts(o.files{1});
 cfo = NaN;  if ~isempty(o.xrows), cfo = median(o.xrows(o.xrows(:, 3) == 1, 4)); end           % khung RX2 dung
-x = struct('mode', md, 'amp', A, 'speed_mps', v, 'sent', r.sent, 'pl_seen', r.pl_seen, 'pl_ok', r.pl_ok, 'pl_pct', r.pl_pct, 'junk', r.junk, ...
+x = struct('mode', md, 'amp', A, 'amp_tx', NaN, 'snr_set', NaN, 'speed_mps', v, 'sent', r.sent, 'pl_seen', r.pl_seen, 'pl_ok', r.pl_ok, 'pl_pct', r.pl_pct, 'junk', r.junk, ...
            'rx_seen', r.rx_seen, 'rx_ok', r.rx_ok, 'rx_pct', r.rx_pct, 'pl_only', r.pl_only, 'rx_only', r.rx_only, ...
            'chber', r.chber, 'snr_db', r.snr, 'cfo_hz', cfo, 'ms_avg', sm.rx2_avg, 'ms_max', sm.rx2_max, 'overrun', sm.rx2_overrun, ...
            'i2s_drops', dr, 'f_before', r.f_before, 'f_after', r.f_after, 'x_junk', r.x_junk, 'file', nm);
@@ -240,13 +290,13 @@ if dr > 0, wn{end + 1} = sprintf('I2S drops %d', dr); end
 end
 
 function s = row_str(x)
-s = sprintf('%-5s %6.4f %5s | %11s %11s %7s | %11s %11s | %6d %6d | %9s %6s | %8s %5s %6s', upper(x.mode), x.amp, n2s(x.sent), ...
+s = sprintf('%-5s %6.4f %6.4f %6.1f %5s | %11s %11s %7s | %11s %11s | %6d %6d | %9s %6s | %8s %5s %6s', upper(x.mode), x.amp, x.amp_tx, x.snr_set, n2s(x.sent), ...
             cnt(x.pl_seen, x.sent), cnt(x.pl_ok, x.sent), n2s(x.junk), cnt(x.rx_seen, x.sent), cnt(x.rx_ok, x.sent), x.pl_only, ...
             x.rx_only, ifs(isnan(x.chber), '-', sprintf('%.1f %%', 100 * x.chber)), ...
             ifs(isnan(x.snr_db), '-', sprintf('%.1f', x.snr_db)), n2s(x.ms_max), n2s(x.overrun), n2s(x.i2s_drops));
 end
 function s = speed_str(x)
-s = sprintf('%-5s %6.4f %+5g %5s | %11s %11s | %11s %11s | %8s %6s | %6s %5s %6s', upper(x.mode), x.amp, x.speed_mps, n2s(x.sent), ...
+s = sprintf('%-5s %6.4f %6.4f %6.1f %+5g %5s | %11s %11s | %11s %11s | %8s %6s | %6s %5s %6s', upper(x.mode), x.amp, x.amp_tx, x.snr_set, x.speed_mps, n2s(x.sent), ...
             cnt(x.pl_seen, x.sent), cnt(x.pl_ok, x.sent), cnt(x.rx_seen, x.sent), cnt(x.rx_ok, x.sent), ...
             ifs(isnan(x.cfo_hz), '-', sprintf('%+.1f', x.cfo_hz)), ifs(isnan(x.snr_db), '-', sprintf('%.1f', x.snr_db)), ...
             n2s(x.ms_max), n2s(x.overrun), n2s(x.i2s_drops));
@@ -267,9 +317,9 @@ for md = {'rep2', 'fec'}
     [gs, gv, gk] = gain_str(ap, fp, ar, fr);
     switch gk
         case 0,  v = ifs(gv >= T.gain_db, 'DAT', 'CHUA DAT');
-        case 1,  v = ifs(gv >= T.gain_db, 'DAT', 'chua ket luan (mo rong dai bien do)');            % chi biet loi >= gv
-        case -1, v = ifs(gv < T.gain_db, 'CHUA DAT', 'chua ket luan (mo rong dai bien do)');        % chi biet loi <= gv
-        otherwise, v = 'chua ket luan (mo rong dai bien do)';
+        case 1,  v = ifs(gv >= T.gain_db, 'DAT', 'chua ket luan (A90 nam ngoai dai do)');            % chi biet loi >= gv
+        case -1, v = ifs(gv < T.gain_db, 'CHUA DAT', 'chua ket luan (A90 nam ngoai dai do)');        % chi biet loi <= gv
+        otherwise, v = 'chua ket luan (A90 nam ngoai dai do)';
     end
     L{end + 1} = sprintf('  %-4s: A90 PL %s, RX2 %s -> loi %s : %s', upper(md{1}), a_str(ap, fp), a_str(ar, fr), gs, v); %#ok<AGROW>
 end
@@ -287,7 +337,7 @@ if ~isempty(SPD)
     else
         L{end + 1} = ['  RX2 dung < ' sprintf('%g %% o: ', T.speed_pct) strjoin(arrayfun(@(x) sprintf('%s %+g m/s (%.0f %%)', ...
                       upper(x.mode), x.speed_mps, x.rx_pct), bad, 'UniformOutput', false), ', ') ' : CHUA DAT'];
-        if all([bad.rx_seen] == 0), L{end + 1} = '    (RX2 khong thay khung nao: xem lai banner, app 4.1 khong thay khung tu khoang 1,5 m/s)'; end
+        if all([bad.rx_seen] == 0), L{end + 1} = '    (RX2 khong thay khung nao: xem lai banner, can app 4.2 tro len)'; end
     end
 end
 L{end + 1} = sprintf('  Khung PL dung ma RX2 sai: %d (ca bang)', sum([RES.pl_only]));

@@ -274,3 +274,11 @@ Phần này ghi tiếp cho nhánh `soft`; bản nộp là tag `datn-2026-12` (bi
 - `test_rx2.m` có thêm phần tốc độ: hai đầu dò đứng yên, co giãn tín hiệu phát bằng `resample(y, 1500, 1500 + v)`. Chạy khô 300 khung mỗi ô ở 0 / 1 / 2 / −2 m/s: REP2 A 0,0125 đúng 99 / 99 / 100 / 100 %, FEC A 0,022 đúng 100 % cả bốn. Bảng biên độ giữ như app 4.1.
 - Nút "Preset bể" của GUI chọn theo rev app: từ 4.1 là gain 7, rmin 10500. `ai/link_quality/build_dataset.py` bỏ qua file `_x.csv` của RX2.
 - Còn lại: vẫn **chưa chạy trên board**. Phần tốc độ chỉ giả lập lệch tần và co giãn thời gian; kênh đa đường thay đổi theo chuyển động thì phải đo với đầu dò chuyển động thật.
+
+### 13. RX2 chịu tone nhiễu 30 kHz, `test_rx2` tự chỉnh mức (app rev 4.3, 25/12/2026)
+- Buổi đo 24/12 (`docs/MEAS_20261224_RX2.md`) là lần đầu RX2 chạy trên board: thời gian tốt (≤ 27 ms mỗi gói 512 ms), nhưng chưa có số lợi, vì tín hiệu yếu hơn 22/12 khoảng 7 dB và có tone 30 kHz lúc bật lúc tắt.
+- Khối RX2 bản 3 lọc thông thấp trước khi tìm khung, ngưỡng 0,09 → 0,11. 212/212 khung ghi thật giữ nguyên kết quả giải. File thô 24/12: REP2 A 0,0125 thấy 41 khung (trước 22), FEC A 0,018 vẫn 63/63, file im lặng 0 khung. Trên PC chậm hơn bản 2 từ 3 đến 23 %.
+- Nguyên app trên bộ giả lập: 22/22 bài. App 4.2 với cùng bộ bài: 21/22, trượt đúng `tone30`.
+- `test_rx2.m`: `A` là thang 22/12 (SNR = 7 + 20·log10(A/0,025) dB). Script đo mức trước rồi bù vào biên độ phát, nên cùng một `A` là cùng một SNR ở mọi buổi đo. Chạy khô với đường truyền yếu đi 7,5 dB: đo được `att` +7,5 dB, bảng chênh nhiều nhất 4 điểm % so với khi không yếu.
+- `run_tx.m` phát cả hai ngõ ra (`S.out_ch = 0`) như các script đo; một ngõ ra yếu hơn khoảng 6 dB ở cùng `S.amp`.
+- Còn lại: đo lại ở bể theo `docs/TEST_RX2.md` để có độ lợi thật; app 4.3 chưa chạy trên board. Chưa tìm ra nguồn tone 30 kHz và nguyên nhân tín hiệu yếu đi.

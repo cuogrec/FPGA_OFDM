@@ -4,7 +4,7 @@ function T = test_rx2_host(opt)
 %   opt.cc ('')             trinh dich C ('' = tu tim)
 %   opt.block ('auto')      khoi RX2: 'auto' = sw/ofdm33_app.c neu da co, chua co thi docs/rx2/rx2_block.c
 %
-%   Phai trung: so khung, <start> <type> <how> <ncomb> <ok> <seq> <total> <len> va dong T (mau, khung, dung).
+%   Phai trung: so khung, <start> <type> <how> <ncomb> <ok> <seq> <total> <len> va dong T (mau, khung, dung; cot 4 = thoi gian, khong so).
 %   Dung sai (ghi o dau expected.txt): M 0.01, CFO 0.1 Hz, SNR 0.1 dB, chan_err 3.
 if nargin < 1, opt = struct(); end
 d = struct('cc', '', 'block', 'auto');
@@ -77,6 +77,7 @@ for k = 1:numel(i) - 1
     c = strsplit(strtrim(L{i(k)}(4:end)));
     assert(numel(c) == 3, 'Dong la trong expected.txt: %s', L{i(k)});
     [V, t] = parse_rows(L(i(k) + 1:i(k + 1) - 1));
+    if numel(t) == 4, t = t(1:3); end                     % cot 4 = ms giai tren may tao file: khong so
     assert(numel(t) == 3 && size(V, 1) == t(2) && sum_ok(V) == t(3), 'expected.txt khong nhat quan: %s', L{i(k)});
     E(end + 1) = struct('file', c{1}, 'type', str2double(c{2}), 'comb', str2double(c{3}), 'V', V, 't', t); %#ok<AGROW>
 end

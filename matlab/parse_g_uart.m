@@ -1,5 +1,5 @@
 function G = parse_g_uart(txt, G)
-% PARSE_G_UART  Doc UART cua mot luot lenh g (app rev 3.x ... 4.2): dung chung cho rx_log('g') va chay kho test_rx2.m.
+% PARSE_G_UART  Doc UART cua mot luot lenh g (app rev 3.x ... 4.3): dung chung cho rx_log('g') va chay kho test_rx2.m.
 %   G = parse_g_uart(txt)       txt: chuoi UART (nhieu dong) hoac cell cac dong
 %   G = parse_g_uart(txt, G)    doc tiep: them vao G cua lan goi truoc (rx_log goi voi tung dot dong moi nhan)
 %   G.rows    khung cua PL, moi dong [t_ms seq crc_ok cfo_hz bit_err bytes raw_err erased] (dong F, hoac [OK ]/[BAD]).

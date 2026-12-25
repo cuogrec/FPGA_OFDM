@@ -1,6 +1,7 @@
 /* RX2_BEGIN ------------------------------------------------------------------
  * Second receiver, runs on the A53 from the raw baseband (axis_tap_pkt, int16 I/Q, 8 kHz).
- * No change of TX, frame or bitstream. Per frame:
+ * No change of TX, frame or bitstream. The samples pass a low-pass first (31-35 kHz stay): a tone or noise beside the
+ * band, for example the 30 kHz tone of the tank on 24/12, no longer hides a frame from step 1. Per frame:
  *   1. matched filter with the known preamble + LTF (320 samples), CFO grid +-48 Hz (+-2.2 m/s) -> start sample t0
  *   2. 18 FFTs of 128 points, window 8 samples early in the cyclic prefix
  *   3. fine CFO from preamble -> LTF; noise variance from their difference on the even subcarriers
@@ -18,7 +19,8 @@
 #define RX2_NLV     7                   /* channel matrices for -3, 1, 5, 9, 13, 18, 25 dB */
 #define RX2_DMIN    (-12)               /* delay profile: taps -12..80 samples around t0 */
 #define RX2_DMAX    80
-#define RX2_MTHR    0.09f               /* matched-filter threshold: Gaussian noise reaches 0.04 in 16 s, a tone 0.04, an 8 ms pulse train 0.06 */
+#define RX2_MTHR    0.11f               /* matched-filter threshold: Gaussian noise reaches 0.097 in 30 min, 8 ms pulses 0.12 in 4 min */
+#define RX2_LP      12                  /* low-pass: 2 x 12 + 1 taps, 0 dB up to +-2 kHz, -6 dB at 2.45 kHz, -50 dB from 3 kHz */
 #define RX2_PEAK    200
 #define RX2_NSEG    8                   /* matched filter: 8 segments of 40 samples (5 ms), loss 0.8 dB at 48 Hz */
 #define RX2_NCF     25                  /* CFO grid -48 .. 48 Hz, step 4 Hz */
@@ -40,6 +42,7 @@ static cf32  rx2_wm[RX2_NLV][64][96];
 static const float rx2_lv[RX2_NLV] = { -3, 1, 5, 9, 13, 18, 25 };
 static cf32  rx2_y[18][64], rx2_h[64], rx2_hs[16][64], rx2_ph[16];   /* symbols, channel, channel of each data symbol (phase included), phase */
 static float rx2_llr[1792];             /* channel-bit order, > 0 = bit 0, whitening NOT removed */
+static float rx2_lpf[RX2_LP + 1];      /* its taps, centre first (symmetric) */
 static int rx2_f(int a) { return a < 32 ? a - 32 : a - 31; }        /* index 0..63 -> subcarrier -32..-1, 1..32 */
 static void rx2_sym(const cf32 *X, cf32 *t)                          /* 64 values -> 160 samples (CP + 128) */
 {
@@ -125,6 +128,13 @@ static void rx2_init(void)
         double p = -2.0 * RX2_PI * (4 * c - 2 * (RX2_NCF - 1)) * (40 * q + 20) / 8000.0;
         rx2_seg[c][q].r = (float)cos(p); rx2_seg[c][q].i = (float)sin(p);
     }
+    float sum = 0;                                                   /* windowed sinc (Hamming), gain 1 at the carrier */
+    for (int k = 0; k <= RX2_LP; k++) {
+        double a = 2.0 * RX2_PI * 2450.0 / 8000.0 * k;
+        rx2_lpf[k] = (float)((k ? sin(a) / a : 1.0) * (0.54 + 0.46 * cos(RX2_PI * k / RX2_LP)));
+        sum += k ? 2.0f * rx2_lpf[k] : rx2_lpf[k];
+    }
+    for (int k = 0; k <= RX2_LP; k++) rx2_lpf[k] /= sum;
     rx2_matrices();
 }
 /* matched filter at start sample d of x; returns the metric 0..1 (0 when it cannot reach RX2_MTHR), *cfo = best grid value */
@@ -460,10 +470,11 @@ static int rx2_combine(int t, u8 *q, rx2_info *I)
     return 0;
 }
 /* ---- stream: feed tap packets, then call rx2_next until it returns -1 */
-static cf32 rx2_x[RX2_BUF];
+static cf32 rx2_x[RX2_BUF];             /* after the low-pass: RX2_LP samples later than the input */
+static cf32 rx2_in[2 * RX2_LP + 4096];  /* input: last 2 x RX2_LP samples of the packet before, new packet */
 static int  rx2_nx, rx2_pos;            /* samples in rx2_x, next start sample to test */
 static u32  rx2_base;                   /* index of rx2_x[0] since rx2_reset */
-static void rx2_reset(void) { rx2_nx = rx2_pos = 0; rx2_base = 0; rx2_pool_clear(); }
+static void rx2_reset(void) { rx2_nx = rx2_pos = 0; rx2_base = 0; memset(rx2_in, 0, sizeof rx2_in); rx2_pool_clear(); }
 static void rx2_push(const u32 *w, int n)                           /* w = int16 I in [15:0], Q in [31:16]; n <= 4096 */
 {
     if (rx2_pos > 0) {
@@ -471,9 +482,16 @@ static void rx2_push(const u32 *w, int n)                           /* w = int16
         rx2_nx -= rx2_pos; rx2_base += (u32)rx2_pos; rx2_pos = 0;
     }
     if (rx2_nx + n > RX2_BUF) { int k = rx2_nx + n - RX2_BUF; memmove(rx2_x, rx2_x + k, (size_t)(rx2_nx - k) * sizeof(cf32)); rx2_nx -= k; rx2_base += (u32)k; }
-    for (int k = 0; k < n; k++) { rx2_x[rx2_nx].r = (float)(s16)(w[k] & 0xFFFFu); rx2_x[rx2_nx].i = (float)(s16)(w[k] >> 16); rx2_nx++; }
+    for (int k = 0; k < n; k++) { rx2_in[2 * RX2_LP + k].r = (float)(s16)(w[k] & 0xFFFFu); rx2_in[2 * RX2_LP + k].i = (float)(s16)(w[k] >> 16); }
+    for (int k = 0; k < n; k++) {
+        const cf32 *a = rx2_in + RX2_LP + k; float r = rx2_lpf[0] * a->r, i = rx2_lpf[0] * a->i;
+        for (int m = 1; m <= RX2_LP; m++) { r += rx2_lpf[m] * (a[m].r + a[-m].r); i += rx2_lpf[m] * (a[m].i + a[-m].i); }
+        rx2_x[rx2_nx].r = r; rx2_x[rx2_nx++].i = i;
+    }
+    memmove(rx2_in, rx2_in + n, 2 * RX2_LP * sizeof(cf32));
 }
-/* next frame in the buffer: -1 = none complete yet, 0 = found, CRC wrong, 1 = CRC ok. *start = its first sample since rx2_reset */
+/* next frame in the buffer: -1 = none complete yet, 0 = found, CRC wrong, 1 = CRC ok. *start = its first sample since
+ * rx2_reset, counted after the low-pass (RX2_LP = 12 samples late) */
 static int rx2_next(int t, int t2, int nstep, int comb, u8 *q, rx2_info *I, u32 *start)
 {
     int d1 = rx2_nx - RX2_FRAME, r = rx2_search(rx2_x, rx2_pos, d1, I);

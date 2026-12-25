@@ -9,7 +9,7 @@ function R = rx2_offline(file, type, comb, opt)
 %   opt.nstep (6)  opt.quiet (false)  opt.cc (''), opt.block ('auto'): xem rx2_host_build
 %
 %   R = bang, moi dong mot khung tim duoc:
-%     start  mau dau khung (8 kHz)     t_s    = start / 8000
+%     start  mau dau khung (8 kHz)     t_s    = start / 8000   (khoi RX2 ban 3, app 4.3: tinh sau bo loc, tre 12 mau)
 %     M      bo loc phoi hop 0..1      cfo_hz, snr_db (SNR moi song mang)
 %     type   1 FEC / 2 REP2            how    buoc giai dung (0 A, 1-2 B, 3-5 huong quyet dinh, -1 khong buoc nao)
 %     ncomb  so lan phat da cong       ok     CRC va phan dau khung dung

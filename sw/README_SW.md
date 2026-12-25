@@ -125,10 +125,17 @@ Thêm **bộ thu thứ hai (RX2)** chạy trên A53 (`docs/CLAUDE_TASK_RX2.md`).
 - **Mặc định mới**: `gain_shift 7`, `rmin 10500` (số đo 22/12: gain 7 lợi khoảng 7 dB so với gain 4). AGC được dùng tới gain 7 và tự về 7 sau 60 s không có khung.
 - **Lệnh `n`** đo 4 gói và lấy trung vị, nên một tiếng gõ ngắn không còn kéo `rmin` lên; in thêm `# noise per packet: …`, và `# noise is not steady` khi các gói lệch nhau nhiều.
 - Các bộ giải mã luôn được dịch `-O2`, kể cả trong bản build `-O0`; không còn cờ biên dịch nào phải đặt.
-- **Kiểm thử không cần board**: `matlab/test_app_sim.m` chạy nguyên app trên bộ giả lập `sw/tools/app_sim` (19 bài, từ rev 4.2 là 21); `matlab/test_rx2_host.m` so RX2 với `docs/rx2/expected.txt` trên các dump đã ghi; `matlab/test_rx2_tools.m` kiểm phần đọc log. `matlab/rx2_offline.m` giải lại một file thô trên PC. In UART của một lượt như ở bể: `app_sim -run akr6000~eg test rep2 0.0125 150` (cách dùng ghi ở đầu `app_sim.c`).
+- **Kiểm thử không cần board**: `matlab/test_app_sim.m` chạy nguyên app trên bộ giả lập `sw/tools/app_sim` (19 bài; rev 4.2: 21, rev 4.3: 22); `matlab/test_rx2_host.m` so RX2 với `docs/rx2/expected.txt` trên các dump đã ghi; `matlab/test_rx2_tools.m` kiểm phần đọc log. `matlab/rx2_offline.m` giải lại một file thô trên PC. In UART của một lượt như ở bể: `app_sim -run akr6000~eg test rep2 0.0125 150` (cách dùng ghi ở đầu `app_sim.c`).
 
 ## rev 4.2 (23/12/2026, nhánh `soft`)
 Chỉ thay khối RX2 (`docs/CLAUDE_TASK_RX2B.md`); lệnh, dòng in và đường PL y hệt rev 4.1, nên chỉ phân biệt được bằng dòng chào.
 - RX2 dò lệch tần **±48 Hz** (trước ±12 Hz), tức chịu được khoảng cách thay đổi tới **±2,2 m/s** (22 Hz mỗi m/s ở 33 kHz). App 4.1 không thấy khung nào từ khoảng 1,5 m/s.
 - Bộ lọc phối hợp chia 8 đoạn 40 mẫu (trước 4 đoạn 80 mẫu), 25 mức lệch tần cách nhau 4 Hz; bỏ qua phần dò lệch tần ở những vị trí chắc chắn dưới ngưỡng, nên thời gian tính trên PC không tăng.
 - **Kiểm thử**: thêm hai bài `fast` (+2 m/s) và `away` (−2 m/s) trong `app_sim`; app 4.1 trượt cả hai. `app_sim -run … <seed> <v>` nhận thêm tốc độ (m/s). `test_rx2.m` có thêm phần đo tốc độ.
+
+## rev 4.3 (25/12/2026, nhánh `soft`)
+Chỉ thay khối RX2 (`docs/CLAUDE_TASK_RX2C.md`); lệnh, dòng in và đường PL y hệt rev 4.1 và 4.2, nên chỉ phân biệt được bằng dòng chào.
+- RX2 **lọc thông thấp** baseband thô trước khi tìm khung (25 hệ số, giữ 31–35 kHz, −50 dB từ ±3 kHz quanh sóng mang). Lý do: tone nhiễu 30 kHz ở bể ngày 24/12 làm app 4.2 mất mọi khung yếu, vì bộ lọc phối hợp chia cho năng lượng của cả băng 8 kHz (`docs/MEAS_20261224_RX2.md`).
+- Ngưỡng bộ lọc phối hợp 0,09 → 0,11. `t_ms` của khung RX2 trễ hơn 1,5 ms (12 mẫu).
+- Đường PL **không** được lọc: tone 30 kHz vẫn làm PL mất khung và bắt nhầm.
+- **Kiểm thử**: thêm bài `tone30` trong `app_sim` (app 4.2 trượt); `app_sim -run … <seed> <v> <tone>` nhận thêm biên độ tone (LSB ở gain 7). `test_rx2.m` tự chỉnh mức phát theo SNR đo được.

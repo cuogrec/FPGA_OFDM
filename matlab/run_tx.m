@@ -37,7 +37,8 @@ S.play        = true;          % false = chi tao file
 S.device      = 'Scarlett';   % chuoi tim trong ten thiet bi (regexp, khong phan biet hoa)
 S.driver      = '';            % '' = mac dinh; 'ASIO' neu dung Audio Toolbox + Focusrite ASIO
 S.use_toolbox = true;          % dung audioDeviceWriter neu co Audio Toolbox
-S.out_ch      = 1;             % 1 = Output 1, 2 = Output 2, 0 = ca hai
+S.out_ch      = 0;             % 0 = ca hai ngo ra (nhu cac script test_*), 1 = Output 1, 2 = Output 2. Chi phat mot ngo ra
+                               %   thi yeu hon khoang 6 dB o cung S.amp (do 22/12 va 24/12, docs/MEAS_20261224_RX2.md)
 S.loop        = 1;             % so lan phat lai file (Inf = lien tuc, Ctrl+C de dung)
 
 S.selftest    = true;          % giai lai tin hieu vua tao (co nhieu + da duong) truoc khi phat

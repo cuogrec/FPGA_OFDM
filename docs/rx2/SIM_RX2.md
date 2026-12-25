@@ -69,3 +69,28 @@ Bản thử app 4.1 (`app41_proto.diff`), văn bản phát 3 lần, 8 lượt m�
 - Nhiễu mô phỏng là Gauss. Nhiễu bể ngày 22/12 có đợt mạnh hơn vài dB và chưa có bản ghi thô ở gain 7, nên số ở bể có thể kém hơn mô phỏng.
 - RX2 chỉ nhận khung không lặp LTF (`ltf 0`) và khung có mã (FEC, REP2).
 - Lượt di chuyển trong xô 12/11 (7 khung): cả PL và RX2 đều hỏng, kênh đổi quá nhanh trong một khung.
+
+## Khối bản 3 (24/12/2026, app 4.3)
+
+Mẫu vào qua bộ lọc thông thấp 25 hệ số (0 dB tới ±2 kHz, −50 dB từ ±3 kHz) trước khi tìm khung; ngưỡng 0,09 → 0,11. `<start>` trong `expected.txt` trễ hơn 12 mẫu so với bản 2.
+
+**Tone 30 kHz ngoài băng.** File thô ghi ở bể 24/12, cộng thêm tone. Số khung thấy trên 63, bản 2 / bản 3:
+
+| Tone thêm (LSB) | 0 | 5 | 8 | 10,5 | 30 | 100 |
+|---|---|---|---|---|---|---|
+| FEC A 0,018 (SNR −3,4 dB) | 63 / 63 | 32 / 63 | 0 / 63 | 0 / 63 | 0 / 63 | 0 / 63 |
+| REP2 A 0,0125 (SNR −6,9 dB) | 22 / 41 | 0 / 42 | 0 / 41 | 0 / 43 | 0 / 41 | 0 / 40 |
+
+Khung mô phỏng (REP2 1 và 3 dB, FEC 5 và 8 dB) với tone tới 50 LSB: bản 3 thấy 60/60 và đúng ít nhất 59/60 ở mọi ô; bản 2 mất hết ở 50 LSB.
+
+**Khả năng thấy khung, kênh bể (%)**, bản 2 / bản 3:
+
+| SNR (dB) | −8 | −7 | −6 | −5 | −4 |
+|---|---|---|---|---|---|
+| REP2 | 24 / 46 | 47 / 74 | 78 / 94 | 97 / 100 | 100 / 100 |
+
+Tỉ lệ giải đúng không đổi (chênh không quá 3 điểm %).
+
+**Khung nhầm ở ngưỡng 0,11:** 0 trong 1800 s nhiễu Gauss (giá trị lớn nhất 0,097), 0 trong 960 s nhiễu có tone trong băng 0…+20 dB, 0 trong 360 s tone 30 kHz, 1 trong 720 s xung chu kỳ 8 ms, 0 trong file im lặng 24/12.
+
+**Dữ liệu ghi thật:** 212/212 khung của `expected.txt` giữ nguyên vị trí và kết quả giải.

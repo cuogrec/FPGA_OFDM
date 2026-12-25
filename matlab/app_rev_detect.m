@@ -3,7 +3,7 @@ function st = app_rev_detect(st, ln)
 %   st = app_rev_detect()            trang thai rong
 %   st = app_rev_detect(st, ln)      cap nhat voi mot dong UART
 %   st = app_rev_detect([], lines)   chay het mot cell cac dong (vd doc tu uart.log)
-%   st.rev   : '4.2', '4.1', '4.0', '3.9', '3.8', '3.6-3.7', ... hoac '' (chua biet)
+%   st.rev   : '4.3', '4.2', '4.1', '4.0', '3.9', '3.8', '3.6-3.7', ... hoac '' (chua biet)
 %   st.exact : true neu rev doc truc tiep tu banner "OFDM33 RX app rev x.y" (uu tien tuyet doi)
 %   st.src   : 'banner' | 'rx2' | 'soft' | 'rep2' | 'help' | ''
 %   st.soft  : true neu thay dau hieu app rev 4.0 (che do mem)
@@ -12,7 +12,7 @@ function st = app_rev_detect(st, ln)
 %   Luat (khi khong co banner -- lenh h KHONG in so rev):
 %     * dau hieu RX2 => rev 4.1: dong help " R second receiver RX2 ..." / " C RX2 ...", dong s co "rx2 <n>", dong
 %       "RX2 ON" / "RX2 off" / "RX2 combining ...", "# RX2 ..." / "# rx2 ...", dong X cua lenh g, tag rx2 cuoi dong
-%       khung, dong dung g "rx2: <n> frames, ..." (rev 4.2 in y het 4.1: chi phan biet duoc bang banner)
+%       khung, dong dung g "rx2: <n> frames, ..." (4.2, 4.3 in y het 4.1: chi phan biet duoc bang banner)
 %     * dau hieu che do mem => rev 4.0: dong help " S soft decision ...", dong s co "soft <n>  clamp <n>",
 %       "SOFT ON (...)", "soft mode ..." / "soft clamp ...", "# PL without soft output", tag soft/hard cuoi dong khung,
 %       dong dung g co "| soft <n>, hard <n> | decode avg"

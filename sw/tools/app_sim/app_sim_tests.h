@@ -207,6 +207,14 @@ static void fast(double v)
 }
 static void t_fast(void) { fast(2); }
 static void t_away(void) { fast(-2); }
+/* strong 30 kHz tone beside the band (tank 24/12), weak text: RX2 must find every frame as without the tone */
+static void t_tone30(void)
+{
+    double e = tx_text(3, 2, 12, 3, 150, snr2rms(3)); sim_tone = 20;
+    key_at(200, "e"); key_at(1000, "g"); key_at(1000 * e + 1500, "x"); run_app();
+    check(num("rx2:", "rx2: ") == 36 && num("rx2:", "frames, ") >= 35, "36 frames sent, RX2 found %g, OK %g", num("rx2:", "rx2: "), num("rx2:", "frames, "));
+    check(count(">>> message complete") == 1 && msg_right(12) == 1, "message complete %d, text right %d", count(">>> message complete"), msg_right(12));
+}
 /* silence: nothing printed */
 static void t_silence(void)
 {
@@ -236,6 +244,7 @@ static const tst tests[] = {
     { "moving",  "second path 0.8 turning at 2 Hz", t_moving },
     { "fast",    "2 m/s towards the receiver", t_fast },
     { "away",    "2 m/s away", t_away },
+    { "tone30",  "text REP2, 3 dB, strong 30 kHz tone beside the band", t_tone30 },
     { "silence", "2 min of noise", t_silence },
 };
 #define NTESTS ((int)(sizeof tests / sizeof tests[0]))

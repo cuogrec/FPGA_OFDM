@@ -11,12 +11,13 @@
  * Simulated time: 5 us per register read, 87 us per printed character (115200 baud), decoder / RX2 cost: app_sim_cost.h.
  *
  * Usage: app_sim [-v] [test]          -v prints the UART output;  exit code = number of failed tests
- *        app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms 150] [seed 1] [v 0]
+ *        app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms 150] [seed 1] [v 0] [tone 0]
  *            one run of the app, prints only the UART output (as a terminal log). <keys> is typed 0.2 s after power-on
  *            ('~' = Enter) and must end with g; the first frame starts at 8.0 s, the run stops 2 s after the last one.
  *            test: n known frames (seq 0..49, 0..49, ...); text: a message of 551 bytes sent n times.
  *            A: amplitude of the transmitter as in the tank on 22/12/2026, in-band SNR = 7 dB + 20 log10(A / 0.025);
  *            v: speed towards the receiver in m/s (time scale 1 + v / 1500 and CFO 22 Hz per m/s).
+ *            tone: 30 kHz tone beside the band, amplitude in LSB at gain 7 (tank 24/12: up to about 10).
  *            A = 0: nothing is sent.   Example: app_sim -run akr6000~eg test rep2 0.0125 100
  */
 #include <stdio.h>
@@ -86,6 +87,7 @@ static cf32 txw[2880 + 16]; static int txw_i = -1;       /* waveform of frame tx
 static double sim_ppm, sim_cfo = 1.3;                    /* ADC clock against CPU clock, CFO */
 static double sim_a2 = 0.2, sim_dop;                     /* second path: amplitude, Doppler against the first (Hz) */
 static double sim_mps;                                   /* m/s towards the receiver: time scale and CFO */
+static double sim_tone;                                  /* 30 kHz tone beside the band (tank 24/12): amplitude in LSB at gain 7 */
 typedef struct { double t0, t1, gain; } burst;           /* noise x gain (amplitude) between two times (s) */
 static burst nb[8]; static int nnb;
 static unsigned long long rs = 88172645463325252ULL;
@@ -138,6 +140,10 @@ static void src(int i, double *re, double *im)           /* baseband at gain_shi
         if (txw_i != itx) { tx_wave(&tx[itx]); txw_i = itx; }
         double p = 6.283185307179586 * (sim_cfo + sim_mps * 22) * i / 8000.0, c = cos(p), s = sin(p); cf32 w = txw[i - tx[itx].start];
         r += w.r * c - w.i * s; q += w.r * s + w.i * c;
+    }
+    if (sim_tone > 0) {                                  /* 29999.75 Hz, 100 Hz amplitude modulation */
+        double p = 6.283185307179586 * fmod(-3000.25 * t, 1.0), m = sim_tone * (1 + 0.38 * cos(6.283185307179586 * 100 * t));
+        r += m * cos(p); q += m * sin(p);
     }
     *re = r; *im = q;
 }
@@ -359,8 +365,8 @@ static void summary(void)
 #include "app_sim_tests.h"
 static int one_run(int n, char **v)                      /* app_sim -run ... */
 {
-    if (n < 5) { printf("usage: app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms] [seed] [v]\n"); return 99; }
-    sim_mps = n > 7 ? atof(v[7]) : 0;
+    if (n < 5) { printf("usage: app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms] [seed] [v] [tone]\n"); return 99; }
+    sim_mps = n > 7 ? atof(v[7]) : 0; sim_tone = n > 8 ? atof(v[8]) : 0;
     int text = !strcmp(v[1], "text"), type = !strcmp(v[2], "rep2") ? 2 : 1, cnt = atoi(v[4]); char k[256];
     double A = atof(v[3]), gap = n > 5 ? atof(v[5]) : 150, rms = A > 0 ? snr2rms(7 + 20 * log10(A / 0.025)) : 0, e;
     for (unsigned i = 0, c = n > 6 ? (unsigned)atoi(v[6]) : 1u; i < 20 * c; i++) rnd();
