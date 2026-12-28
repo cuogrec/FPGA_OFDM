@@ -14,7 +14,9 @@ App 4.2 đã chạy ổn trên board ngày 24/12 (`docs/MEAS_20261224_RX2.md`: R
 | Workspace Vitis | `C:\vitis_ws5`, platform `ofdm33_plat_r5`, app `ofdm33_app` | |
 | ELF app 4.4 | `C:\vitis_ws5\ofdm33_app\build\ofdm33_app.elf` (bản sao `build_soft/ofdm33_app_rev44.elf`) | `8532ef49…` |
 
-1. Nạp như `docs/TEST_SOFT.md` mục 1 (*Run* từ `C:\vitis_ws5`).
+1. Nạp bằng một trong hai cách:
+   - **Nhanh, không cần mở Vitis**: SW6 ở JTAG, cắm J164, cấp nguồn, đóng cửa sổ Vitis nếu đang mở. Mở Tera Term (COM6, 115200 8N1) **trước** để kịp thấy dòng chào, rồi bấm đúp `sw\tools\nap_app.bat` và chờ dòng `NAP_OK`. Script nạp bitstream rev 5, FSBL và `build_soft/ofdm33_app_rev44.elf`; muốn nạp ELF khác thì chạy `nap_app.bat <file.elf>`. Không có bo thì báo `LOI: khong thay bo` sau khoảng 20 giây. *Cách này chưa thử trên bo (28/12/2026).*
+   - **Bằng Vitis**, khi cách trên báo lỗi: như `docs/TEST_SOFT.md` mục 1 (*Run* từ `C:\vitis_ws5`).
 2. Dòng chào phải là `OFDM33 RX app rev 4.4 (...)`: app 4.1, 4.2 và 4.3 in y hệt ở mọi dòng khác, nên chỉ phân biệt được ở đây. Phải có dòng `# rx2: init <n> ms`, không có `# PL without soft output ...`.
 3. Bấm `s`, dòng trạng thái phải có: `gain_shift 7`, `soft 1`, `clamp 1`, `pl 5`, `rx2 1`, `comb 1`.
 4. Nếu dùng `ofdm33_gui`: nút "Preset bể" tự chọn theo rev app, từ 4.1 trở lên là gain 7, rmin 10500 (bản cũ vẫn gain 4, rmin 1000). Hai ô mới `RX2 (R)` và `gộp lần phát (C)` phải được tích.
