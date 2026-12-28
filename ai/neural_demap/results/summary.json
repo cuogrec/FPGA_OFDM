@@ -1,0 +1,72 @@
+{
+  "awgn": {
+    "hard": {
+      "snr_fer_10pct": 10.092893889899644,
+      "snr_fer_1pct": 10.728595926599763
+    },
+    "classic": {
+      "snr_fer_10pct": 8.641552367810124,
+      "snr_fer_1pct": 10.0
+    },
+    "mlp": {
+      "snr_fer_10pct": 8.317509644895583,
+      "snr_fer_1pct": 9.456542984053462
+    }
+  },
+  "4tap": {
+    "hard": {
+      "snr_fer_10pct": 12.243031675908918,
+      "snr_fer_1pct": 12.828687783939278
+    },
+    "classic": {
+      "snr_fer_10pct": 9.591871013644175,
+      "snr_fer_1pct": 10.560193582171731
+    },
+    "mlp": {
+      "snr_fer_10pct": 9.4668544600238,
+      "snr_fer_1pct": 10.517953147469658
+    }
+  },
+  "4tap_fade1": {
+    "hard": {
+      "snr_fer_10pct": 13.766291518321282,
+      "snr_fer_1pct": 18.77370561446908
+    },
+    "classic": {
+      "snr_fer_10pct": 10.835642034483001,
+      "snr_fer_1pct": 12.414509612289937
+    },
+    "mlp": {
+      "snr_fer_10pct": 10.682834694041095,
+      "snr_fer_1pct": 12.3852223655266
+    }
+  },
+  "4tap_1000ppm": {
+    "hard": {
+      "snr_fer_10pct": 13.955260421794119,
+      "snr_fer_1pct": 15.696752005020281
+    },
+    "classic": {
+      "snr_fer_10pct": 10.192061269954868,
+      "snr_fer_1pct": 11.729304843635353
+    },
+    "mlp": {
+      "snr_fer_10pct": 10.027219559881377,
+      "snr_fer_1pct": 10.684813039920918
+    }
+  },
+  "unseen_fade2_1500ppm": {
+    "hard": {
+      "snr_fer_10pct": NaN,
+      "snr_fer_1pct": NaN
+    },
+    "classic": {
+      "snr_fer_10pct": 15.30918685435546,
+      "snr_fer_1pct": 19.547411228938174
+    },
+    "mlp": {
+      "snr_fer_10pct": 15.875528326090237,
+      "snr_fer_1pct": NaN
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "n_slots": 12107,
+  "n_runs": 122,
+  "n_mixed_runs": 24,
+  "n_mixed_slots": 2334,
+  "fail_rate": 0.18196084909556454,
+  "fail_rate_mixed": 0.38688946015424164
+}
