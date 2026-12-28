@@ -1,8 +1,8 @@
 # Thử bộ thu thứ hai (RX2) ở bể – bitstream rev 5 + app rev 4.4 (nhánh `soft`)
 
-Kế hoạch đo cho pha C của `docs/CLAUDE_TASK_RX2.md`, `docs/CLAUDE_TASK_RX2B.md`, `docs/CLAUDE_TASK_RX2C.md` và `docs/CLAUDE_TASK_RX2D.md`. Mục tiêu: so **PL mềm** (đường cũ: phát hiện khung và giải điều chế trên FPGA, `soft 1`) với **RX2** (A53 tự tìm khung và giải lại từ baseband thô) trên **cùng các khung của cùng một lượt `g`**; và kiểm RX2 còn thu được khi khoảng cách thay đổi tới 2 m/s (giả lập bằng tín hiệu phát) và khi đầu dò thu được đưa qua lại thật.
+Kế hoạch đo cho pha C của `docs/CLAUDE_TASK_RX2.md`, `docs/CLAUDE_TASK_RX2B.md`, `docs/CLAUDE_TASK_RX2C.md`, `docs/CLAUDE_TASK_RX2D.md` và `docs/CLAUDE_TASK_RX2E.md`. Mục tiêu: so **PL mềm** (đường cũ: phát hiện khung và giải điều chế trên FPGA, `soft 1`) với **RX2** (A53 tự tìm khung và giải lại từ baseband thô) trên **cùng các khung của cùng một lượt `g`**; và kiểm RX2 còn thu được khi khoảng cách thay đổi tới 2 m/s (giả lập bằng tín hiệu phát) và khi đầu dò thu được đưa qua lại thật.
 
-Bản demo bảo vệ (bitstream rev 4 + app 3.9, `C:\vitis_ws2` / `C:\vitis_ws3`) **không bị đụng**. Thời gian: khoảng 40 phút, trong đó `test_rx2.m` khoảng 25 phút (đo mức, 14 lượt bảng biên độ, 6 lượt phần tốc độ, 2 lượt di chuyển đầu thu). Hai lượt cuối cần người đứng ở bể, mỗi lượt khoảng 1 phút.
+Bản demo bảo vệ (bitstream rev 4 + app 3.9, `C:\vitis_ws2` / `C:\vitis_ws3`) **không bị đụng**. Thời gian ở bể: khoảng 45–50 phút, trong đó `test_rx2.m` khoảng 32 phút (đo mức, 14 lượt bảng biên độ, 6 lượt phần tốc độ, 5 lượt di chuyển đầu thu, 2 file thô). Khoảng 10 phút cuối cần người đứng ở bể đưa đầu thu bằng tay. Đo trong xô (`T.place = 'xo'`): khoảng 8 phút.
 
 App 4.2 đã chạy ổn trên board ngày 24/12 (`docs/MEAS_20261224_RX2.md`: RX2 lớn nhất 27 ms mỗi gói, không bỏ gói nào), nhưng buổi đó chưa có số lợi vì tín hiệu yếu hơn 22/12 khoảng 7 dB và có tone nhiễu 30 kHz. Từ app 4.3 RX2 lọc bỏ tone này trước khi tìm khung, và `test_rx2.m` tự bù mức tín hiệu. App 4.4 thêm bước bám kênh khi đầu dò chuyển động (`docs/rx2/SIM_RX2.md`, khối bản 4). App 4.3 và 4.4 chưa chạy trên board.
 
@@ -70,27 +70,52 @@ Biên độ `A` trong khối `T.*` và trong bảng kết quả là **thang 22/1
 - Cột `A phat` là biên độ phát thật, `SNRdat` là SNR đặt, `SNR` là SNR RX2 đo được. Hai cột SNR phải gần nhau (chênh khoảng 1 dB); lệch nhiều hơn là mức tín hiệu đã đổi giữa buổi đo.
 - `g` dừng theo thời gian (hết tín hiệu thêm 4 s), vì ở tín hiệu yếu PL gần như không ra dòng `F` nào.
 - `T.rec = true` (mặc định tắt): ghi thêm 3 file thô 32,8 s bằng lệnh `D` + XSCT (cần cáp JTAG): im lặng, REP2 ở A 0,0125, FEC ở A 0,018. Script tự giải thử một lần bằng `rx2_offline`; giải lại sau: `rx2_offline(file, 2)` cho REP2, `rx2_offline(file, 1)` cho FEC. File im lặng không được có khung đúng nào.
-- `T.dry_run = true`: không cần board, mỗi lượt chạy nguyên app 4.4 trên bộ giả lập (`app_sim -run`), khoảng 1 phút. `T.dry_att_db` giả lập đường truyền yếu đi, `T.dry_tone` thêm tone 30 kHz (LSB). Bảng in ra ghi rõ "BO GIA LAP".
+- `T.dry_run = true`: không cần board, mỗi lượt chạy nguyên app 4.4 trên bộ giả lập (`app_sim -run`), khoảng 1–2 phút. `T.dry_att_db` giả lập đường truyền yếu đi, `T.dry_tone` thêm tone 30 kHz (LSB). Bảng in ra ghi rõ "BO GIA LAP".
 
 ### Phần tốc độ (chạy ngay sau bảng biên độ)
 
 Chuyển động 1 m/s gây lệch tần 22 Hz. RX2 của app 4.1 chỉ dò ±12 Hz nên mất hết khung từ khoảng 1,5 m/s; từ app 4.2 dò ±48 Hz, tức tới ±2,2 m/s.
 
 - Hai đầu dò **vẫn đứng yên**. Script co giãn tín hiệu phát: `y = resample(y, 1500, 1500 + v)`, `v > 0` là lại gần nhau. Tần số và chu kỳ khung thay đổi đúng như khi chuyển động thật (chu kỳ 510 · 1500 / (1500 + v) ms).
-- Mặc định `T.speeds = [1 2 -2]` m/s, REP2 ở `T.speed_rep2 = 0.0145`, FEC ở `T.speed_fec = 0.023` (thang 22/12): 6 lượt `g`, tên lượt có đuôi `_vp1`, `_vp2`, `_vm2`. `T.speeds = []` để bỏ phần này; muốn chỉ đo tốc độ thì đặt `T.rep2_amps = []` và `T.fec_amps = []`.
+- Mặc định `T.speeds = [1 2 -2]` m/s, REP2 ở `T.speed_rep2 = 0.0145`, FEC ở `T.speed_fec = 0.023` (thang 22/12): 6 lượt `g`, tên lượt có đuôi `_vp1`, `_vp2`, `_vm2`. `T.speeds = []` để bỏ phần này; muốn chỉ đo tốc độ thì đặt `T.rep2_amps = []`, `T.fec_amps = []`, `T.move_be = {}` và `T.rec_move = false`.
 - PL ở hai biên độ này gần như bằng 0 là bình thường: tín hiệu quá yếu cho PL, kể cả khi đứng yên.
 - Cột `lech Hz` là lệch tần RX2 đo được, phải gần 22·v cộng với lệch đồng hồ sẵn có (vài Hz). Nếu cột này gần 0 ở mọi tốc độ thì tín hiệu phát chưa được co giãn.
 - Đây chỉ là phần lệch tần và co giãn thời gian của chuyển động. Kênh đa đường trong bể vẫn đứng yên, nên kết quả không thay cho phép đo với đầu dò chuyển động thật. Phần dưới đây làm việc đó.
 
-### Di chuyển đầu thu thật (chạy sau phần tốc độ, trước file thô)
+### Di chuyển đầu thu thật (chạy sau phần tốc độ)
 
-Khi đầu dò chuyển động, các tia quay lệch nhau và kênh ước lượng ở đầu khung chỉ đúng được vài ký hiệu. Phần này xem bước bám kênh của app 4.4 cứu được bao nhiêu khung.
+Khi đầu dò chuyển động, các tia quay lệch nhau và kênh ước lượng ở đầu khung chỉ đúng được vài ký hiệu. Phần này xem bước bám kênh của app 4.4 cứu được bao nhiêu khung. **Mức phát thấp là có chủ ý**: ở bể, tín hiệu mạnh thì các bước cũ đã đúng khoảng 99 %, không thấy được khác biệt.
 
-- Hai lượt `g`, mỗi lượt `T.move_frames = 100` khung: FEC ở `T.move_fec = 0.1`, rồi REP2 ở `T.move_rep2 = 0.05` (thang 22/12, tức SNR 19 và 13 dB). Tên lượt có đuôi `_dichuyen`. Đặt `[]` để bỏ một loại.
-- Trước mỗi lượt script in hướng dẫn và **chờ Enter**. Cầm **dây** đầu thu, đưa qua lại chậm khoảng 5–10 cm mỗi giây, biên độ 10–20 cm, liên tục cho tới khi script in `XONG luot di chuyen`. Không để đầu dò chạm thành bể.
+Chuẩn bị: máy đếm nhịp 60 nhịp/phút (ứng dụng điện thoại), thước hoặc vạch dấu 20 cm (xô: 10 cm), que khuấy nếu đo trong xô, cáp JTAG cho file thô.
+
+| `T.place` | Các lượt `g` (A thang 22/12, `T.move_frames = 100` khung mỗi lượt) | File thô (FEC, A 0,2) |
+|---|---|---|
+| `'be'` (mặc định), danh sách `T.move_be` | FEC 0,022: đứng yên, 5, 10, 20 cm/s; REP2 0,014: 10 cm/s | 10 và 20 cm/s |
+| `'xo'`, danh sách `T.move_xo` | FEC 0,07: đứng yên, 10 cm/s; FEC 0,1: khuấy nước | 10 cm/s và khuấy |
+
+- Trước mỗi lượt script in hướng dẫn và **chờ Enter**. Sau Enter có 3 giây im lặng rồi mới tới khung đầu.
+  - *Đứng yên*: giữ hai đầu dò đứng yên, không chạm vào dây.
+  - *Đưa tay*: đưa đầu **thu** ra xa rồi lại gần đầu phát, quãng 20 cm (xô 10 cm), theo máy đếm nhịp. Ở bể, mỗi chiều 4 nhịp là 5 cm/s, 2 nhịp là 10 cm/s, 1 nhịp là 20 cm/s; ở xô, 1 nhịp là 10 cm/s. Bấm Enter rồi đưa ngay, đều tay tới khi script in `XONG`. Không chạm thành.
+  - *Khuấy*: khuấy nước đều bằng que tới khi in `XONG`, không chạm đầu dò.
+- Tên lượt có đuôi `_yen`, `_di5`, `_di10`, `_di20`, `_khuay`.
 - Bảng riêng: `RX2 buoc cu` là khung đúng ở `how` 0–5 (bằng app 4.3), `co bam kenh` là tổng khi thêm các khung chỉ đúng nhờ bám kênh (`how` từ 6).
-- **Không có tiêu chí đạt/không đạt** cho phần này, vì tốc độ tay mỗi lần một khác. Ghi lại cách đưa (nhanh hay chậm, xa hay gần thành bể) khi báo cáo.
-- `ms max` ở đây có thể tới khoảng 100 ms, vì gần như khung nào cũng phải chạy thêm bước bám kênh.
+- Cột `CFO sd` (độ lệch chuẩn của `cfo_hz` ở các khung RX2 đúng) kiểm tốc độ tay: 5 / 10 / 20 cm/s cho khoảng 1,1 / 2,2 / 4,5 Hz. Nhiễu đã cho sẵn khoảng 0,7 Hz ở FEC A 0,022 và 1,2 Hz ở REP2 A 0,014 (đo trên bộ giả lập), nên phải so với lượt đứng yên; ở 5 cm/s chênh lệch này nhỏ, chỉ đọc được gần đúng.
+- **Không có tiêu chí đạt/không đạt** cho phần này, vì tốc độ tay mỗi lần một khác. Script vẫn cảnh báo nếu bỏ gói (`tran`), I2S drops hoặc `ms max` từ 300 ms.
+- `T.rec_move = true` (mặc định): sau các lượt trên, ghi 2 file thô 32,8 s khi đang đưa tay hoặc khuấy, tên file có `tho_di10`, `tho_di20`, `tho_khuay`. Tiếp tục đưa tay cả lúc máy đang tải file qua JTAG, tới khi in `XONG`. Script giải thử ngay và in số khung tìm được, số đúng ở các bước cũ và số đúng khi có bám kênh. Không có cáp JTAG hoặc XSCT lỗi thì chỉ cảnh báo rồi chạy tiếp.
+- `T.only_move = true`: bỏ bảng biên độ và phần tốc độ, chỉ đo lại phần này (vẫn tự chỉnh mức), khoảng 10 phút.
+
+**Đo trong xô** (`T.place = 'xo'`): chỉ chạy phần di chuyển. Trong xô tín hiệu mạnh hơn bể khoảng 25 dB, nên script đo mức ở biên độ phát 0,003; `att` khoảng −25 dB là đúng và không bị cảnh báo. Đừng tăng `T.level_amp`: đo ở mức cao thì SNR bị vang của xô chặn trên và tự chỉnh mức sẽ sai.
+
+Dự kiến (mô phỏng, % khung đúng):
+
+| Lượt | Các bước cũ (%) | Có bám kênh (%) |
+|---|---|---|
+| Bể, FEC 0,022, đứng yên | 88–100 | 90–100 |
+| Bể, FEC 0,022, 5 / 10 / 20 cm/s | 64 / 51 / 45 | 90 / 89 / 86 |
+| Bể, REP2 0,014, 10 cm/s | 64 | 91 |
+| Xô, FEC 0,07, đứng yên | 100 | 100 |
+| Xô, FEC 0,07, 10 cm/s | 0–50 | 92–99 |
+| Xô, FEC 0,1, khuấy (bọt khí làm yếu tới 14 dB) | 10–100 | 70–100 |
 
 ### Cách đếm khung (`matlab/rx2_slot_count.m`)
 
@@ -105,7 +130,7 @@ Khi đầu dò chuyển động, các tia quay lệch nhau và kênh ước lư�
 
 Trong `matlab/data/rx2_<yyyymmdd>/`:
 - `<lượt>.csv` (khung PL), **`<lượt>_x.csv`** (khung RX2, đủ cột dòng `X`), `<lượt>.log`, `runs.csv` (số khung là của PL; cột note có `[soft … clamp … rx2 … comb …]`);
-- `RX2_results_<thời gian>.txt` và `.csv` (`amp` là A thang 22/12, `amp_tx` biên độ phát thật, `snr_set` SNR đặt; `speed_mps` = 0 ở bảng biên độ, NaN ở phần di chuyển; `rx_old` / `rx_track` là số khung RX2 đúng ở các bước cũ / nhờ bám kênh).
+- `RX2_results_<thời gian>.txt` và `.csv` (`amp` là A thang 22/12, `amp_tx` biên độ phát thật, `snr_set` SNR đặt; `speed_mps` = 0 ở bảng biên độ, NaN ở phần di chuyển; `rx_old` / `rx_track` là số khung RX2 đúng ở các bước cũ / nhờ bám kênh; `move_cms` là tốc độ đưa tay, 0 khi đứng yên hoặc khuấy, NaN ở các phần khác; `cfo_sd` là độ lệch chuẩn của `cfo_hz`).
 
 ## 4. Văn bản ở tín hiệu yếu (≈ 10 phút)
 
@@ -156,7 +181,15 @@ App 4.3 ở ba mức REP2 yếu nhất, không tone: 99 / 86 / 47; ở FEC A 0,0
 
 Phần tốc độ: RX2 100 % ở cả ba tốc độ, cả hai loại (100 khung mỗi ô).
 
-Phần di chuyển trên bộ giả lập (tia thứ hai 0,7, trễ 1,5 ms, quay 2 Hz; 100 khung): FEC A 0,1 các bước cũ 0 %, có bám kênh 100 %; REP2 A 0,05 các bước cũ đã đủ 100 %; PL 0 % ở cả hai. Đây là kênh giả định, không phải dự báo cho bể.
+Phần di chuyển trên bộ giả lập (100 khung mỗi lượt; lượt đưa tay và khuấy thêm tia thứ hai 0,7, trễ 1,5 ms, quay 2 Hz, giống nhau ở mọi tốc độ). Đây là kênh giả định để thử script, không phải dự báo; dự báo xem bảng ở mục 3.
+
+| `T.place` | Lượt | Các bước cũ (%) | Có bám kênh (%) |
+|---|---|---|---|
+| `'be'` | FEC 0,022 đứng yên | 100 | 100 |
+| `'be'` | FEC 0,022 đưa tay (cả ba tốc độ) | 0 | 100 |
+| `'be'` | REP2 0,014 đưa tay | 0 | 95 |
+| `'xo'` | FEC 0,07 đứng yên | 100 | 100 |
+| `'xo'` | FEC 0,07 đưa tay; FEC 0,1 khuấy | 0 | 100 |
 
 Cách đọc khi kết quả lệch:
 - **PL thấp ở cả biên độ lớn, cột `batnham` khác 0** ở nhiều lượt: tone 30 kHz đang bật. PL chịu ảnh hưởng, RX2 thì không. Độ lợi tính được khi đó cao hơn thật, vì A₉₀ của PL bị tone đẩy lên; ghi rõ khi báo cáo.

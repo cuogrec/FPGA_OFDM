@@ -34,18 +34,8 @@ Vì giải thử nhiều lần hơn, phép kiểm sau CRC (`rx2_header_ok`, dùn
    - Build vào `C:\vitis_ws5`, chép ELF ra `build_soft/ofdm33_app_rev44.elf`, giữ các bản cũ.
 3. `matlab/rx2_offline.m`: `nstep` mặc định 7, cho phép 1..7; dòng trợ giúp `how` thêm `6 bám kênh, lượt đầu; 7-14 bám kênh, vòng lặp`.
 4. `matlab/test_rx2_host.m`: bài `text_rep2_x3.bin` đổi thành comb 0 đúng 1/15, comb 1 đủ seq 0–4 (bản 4 đúng 6 khung vì có một khung không cần gộp).
-5. `matlab/test_rx2.m`, thêm phần **di chuyển đầu thu thật**, chạy sau phần tốc độ, trước phần ghi file thô cũ (`T.rec`):
-   - `T.place = 'be'` (mặc định) hoặc `'xo'`, chọn danh sách lượt `T.move`, mỗi dòng {loại, A thang 22/12, tốc độ cm/s, ghi chú}. `T.move = {}` để bỏ, `T.move_frames = 100`.
-     - `'be'`: FEC 0,022 đứng yên; FEC 0,022 ở 5, 10, 20 cm/s; REP2 0,014 ở 10 cm/s. Quãng tay `T.move_cm = 20`.
-     - `'xo'`: FEC 0,07 đứng yên; FEC 0,07 ở 10 cm/s; FEC 0,022 khuấy nước. Quãng tay 10 cm. Với `'xo'` tự đặt `T.rep2_amps`, `T.fec_amps`, `T.speeds` = `[]`, và `T.level_amp = 0.01` (trong xô tín hiệu mạnh hơn bể khoảng 20 dB; đo mức ở 0,06 thì SNR bị vang của xô chặn trên, tự chỉnh mức sẽ sai).
-     - `T.only_move = false`; `true` thì cũng bỏ bảng biên độ và phần tốc độ, để đo lại riêng phần này.
-   - Mức phát thấp là có chủ ý (SNR khoảng 6 và 2 dB): ở bể, tín hiệu mạnh thì các bước cũ đã đúng 99 %, không thấy được khác biệt.
-   - Trước mỗi lượt in hướng dẫn rồi chờ Enter. Lượt có tốc độ v: "đưa đầu thu ra xa rồi lại gần đầu phát, quãng <T.move_cm> cm, mỗi chiều <T.move_cm / v> nhịp của máy đếm nhịp 60/phút; đưa đều tay TRƯỚC khi bấm Enter, dừng khi script báo xong". Tên lượt có đuôi `_yen`, `_di5`, `_di10`, `_di20`, `_khuay`.
-   - Đếm từ các dòng `X` có `ok = 1`: `how` 0–5 là "các bước cũ" (bằng app 4.3), mọi `how` là "có bám kênh". Bảng riêng: loại, A, A phát, cm/s, phát, PL đúng, RX2 các bước cũ, RX2 có bám kênh, SNR trung vị, độ lệch chuẩn của `cfo_hz` ở các khung đúng (kiểm tốc độ tay: 10 cm/s cho khoảng ±2,2 Hz), ms max, tràn. Không đặt tiêu chí đạt/không đạt.
-   - `T.rec_move = true`: sau các lượt trên, ghi 2 file thô 32,8 s (lệnh `D` + XSCT, 64 gói, cách làm như `T.rec`), FEC ở `T.rec_move_amp = 0.2`: `'be'` ở 10 và 20 cm/s, `'xo'` ở 10 cm/s và khuấy nước. Cũng chờ Enter trước mỗi file. Giải thử bằng `rx2_offline` và in số khung, số đúng theo `how` ≤ 5 và mọi `how`. XSCT lỗi thì cảnh báo rồi chạy tiếp.
-   - Chạy khô: không chờ Enter, không ghi file thô; lượt có chuyển động thêm ba tham số cuối `0.7 2 12` cho `app_sim -run`.
-   - CSV kết quả thêm ba cột cuối `move_cms` (NaN nếu không phải phần này), `rx_old`, `rx_track` cho mọi lượt.
-6. Sửa các chỗ ghi "4.3" cho đúng (`test_rx2.m`, `test_rx2_tools.m`, `test_app_sim.m`, `docs/TEST_RX2.md`). `TEST_RX2.md`: thêm phần di chuyển đầu thu, thời gian `test_rx2` khoảng 32 phút ở bể (22 phút phần cũ, 10 phút phần di chuyển và file thô), khoảng 8 phút với `T.place = 'xo'`; cột `ms max` có thể tới 100–200 ms ở mức yếu. Thêm vài dòng vào `sw/README_SW.md` và mục 14 của `docs/NHAT_KY_PHAT_TRIEN.md`.
+5. `matlab/test_rx2.m`, thêm phần **di chuyển đầu thu thật** sau phần tốc độ: FEC ở `T.move_fec = 0.1`, REP2 ở `T.move_rep2 = 0.05`, 100 khung mỗi lượt, chờ Enter trước mỗi lượt; đếm từ dòng `X` (`how` 0–5 là các bước cũ, từ 6 là nhờ bám kênh); CSV thêm `rx_old`, `rx_track`. *Đã làm ở commit app rev 4.4. Hai mức phát này quá cao cho bể, phần này được thay theo `docs/CLAUDE_TASK_RX2E.md`.*
+6. Sửa các chỗ ghi "4.3" cho đúng (`test_rx2.m`, `test_rx2_tools.m`, `test_app_sim.m`, `docs/TEST_RX2.md`). `TEST_RX2.md`: thêm phần di chuyển đầu thu, thời gian `test_rx2` khoảng 25 phút, cột `ms max` có thể tới 100–200 ms ở mức yếu. Thêm vài dòng vào `sw/README_SW.md` và mục 14 của `docs/NHAT_KY_PHAT_TRIEN.md`.
 
 ## 3. Đạt khi
 
@@ -64,14 +54,6 @@ Vì giải thử nhiều lần hơn, phép kiểm sau CRC (`rx2_header_ok`, dùn
 | RX2 app 4.3 | 100 | 100 | 100 | 100 | 100 | 100 | 83 |
 | RX2 app 4.4 | 100 | 100 | 100 | 100 | 100 | 100 | 93 |
 
-  Phần tốc độ: RX2 100 % như cũ. Phần di chuyển (chạy khô, 100 khung mỗi lượt, các bước cũ / có bám kênh):
-
-| `T.place` | Lượt | Các bước cũ | Có bám kênh |
-|---|---|---|---|
-| be | FEC 0,022 đứng yên | 100 | 100 |
-| be | FEC 0,022 có chuyển động | 0 | ≥ 95 |
-| be | REP2 0,014 có chuyển động | ≤ 5 | ≥ 90 |
-| xo | FEC 0,07 đứng yên | 100 | 100 |
-| xo | FEC 0,07 di chuyển; FEC 0,022 khuấy (cùng tham số `0.7 2 12`) | 0 | ≥ 95 |
+  Phần tốc độ: RX2 100 % như cũ. Phần di chuyển (chạy khô): FEC A 0,1 các bước cũ 0/100, có bám kênh 100/100; REP2 A 0,05 các bước cũ đã đủ 100/100.
 
 Commit `app rev 4.4: RX2 channel tracking (moving transducer), test_rx2 moving part`, push `origin/soft`, dừng lại và báo cáo (md5 ELF, kết quả các bài thử, bảng chạy khô).
