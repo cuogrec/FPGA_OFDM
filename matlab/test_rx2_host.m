@@ -57,8 +57,8 @@ if isempty(a) || isempty(b)
 else
     A = res{a};  C = res{b};  sq = [];
     if ~isempty(C), sq = C(C(:, 8) == 1, 9).'; end
-    T(end + 1) = add('text_rep2_x3.bin: comb 0 dung 0/15, comb 1 dung 5 khung (seq 0-4)', ...
-        size(A, 1) == 15 && sum_ok(A) == 0 && isequal(sort(sq), 0:4), sprintf('comb 0: %d/%d; comb 1: seq %s', sum_ok(A), size(A, 1), mat2str(sq)));
+    T(end + 1) = add('text_rep2_x3.bin: comb 0 dung 1/15, comb 1 du seq 0-4', ...          % ban 4: 1 khung khong can gop
+        size(A, 1) == 15 && sum_ok(A) == 1 && isequal(unique(sq), 0:4), sprintf('comb 0: %d/%d; comb 1: seq %s', sum_ok(A), size(A, 1), mat2str(sq)));
 end
 
 fprintf('\n================ test_rx2_host: PASS/FAIL ================\n');

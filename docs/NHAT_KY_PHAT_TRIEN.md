@@ -282,3 +282,12 @@ Phần này ghi tiếp cho nhánh `soft`; bản nộp là tag `datn-2026-12` (bi
 - `test_rx2.m`: `A` là thang 22/12 (SNR = 7 + 20·log10(A/0,025) dB). Script đo mức trước rồi bù vào biên độ phát, nên cùng một `A` là cùng một SNR ở mọi buổi đo. Chạy khô với đường truyền yếu đi 7,5 dB: đo được `att` +7,5 dB, bảng chênh nhiều nhất 4 điểm % so với khi không yếu.
 - `run_tx.m` phát cả hai ngõ ra (`S.out_ch = 0`) như các script đo; một ngõ ra yếu hơn khoảng 6 dB ở cùng `S.amp`.
 - Còn lại: đo lại ở bể theo `docs/TEST_RX2.md` để có độ lợi thật; app 4.3 chưa chạy trên board. Chưa tìm ra nguồn tone 30 kHz và nguyên nhân tín hiệu yếu đi.
+
+### 14. RX2 bám kênh khi đầu dò chuyển động (app rev 4.4, 28/12/2026)
+- Lý do: khi đầu dò chuyển động, các tia quay lệch nhau và kênh ước lượng ở LTF chỉ đúng được vài ký hiệu. Lượt di chuyển trong xô 12/11: PL và RX2 bản 1–3 đều hỏng cả 7 khung.
+- Khối RX2 bản 4 thêm bước (C), chỉ chạy khi mọi bước cũ đều sai CRC: bám kênh theo từng ký hiệu bằng tối đa 24 tap, lặp tối đa 8 vòng với bộ giải max-log-MAP. Phép kiểm sau CRC cũng chặt hơn vì giải thử nhiều lần hơn. Chi tiết: `docs/rx2/SIM_RX2.md`.
+- Khung ghi thật: lượt di chuyển xô 12/11 từ 0/7 lên 7/7. 212/212 khung được tìm như cũ, chỉ 10 dòng kết quả đổi và không khung nào đang đúng thành sai; `nstep 6` cho lại đúng từng dòng của bản 3.
+- Nguyên app trên bộ giả lập: 23/23 bài. App 4.3 với cùng bộ bài: 22/23, trượt đúng `track`.
+- Chạy khô `test_rx2.m` (200 khung mỗi ô, **không phải số đo**), RX2 app 4.3 → 4.4: REP2 A 0,011 86 → 95 %, A 0,01 47 → 70 %; FEC A 0,016 83 → 93 %. Các mức mạnh hơn vẫn 99–100 %; PL không đổi.
+- `test_rx2.m` có thêm phần di chuyển đầu thu thật (hai lượt, đưa bằng tay), tách khung đúng nhờ các bước cũ và nhờ bám kênh. `sw/tools/rx2_mc.c`: mô phỏng Monte Carlo của RX2.
+- Còn lại: app 4.3 và 4.4 chưa chạy trên board. Phải đo thời gian thật của bước bám kênh trên A53 và số khung cứu được khi đưa đầu thu ở bể.

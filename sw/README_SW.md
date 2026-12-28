@@ -125,7 +125,7 @@ Thêm **bộ thu thứ hai (RX2)** chạy trên A53 (`docs/CLAUDE_TASK_RX2.md`).
 - **Mặc định mới**: `gain_shift 7`, `rmin 10500` (số đo 22/12: gain 7 lợi khoảng 7 dB so với gain 4). AGC được dùng tới gain 7 và tự về 7 sau 60 s không có khung.
 - **Lệnh `n`** đo 4 gói và lấy trung vị, nên một tiếng gõ ngắn không còn kéo `rmin` lên; in thêm `# noise per packet: …`, và `# noise is not steady` khi các gói lệch nhau nhiều.
 - Các bộ giải mã luôn được dịch `-O2`, kể cả trong bản build `-O0`; không còn cờ biên dịch nào phải đặt.
-- **Kiểm thử không cần board**: `matlab/test_app_sim.m` chạy nguyên app trên bộ giả lập `sw/tools/app_sim` (19 bài; rev 4.2: 21, rev 4.3: 22); `matlab/test_rx2_host.m` so RX2 với `docs/rx2/expected.txt` trên các dump đã ghi; `matlab/test_rx2_tools.m` kiểm phần đọc log. `matlab/rx2_offline.m` giải lại một file thô trên PC. In UART của một lượt như ở bể: `app_sim -run akr6000~eg test rep2 0.0125 150` (cách dùng ghi ở đầu `app_sim.c`).
+- **Kiểm thử không cần board**: `matlab/test_app_sim.m` chạy nguyên app trên bộ giả lập `sw/tools/app_sim` (19 bài; rev 4.2: 21, rev 4.3: 22, rev 4.4: 23); `matlab/test_rx2_host.m` so RX2 với `docs/rx2/expected.txt` trên các dump đã ghi; `matlab/test_rx2_tools.m` kiểm phần đọc log. `matlab/rx2_offline.m` giải lại một file thô trên PC. In UART của một lượt như ở bể: `app_sim -run akr6000~eg test rep2 0.0125 150` (cách dùng ghi ở đầu `app_sim.c`).
 
 ## rev 4.2 (23/12/2026, nhánh `soft`)
 Chỉ thay khối RX2 (`docs/CLAUDE_TASK_RX2B.md`); lệnh, dòng in và đường PL y hệt rev 4.1, nên chỉ phân biệt được bằng dòng chào.
@@ -139,3 +139,11 @@ Chỉ thay khối RX2 (`docs/CLAUDE_TASK_RX2C.md`); lệnh, dòng in và đườ
 - Ngưỡng bộ lọc phối hợp 0,09 → 0,11. `t_ms` của khung RX2 trễ hơn 1,5 ms (12 mẫu).
 - Đường PL **không** được lọc: tone 30 kHz vẫn làm PL mất khung và bắt nhầm.
 - **Kiểm thử**: thêm bài `tone30` trong `app_sim` (app 4.2 trượt); `app_sim -run … <seed> <v> <tone>` nhận thêm biên độ tone (LSB ở gain 7). `test_rx2.m` tự chỉnh mức phát theo SNR đo được.
+
+## rev 4.4 (28/12/2026, nhánh `soft`)
+Thay khối RX2 (bản 4) và số bước giải trong `rxq_step()` (`docs/CLAUDE_TASK_RX2D.md`); lệnh, dòng in và đường PL y hệt rev 4.1–4.3, nên chỉ phân biệt được bằng dòng chào.
+- **Bám kênh khi đầu dò chuyển động**: chỉ chạy khi mọi bước cũ đều sai CRC. Kênh được bám theo từng ký hiệu (tối đa 24 tap, bộ lọc Kalman), lặp tối đa 8 vòng với bộ giải max-log-MAP. Cột `how` của dòng `X`: 6 là lượt đầu, 7–14 là các vòng. Cách làm và số liệu mô phỏng: mục cuối của `docs/rx2/SIM_RX2.md`.
+- **Kiểm sau CRC chặt hơn**, cho mọi bước của RX2: khung test phải đúng dãy byte biết trước; khung văn bản phải là UTF-8 không có ký tự điều khiển, phần đệm bằng 0. Văn bản có ký tự điều khiển khác tab / xuống dòng sẽ bị RX2 loại (đường PL không kiểm).
+- **Thời gian và bộ nhớ**: một lần `rx2_next` có thể tới khoảng 150 ms (ước lượng, chưa đo trên board). `.text` 157 720 → 168 776 byte, `.bss` 2,32 → 2,73 MB; stack vẫn 8 KB (`_STACK_SIZE = 0x2000`).
+- **Kiểm thử**: thêm bài `track` trong `app_sim` (app 4.3 trượt: 5/36 khung); `app_sim -run … <tone> <a2> <dop> <d2>` nhận thêm tia thứ hai. `test_rx2.m` có thêm phần di chuyển đầu thu thật. `rx2_offline` và `rx2_host` mặc định 7 bước; `nstep 6` cho kết quả của app 4.3.
+- **Công cụ mới** `sw/tools/rx2_mc.c`: mô phỏng Monte Carlo của RX2 trên PC (cách dịch và cách dùng ở đầu file). Trên Windows, nếu CPU có AVX-512 thì MinGW báo lỗi `invalid register for .seh_savexmm`: thêm `-mno-avx512f` sau `-march=native`.

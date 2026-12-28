@@ -197,6 +197,16 @@ static void t_moving(void)
     check(num("rx2:", "rx2: ") == 36, "RX2 found %g of 36", num("rx2:", "rx2: "));
     check(num("rx2:", "frames, ") >= 32, "RX2 OK %g of 36 (step A alone: 3)", num("rx2:", "frames, "));
 }
+/* second path 0.7, 1.5 ms later, turning at 2 Hz, 12 dB: only the channel tracking of RX2 (app 4.4) follows it */
+static void t_track(void)
+{
+    double e = tx_text(3, 1, 6, 6, 150, snr2rms(12)); sim_a2 = 0.7; sim_dop = 2; sim_d2 = 12;
+    key_at(1000, "g"); key_at(1000 * e + 1500, "x"); run_app();
+    check(num("rx2:", "rx2: ") == 36, "RX2 found %g of 36", num("rx2:", "rx2: "));
+    check(num("rx2:", "frames, ") >= 34, "RX2 OK %g of 36 (app 4.3: 5)", num("rx2:", "frames, "));
+    check(count(">>> message complete") == 1 && msg_right(6) == 1, "message complete %d, text right %d", count(">>> message complete"), msg_right(6));
+    check(raw_lost == 0 && bits_lost == 0 && !(num("rx2:", "overrun ") > 0), "FIFO overflow: raw %d, bits %d, overruns %g", raw_lost, bits_lost, num("rx2:", "overrun "));
+}
 /* 2 m/s towards / away from the receiver (CFO +-44 Hz), 6 dB: RX2 must find and decode the frames like standing still */
 static void fast(double v)
 {
@@ -242,6 +252,7 @@ static const tst tests[] = {
     { "type",    "board set to FEC, REP2 received", t_type },
     { "twice",   "'g' started twice", t_twice },
     { "moving",  "second path 0.8 turning at 2 Hz", t_moving },
+    { "track",   "second path 0.7, 1.5 ms later, turning at 2 Hz", t_track },
     { "fast",    "2 m/s towards the receiver", t_fast },
     { "away",    "2 m/s away", t_away },
     { "tone30",  "text REP2, 3 dB, strong 30 kHz tone beside the band", t_tone30 },

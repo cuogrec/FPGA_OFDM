@@ -68,7 +68,7 @@ Bản thử app 4.1 (`app41_proto.diff`), văn bản phát 3 lần, 8 lượt m�
 ## Giới hạn
 - Nhiễu mô phỏng là Gauss. Nhiễu bể ngày 22/12 có đợt mạnh hơn vài dB và chưa có bản ghi thô ở gain 7, nên số ở bể có thể kém hơn mô phỏng.
 - RX2 chỉ nhận khung không lặp LTF (`ltf 0`) và khung có mã (FEC, REP2).
-- Lượt di chuyển trong xô 12/11 (7 khung): cả PL và RX2 đều hỏng, kênh đổi quá nhanh trong một khung.
+- Lượt di chuyển trong xô 12/11 (7 khung): PL và RX2 bản 1–3 đều hỏng, kênh đổi quá nhanh trong một khung. Bản 4 giải đúng cả 7 (mục cuối).
 
 ## Khối bản 3 (24/12/2026, app 4.3)
 
@@ -94,3 +94,54 @@ Tỉ lệ giải đúng không đổi (chênh không quá 3 điểm %).
 **Khung nhầm ở ngưỡng 0,11:** 0 trong 1800 s nhiễu Gauss (giá trị lớn nhất 0,097), 0 trong 960 s nhiễu có tone trong băng 0…+20 dB, 0 trong 360 s tone 30 kHz, 1 trong 720 s xung chu kỳ 8 ms, 0 trong file im lặng 24/12.
 
 **Dữ liệu ghi thật:** 212/212 khung của `expected.txt` giữ nguyên vị trí và kết quả giải.
+
+## Khối bản 4 (28/12/2026, app 4.4): bám kênh khi đầu dò chuyển động
+
+Bước (C) chỉ chạy khi mọi bước cũ đều sai CRC, nên khung bản 3 giải đúng thì bản 4 cho kết quả y hệt. Ý tưởng bám kênh theo quyết định với ít tap không phải của dự án này, nguồn sẽ bổ sung sau; phần lặp với bộ giải mã là thêm mới.
+
+**Cách làm**
+1. Ước lượng MMSE đầu tiên từ preamble + LTF trên 57 tap (trễ −1…6 ms, bước 1/8 ms). Giữ các tap cách tap mạnh (trong 15 dB của tap lớn nhất) không quá 4 mẫu, tối đa 24 tap.
+2. Lượt đầu, bộ lọc Kalman, mỗi tap là một bước ngẫu nhiên (đổi 20 % công suất trung bình mỗi ký hiệu): dự đoán kênh của ký hiệu s, sửa pha chung bằng 8 pilot, quyết định mềm, rồi dùng chính ký hiệu đó cập nhật tap.
+3. Tối đa 8 vòng: giải max-log-MAP → độ tin cậy từng bit kênh → ký hiệu mềm → bám tap xuôi và ngược khung → kênh của ký hiệu s lấy từ mọi ký hiệu khác → LLR → giải lại. Dừng khi CRC đúng, hoặc khi hai vòng liền ra cùng dãy bit.
+
+`how` = 6 ở lượt đầu, 7…14 ở các vòng.
+
+**Khung ghi thật** (FEC, 7 khung mỗi lượt đo; các cột có SNR là cộng thêm nhiễu Gauss, 100 lần mỗi khung). % khung đúng, bản 3 → bản 4:
+
+| Lượt đo | không thêm nhiễu | 16 dB | 12 dB | 8 dB | 6 dB | 4 dB |
+|---|---|---|---|---|---|---|
+| xô 12/11, di chuyển đầu thu | 0 → 100 | 0 → 93 | 0 → 75 | 0 → 20 | – | – |
+| xô 12/11, khuấy nước | 100 → 100 | – | – | 91 → 100 | 41 → 92 | 1 → 29 |
+| bể 30/11, di chuyển, lượt 1 | 100 → 100 | – | – | 97 → 100 | 86 → 91 | 44 → 74 |
+| bể 30/11, di chuyển, lượt 2 | 100 → 100 | – | – | – | – | 90 → 98 |
+| bể 30/11, nước yên | 100 → 100 | – | – | – | – | 99 → 100 |
+
+**Mô phỏng** (1000 khung mỗi ô, cắt đỉnh 7 dB, mỗi tia một độ trễ và một Doppler ngẫu nhiên). % khung đúng, bản 3 → bản 4, đầu dò chuyển động 10 cm/s:
+
+| Kênh | FEC | REP2 |
+|---|---|---|
+| kiểu xô (nhiều tia, tới 3,2 ms) | 8 dB 17 → 87; 10 dB 28 → 95; 15 dB 47 → 98; 20 dB 55 → 99 | 4 dB 53 → 96; 8 dB 86 → 99 |
+| kiểu hồ (tia trễ 3–8 ms) | 6 dB 21 → 77; 8 dB 38 → 92; 12 dB 63 → 99; 20 dB 74 → 100 | 2 dB 47 → 86; 4 dB 80 → 97; 8 dB 97 → 100 |
+| kiểu bể (tia phụ dưới 0,5 ms) | 4 dB 15 → 56; 6 dB 52 → 89; 8 dB 83 → 98; 12 dB 97 → 100 | 0 dB 19 → 58; 2 dB 67 → 92; 4 dB 91 → 99 |
+
+Theo tốc độ (FEC):
+
+| | 5 cm/s | 10 cm/s | 20 cm/s | 30 cm/s | 50 cm/s | 1 m/s |
+|---|---|---|---|---|---|---|
+| kiểu xô, 20 dB | 76 → 100 | 55 → 99 | 45 → 97 | 46 → 89 | 39 → 50 | – |
+| kiểu hồ, 15 dB | 82 → 100 | – | 71 → 100 | 75 → 98 | 77 → 87 | 58 → 63 |
+| kiểu bể, 12 dB | – | 97 → 100 | 97 → 100 | 96 → 100 | 95 → 97 | 60 → 61 |
+
+Từ khoảng 0,5 m/s trở lên lợi còn ít, vì các tia lệch Doppler nhau quá nhiều trong một ký hiệu. Đây là lệch Doppler **giữa các tia**; phần lệch chung (cả hệ đi thẳng tới ±2,2 m/s) đã được bù từ bản 2.
+
+**Đứng yên, SNR thấp:** thêm vài điểm %: FEC xô 6 dB 74 → 78, hồ 5 dB 74 → 76, bể 3 dB 40 → 47; REP2 xô 2 dB 81 → 85, hồ 1 dB 82 → 85, bể −1 dB 37 → 45.
+
+**Dữ liệu ghi thật, không thêm nhiễu:** 212/212 khung được tìm như cũ; xô 56 → 63 trên 63, bể 42/42, hồ 5/8, gui 69/69. Khung hồ 06/12 hỏng vì thiếu SNR (3–6 dB) nên không cứu thêm được. `nstep 6` cho lại đúng từng dòng của bản 3. File thô 24/12: im lặng 0 khung; REP2 A 0,0125 và FEC A 0,018 vẫn 0 khung đúng, vì SNR −7 và −3 dB.
+
+**Nguyên app trên bo giả lập:** 23/23 bài. App 4.3 với cùng bộ bài: 22/23, trượt đúng `track` (tia thứ hai 0,7, trễ 1,5 ms, quay 2 Hz, 12 dB: 5/36 khung, app 4.4: 36/36).
+
+**Khung nhận nhầm.** Bước mới giải thử thêm tối đa 9 lần cho mỗi khung hỏng, mà CRC chỉ có 16 bit. Với phép kiểm phần đầu khung cũ: 27 000 khung hỏng có 1 khung nhầm ở các bước cũ và 3 ở bước mới (3 byte đầu của khung giải sai thường vẫn đúng). Vì vậy `rx2_header_ok` kiểm cả nội dung: khung thử phải đúng dãy 29k + 7; khung văn bản phải là UTF-8 không có ký tự điều khiển, phần đệm sau `len` bằng 0. Mọi khung đúng đều qua; trong các lần giải sai mà phần đầu đúng, chỉ 2–5 % (văn bản) và 0 % (khung thử) lọt qua phép kiểm này. Kết quả: 0 khung nhầm trong 100 000 khung văn bản mô phỏng ở vùng khó, 65 000 khung trong đó bị các bước cũ giải hỏng.
+
+**Thời gian trên A53 (ước lượng, chưa đo):** 6 bước cũ của một khung hỏng mất 2,3 ms trên PC và 12–15 ms trên bo ngày 24/12. Bước mới với 24 tap, đủ 8 vòng mất 14 ms trên PC (`gcc -O2`), suy ra khoảng 70–100 ms trên bo; khung cứu được thường xong trong 3 vòng đầu, tức 15–40 ms. Bộ nhớ: `.bss` thêm 0,4 MB, stack sâu nhất khoảng 3,8 KB (trên 8 KB).
+
+**Chạy lại các bảng trên:** `sw/tools/rx2_mc.c` (dịch như `rx2_host.c`, cách dùng ở đầu file), ví dụ `rx2_mc sim ho 0.1 12 1000 101 1` cho 62,6 → 98,9 %.

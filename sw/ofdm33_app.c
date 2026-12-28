@@ -21,6 +21,16 @@
  *    + / -  gain_shift up / down      t  threshold   o  timing offset
  *    b  bb_shift                      c  ADC channel L/R     r  rmin
  *
+ *  Rev 4.4 (28/12/2026), runs on bitstream rev 4 and rev 5 (docs/CLAUDE_TASK_RX2D.md):
+ *    * RX2 step (C), only for a frame that every earlier step failed to decode: the channel is tracked from symbol
+ *      to symbol (at most 24 taps, Kalman filter) in up to 8 rounds with a max-log-MAP decoder. For a moving
+ *      transducer, where the channel of the LTF is wrong after a few symbols (docs/rx2/SIM_RX2.md, block 4).
+ *      Column <how> of the X lines: 6 = first pass, 7 .. 14 = rounds. One frame may take up to about 100 ms.
+ *    * the test after a CRC match also checks the content of a frame (known bytes of a test frame; UTF-8 text
+ *      without control characters, zeros after it), because more decoding tries mean more chance CRC matches.
+ *      Only the RX2 block (docs/rx2/rx2_block.c) and the number of steps in rxq_step() changed: same commands,
+ *      same printed lines, same PL path as rev 4.1 .. 4.3.
+ *
  *  Rev 4.3 (25/12/2026), runs on bitstream rev 4 and rev 5 (docs/CLAUDE_TASK_RX2C.md):
  *    * RX2 low-pass filters the raw baseband before the frame search (25 taps, 31-35 kHz stay, -50 dB from
  *      3 kHz off the carrier). Rev 4.2 lost every weak frame while the 30 kHz tone of the tank was on
@@ -1127,6 +1137,7 @@ static int frame_decode_soft(const s8 *lam, int expect, int clamp, u8 *p, int *t
  *      best at low SNR), then, only if the CRC fails, (B) complex gain interpolated between pilots (moving)
  *   6. LLR = 4/sqrt(2)/nv * Y conj(H) -> soft Viterbi of the FEC block (sv_decode), CRC
  *   7. still wrong: re-encode, channel from the data symbols, decode again (decision directed)
+ *   8. still wrong: (C) channel tracking from symbol to symbol, in rounds with a max-log-MAP decoder (moving transducer)
  * Needs crc16, TEST_MARK and, from the FEC block, whiten, fec_o0/o1, r2_pos, sv_c, sv_decode. Not reentrant (static work arrays).
  * Order: rx2_init once (after make_whiten, fec_init, rep2_init); rx2_reset at the start of 'g'; rx2_push for every tap packet,
  * then rx2_next until it returns -1. */
@@ -1150,7 +1161,7 @@ typedef struct {
     int t0; float m, cfo;               /* start sample, matched-filter metric, CFO (Hz) */
     float snr_db, nv;                   /* SNR per subcarrier, noise variance */
     int type, ncomb;                    /* 1 FEC / 2 REP2; copies added up (1 = this frame alone) */
-    int how, ntry;                      /* step that worked: 0 = A, 1 / 2 = B, 3.. = decision directed, -1 = none; decodes used */
+    int how, ntry;                      /* step that worked: 0 = A, 1 / 2 = B, 3 .. 5 = decision directed, 6 .. 14 = C, -1 = none; decodes used */
 } rx2_info;
 static cf32  rx2_ref[RX2_NREF], rx2_scv[32], rx2_tw[64], rx2_seg[RX2_NCF][RX2_NSEG];
 static float rx2_eref, rx2_ltf[64];
@@ -1447,13 +1458,29 @@ static void rx2_soft(float nv)
         }
     }
 }
-/* Header test after a CRC match. RX2 makes up to ~9 decoding tries per bad frame, so a 16-bit CRC alone would let
- * a wrong frame through about once in 7000. Text: seq < total, len = full except in the last frame. Test: 0xE5, 0. */
+/* Test after a CRC match. RX2 makes up to ~17 decoding tries per bad frame and the first bytes of a wrong decode are often
+ * right, so the 16-bit CRC alone lets a wrong frame through about once in 10000 bad frames. A frame must also look as the
+ * transmitter makes it (ofdm_fec_payloads.m, ofdm_rep2_payloads.m):
+ *   test: 0xE5, 0, then the known bytes 29 k + 7
+ *   text: seq < total, len = full except in the last frame, UTF-8 text without control characters (a character may be cut
+ *         at either end of the frame), zeros after len */
 static int rx2_header_ok(int t, const u8 *q)
 {
-    int full = t == 1 ? FEC_TEXT_BYTES : R2_TEXT_BYTES;
-    if (q[1] == TEST_MARK && q[2] == 0) return 1;
-    return q[1] > 0 && q[0] < q[1] && (q[2] == full || (q[0] == q[1] - 1 && q[2] < full));
+    int full = t == 1 ? FEC_TEXT_BYTES : R2_TEXT_BYTES, len = q[2], k = 3, n = 0;
+    if (q[1] == TEST_MARK && len == 0) {
+        for (; k < 3 + full; k++) if (q[k] != (u8)(29 * k + 7)) return 0;
+        return 1;
+    }
+    if (q[1] == 0 || q[0] >= q[1] || !(len == full || (q[0] == q[1] - 1 && len < full))) return 0;
+    while (k < 6 && k < 3 + len && (q[k] & 0xC0) == 0x80) k++;       /* rest of a character of the frame before */
+    for (; k < 3 + len; k++) {
+        u8 b = q[k];
+        if (n) { if ((b & 0xC0) != 0x80) return 0; n--; }
+        else if (b >= 0x80) { n = (b & 0xE0) == 0xC0 ? 1 : (b & 0xF0) == 0xE0 ? 2 : (b & 0xF8) == 0xF0 ? 3 : 0; if (!n) return 0; }
+        else if (b == 0x7F || (b < 0x20 && b != 9 && b != 10 && b != 13)) return 0;
+    }
+    for (; k < 3 + full; k++) if (q[k]) return 0;
+    return 1;
 }
 /* decode llr (sum of ncomb copies) as coded type t (1 FEC, 2 REP2); q = info bytes; returns 1 = CRC and header ok */
 static int rx2_try(const float *llr, int t, int ncomb, u8 *q)
@@ -1520,15 +1547,256 @@ static void rx2_redo_channel(const u8 *c, int R)
         }
     }
 }
+/* ---- step (C): channel tracking, only for a frame that every step above failed to decode. When a transducer moves, the
+ * paths turn against each other and the channel of the LTF is no longer valid a few symbols later (bucket 12/11: correlation
+ * 0.4 .. 0.7 after 8 symbols, but 0.94 .. 0.98 between neighbours). The channel is described by at most RX2_TN taps: the
+ * strong ones of a first estimate and their neighbours. Taps = random walk, followed by a Kalman filter:
+ *   first pass : symbol s is decided with the channel predicted from the symbols before it (common phase from the 8
+ *                pilots); the decided symbol, weighted by its reliability (soft symbol), then updates the taps
+ *   rounds     : max-log-MAP decoder -> reliability of every channel bit -> soft symbols -> taps forward and backward over
+ *                the frame -> channel of symbol s from all OTHER symbols -> LLR -> decoder ... until the CRC is right */
+#define RX2_TI   57                     /* delays -8 .. 48 samples (-1 .. 6 ms) = samples 0 .. 56 of the FFT window */
+#define RX2_TN   24                     /* taps followed at most */
+#define RX2_TQ   0.2f                   /* change of a tap per symbol: 20 % of its mean power */
+#define RX2_TR   8                      /* rounds */
+typedef cf32 rx2_mat[RX2_TN][RX2_TN];
+static int     rx2_tn, rx2_td[RX2_TN];                               /* taps in use, their delay 0 .. 56 */
+static float   rx2_tp[RX2_TN];                                       /* mean power */
+static cf32    rx2_th[RX2_TN], rx2_t0[RX2_TN], rx2_tf[16][RX2_TN];   /* taps: now, first estimate, forward pass */
+static rx2_mat rx2_tc, rx2_t0c, rx2_tfc[16];                         /* their error covariances */
+static float   rx2_al[FEC_STEPS + 1][64], rx2_post[1792];            /* decoder: forward metrics, LLR of the channel bits */
+/* o[k] = sum over the 64 subcarriers of Z exp(+j 2 pi f k / 128) */
+static void rx2_to_delay(const cf32 *Z, cf32 *o)
+{
+    memset(o, 0, 128 * sizeof *o);
+    for (int a = 0; a < 64; a++) { o[rx2_f(a) & 127].r = Z[a].r; o[rx2_f(a) & 127].i = -Z[a].i; }
+    rx2_fft(o);
+    for (int k = 0; k < 128; k++) o[k].i = -o[k].i;
+}
+static void rx2_to_freq(const cf32 *h, cf32 *H)                      /* taps -> 64 subcarriers */
+{
+    static cf32 v[128]; memset(v, 0, sizeof v);
+    for (int k = 0; k < rx2_tn; k++) v[rx2_td[k]] = h[k];
+    rx2_fft(v);
+    for (int a = 0; a < 64; a++) H[a] = v[rx2_f(a) & 127];
+}
+static void rx2_chol(cf32 *A, int n, int ld)                         /* A = L L^H in the lower triangle, rows of ld */
+{
+    for (int a = 0; a < n; a++) for (int b = 0; b <= a; b++) {
+        const cf32 *p = A + a * ld, *q = A + b * ld; float r = p[b].r, i = p[b].i;
+        for (int c = 0; c < b; c++) { r -= p[c].r * q[c].r + p[c].i * q[c].i; i -= p[c].i * q[c].r - p[c].r * q[c].i; }
+        if (a == b) { A[a * ld + a].r = sqrtf(r > 1e-20f ? r : 1e-20f); A[a * ld + a].i = 0; }
+        else { A[a * ld + b].r = r / q[b].r; A[a * ld + b].i = i / q[b].r; }
+    }
+}
+static void rx2_chol_solve(const cf32 *L, int n, int ld, cf32 *x)    /* x <- (L L^H)^-1 x */
+{
+    for (int a = 0; a < n; a++) {
+        const cf32 *p = L + a * ld; float r = x[a].r, i = x[a].i;
+        for (int c = 0; c < a; c++) { r -= p[c].r * x[c].r - p[c].i * x[c].i; i -= p[c].r * x[c].i + p[c].i * x[c].r; }
+        x[a].r = r / p[a].r; x[a].i = i / p[a].r;
+    }
+    for (int a = n - 1; a >= 0; a--) {
+        const cf32 *p = L + a * ld; float r = x[a].r / p[a].r, i = x[a].i / p[a].r;
+        x[a].r = r; x[a].i = i;
+        for (int c = 0; c < a; c++) { x[c].r -= p[c].r * r + p[c].i * i; x[c].i -= p[c].r * i - p[c].i * r; }
+    }
+}
+/* first estimate from preamble + LTF (mean power falls by exp(-1) per 4 samples of delay): all RX2_TI delays, then again with the
+ * taps within 4 samples of a tap less than 15 dB below the largest, at most RX2_TN. Fills rx2_tn, td, tp, rx2_t0, rx2_t0c */
+static void rx2_tap_init(float nv)
+{
+    static cf32 A[RX2_TI][RX2_TI], z[64], g[128], r[128], x[RX2_TI]; static float p[RX2_TI], e[RX2_TI], w[RX2_TI], sg[RX2_TI];
+    int id[RX2_TI], n = RX2_TI; float s = 0, pw = 0, em = 0;
+    for (int a = 0; a < 64; a++) {
+        cf32 y = rx2_y[1][a]; z[a].r = rx2_ltf[a] * y.r; z[a].i = rx2_ltf[a] * y.i; pw += (y.r * y.r + y.i * y.i) / 64;
+        r[a].r = 1; r[a].i = 0;
+    }
+    for (int k = 0; k < 32; k++) {                                   /* preamble: gain sqrt 2, counts twice */
+        cf32 y = rx2_y[0][rx2_ev[k]], c = rx2_scv[k], *q = &z[rx2_ev[k]];
+        q->r += y.r * c.r + y.i * c.i; q->i += y.i * c.r - y.r * c.i; r[rx2_ev[k]].r = 3;
+    }
+    rx2_to_delay(z, g); memcpy(z, r, sizeof z); rx2_to_delay(z, r);
+    pw = pw - nv > 1e-3f * nv ? pw - nv : 1e-3f * nv;
+    for (int k = 0; k < RX2_TI; k++) { id[k] = k; p[k] = expf(k < 8 ? (k - 8) / 2.0f : (8 - k) / 4.0f); s += p[k]; }
+    for (int pass = 0; pass < 2; pass++) {                           /* (I + D G D) u = D g, h = D u, D^2 = p pw / nv */
+        for (int a = 0; a < n; a++) sg[a] = sqrtf(p[id[a]] / s * pw / nv);
+        for (int a = 0; a < n; a++) {
+            for (int b = 0; b <= a; b++) { cf32 q = r[id[a] - id[b]]; A[a][b].r = q.r * sg[a] * sg[b] + (a == b); A[a][b].i = q.i * sg[a] * sg[b]; }
+            x[a].r = g[id[a]].r * sg[a]; x[a].i = g[id[a]].i * sg[a];
+        }
+        rx2_chol(&A[0][0], n, RX2_TI); rx2_chol_solve(&A[0][0], n, RX2_TI, x);
+        if (pass) break;
+        for (int k = 0; k < RX2_TI; k++) { e[k] = (x[k].r * x[k].r + x[k].i * x[k].i) * sg[k] * sg[k]; if (e[k] > em) em = e[k]; }
+        n = 0;
+        for (int k = 0; k < RX2_TI; k++) {
+            w[k] = 0;                                                /* weight = largest tap within 4 samples */
+            for (int j = k - 4; j <= k + 4; j++) if (j >= 0 && j < RX2_TI && e[j] > w[k]) w[k] = e[j];
+            if (w[k] > 0.0316f * em) n++; else w[k] = 0;
+        }
+        for (; n > RX2_TN; n--) { int j = -1; for (int k = 0; k < RX2_TI; k++) if (w[k] > 0 && (j < 0 || w[k] <= w[j])) j = k; w[j] = 0; }
+        s = 0; n = 0;
+        for (int k = 0; k < RX2_TI; k++) if (w[k] > 0) { id[n++] = k; s += p[k]; }
+    }
+    rx2_tn = n;
+    for (int a = 0; a < n; a++) {
+        rx2_td[a] = id[a]; rx2_tp[a] = p[id[a]] / s * pw; rx2_t0[a].r = x[a].r * sg[a]; rx2_t0[a].i = x[a].i * sg[a];
+    }
+    for (int b = 0; b < n; b++) {
+        memset(x, 0, sizeof x); x[b].r = 1; rx2_chol_solve(&A[0][0], n, RX2_TI, x);
+        for (int a = 0; a < n; a++) { float q = sg[a] * sg[b] * nv; rx2_t0c[a][b].r = x[a].r * q; rx2_t0c[a][b].i = x[a].i * q; }
+    }
+}
+/* update of rx2_th, rx2_tc with symbol s. x = soft symbols, v = 1 - |x|^2 (not reliable -> noise |H|^2 v), H = channel of rx2_th.
+ * With J = F^H W F = L L^H (information of the symbol): C <- C - C L (I + L^H C L)^-1 L^H C, h <- h + C F^H (weighted error) */
+static void rx2_tap_update(int s, const cf32 *H, const cf32 *x, const float *v, float nv)
+{
+    static rx2_mat J, D, U, T; static cf32 e[64], w[64], r[128], g[128]; int n = rx2_tn;
+    for (int a = 0; a < 64; a++) {
+        cf32 y = rx2_y[s + 2][a], h = H[a], c = x[a]; float q = 1.0f / (nv + (h.r * h.r + h.i * h.i) * v[a]);
+        w[a].r = q * (c.r * c.r + c.i * c.i); w[a].i = 0;
+        e[a].r = q * (y.r * c.r + y.i * c.i) - w[a].r * h.r; e[a].i = q * (y.i * c.r - y.r * c.i) - w[a].r * h.i;
+    }
+    rx2_to_delay(w, r); rx2_to_delay(e, g);
+    for (int a = 0; a < n; a++) for (int b = 0; b <= a; b++) J[a][b] = r[rx2_td[a] - rx2_td[b]];
+    for (int a = 0; a < n; a++) J[a][a].r *= 1.00001f;
+    rx2_chol(&J[0][0], n, RX2_TN);
+    for (int a = 0; a < n; a++) for (int b = 0; b <= a; b++) D[b][a] = J[a][b];                                  /* D = L^T */
+    for (int b = 0; b < n; b++) for (int a = 0; a < n; a++) {                                                    /* U = (C L)^T */
+        const cf32 *p = rx2_tc[a], *d = D[b]; float ur = 0, ui = 0;
+        for (int c = b; c < n; c++) { ur += p[c].r * d[c].r - p[c].i * d[c].i; ui += p[c].r * d[c].i + p[c].i * d[c].r; }
+        U[b][a].r = ur; U[b][a].i = ui;
+    }
+    for (int a = 0; a < n; a++) for (int b = 0; b <= a; b++) {                                                   /* T = I + L^H C L */
+        const cf32 *d = D[a], *u = U[b]; float tr = a == b, ti = 0;
+        for (int c = a; c < n; c++) { tr += d[c].r * u[c].r + d[c].i * u[c].i; ti += d[c].r * u[c].i - d[c].i * u[c].r; }
+        T[a][b].r = tr; T[a][b].i = ti;
+    }
+    rx2_chol(&T[0][0], n, RX2_TN);
+    for (int b = 0; b < n; b++) {                                                                                /* C -= V V^H, V = C L T^-H */
+        for (int c = 0; c < b; c++) { cf32 t = T[b][c]; for (int a = 0; a < n; a++) { U[b][a].r -= t.r * U[c][a].r + t.i * U[c][a].i; U[b][a].i -= t.r * U[c][a].i - t.i * U[c][a].r; } }
+        for (int a = 0; a < n; a++) { U[b][a].r /= T[b][b].r; U[b][a].i /= T[b][b].r; }
+        for (int a = 0; a < n; a++) {
+            cf32 u = U[b][a], *p = rx2_tc[a]; const cf32 *c1 = U[b];
+            for (int c = 0; c <= a; c++) { p[c].r -= u.r * c1[c].r + u.i * c1[c].i; p[c].i -= u.i * c1[c].r - u.r * c1[c].i; }
+        }
+    }
+    for (int a = 0; a < n; a++) { rx2_tc[a][a].i = 0; for (int c = 0; c < a; c++) { rx2_tc[c][a].r = rx2_tc[a][c].r; rx2_tc[c][a].i = -rx2_tc[a][c].i; } }
+    for (int a = 0; a < n; a++) for (int c = 0; c < n; c++) {
+        cf32 p = rx2_tc[a][c], q = g[rx2_td[c]]; rx2_th[a].r += p.r * q.r - p.i * q.i; rx2_th[a].i += p.r * q.i + p.i * q.r;
+    }
+}
+/* soft symbols x = tanh(LLR / 2) from the 112 LLR of one data symbol, v = 1 - |x|^2; pilots = 1 */
+static void rx2_soft_sym(const float *l, cf32 *x, float *v)
+{
+    for (int k = 0; k < 8; k++) { x[rx2_pi[k]].r = 1; x[rx2_pi[k]].i = 0; v[rx2_pi[k]] = 0; }
+    for (int k = 0; k < 56; k++) {
+        float r = 0.70710678f * tanhf(0.5f * l[2 * k]), i = 0.70710678f * tanhf(0.5f * l[2 * k + 1]);
+        x[rx2_di[k]].r = r; x[rx2_di[k]].i = i; v[rx2_di[k]] = 1 - r * r - i * i;
+    }
+}
+/* max-log-MAP decoding of rx2_llr: rx2_post = LLR of the channel bits given the whole code word, q = info bytes, returns CRC + header ok */
+static int rx2_map(int t, u8 *q)
+{
+    static float w[1792], la[1792]; float be[64], bn[64];
+    int N = t == 1 ? FEC_STEPS : R2_STEPS, nb = t == 1 ? FEC_INFO_BYTES : R2_INFO_BYTES;
+    for (int n = 0; n < 1792; n++) { float a = rx2_llr[n]; a = a > 60 ? 60 : a < -60 ? -60 : a; w[n] = ((whiten[n >> 3] >> (n & 7)) & 1u) ? -a : a; }
+    for (int k = 0; k < 2 * N; k++) la[k] = 0.5f * (t == 1 ? w[(k % 112) * 16 + k / 112] : w[r2_pos[k]] + w[r2_pos[k] + 56]);
+    for (int s = 0; s < 64; s++) rx2_al[0][s] = be[s] = s ? -1e6f : 0;
+    for (int i = 0; i < N; i++) {
+        float a = la[2 * i], b = la[2 * i + 1], g[4]; const float *m = rx2_al[i];
+        g[0] = a + b; g[1] = a - b; g[2] = b - a; g[3] = -a - b;                          /* index = first bit x 2 + second bit */
+        for (int ns = 0; ns < 64; ns++) {
+            int u = (ns & 32) << 1, s0 = (ns & 31) << 1;
+            float m0 = m[s0] + g[fec_o0[u | s0] << 1 | fec_o1[u | s0]], m1 = m[s0 | 1] + g[fec_o0[u | s0 | 1] << 1 | fec_o1[u | s0 | 1]];
+            rx2_al[i + 1][ns] = m0 > m1 ? m0 : m1;
+        }
+    }
+    memset(q, 0, (size_t)nb);
+    for (int i = N - 1; i >= 0; i--) {
+        float a = la[2 * i], b = la[2 * i + 1], g[4], c[4] = { -1e9f, -1e9f, -1e9f, -1e9f }, mu[2] = { -1e9f, -1e9f }, y[2];
+        g[0] = a + b; g[1] = a - b; g[2] = b - a; g[3] = -a - b;
+        for (int s = 0; s < 64; s++) {
+            int o0 = fec_o0[s] << 1 | fec_o1[s], o1 = fec_o0[s | 64] << 1 | fec_o1[s | 64];
+            float m0 = be[s >> 1] + g[o0], m1 = be[s >> 1 | 32] + g[o1], x0 = m0 + rx2_al[i][s], x1 = m1 + rx2_al[i][s];
+            bn[s] = m0 > m1 ? m0 : m1;
+            if (x0 > c[o0]) c[o0] = x0;
+            if (x1 > c[o1]) c[o1] = x1;
+            if (x0 > mu[0]) mu[0] = x0;
+            if (x1 > mu[1]) mu[1] = x1;
+        }
+        memcpy(be, bn, sizeof be);
+        y[0] = (c[0] > c[1] ? c[0] : c[1]) - (c[2] > c[3] ? c[2] : c[3]);
+        y[1] = (c[0] > c[2] ? c[0] : c[2]) - (c[1] > c[3] ? c[1] : c[3]);
+        for (int j = 0; j < 2; j++) {
+            int k = 2 * i + j;
+            if (t == 1) rx2_post[(k % 112) * 16 + k / 112] = y[j]; else rx2_post[r2_pos[k]] = rx2_post[r2_pos[k] + 56] = y[j];
+        }
+        if (i < 8 * nb && mu[1] > mu[0]) q[i >> 3] |= (u8)(1u << (i & 7));
+    }
+    for (int n = 0; n < 1792; n++) if ((whiten[n >> 3] >> (n & 7)) & 1u) rx2_post[n] = -rx2_post[n];
+    return crc16(q, nb - 2) == (u16)((q[nb - 2] << 8) | q[nb - 1]) && rx2_header_ok(t, q);
+}
+/* step (C) for the frame in rx2_y: returns 1 = CRC and header ok (I->how = 6 first pass, 7 .. 6 + RX2_TR rounds) */
+static int rx2_track(int t, u8 *q, rx2_info *I)
+{
+    static cf32 x[16][64], H[64], S[RX2_TN][RX2_TN], d[RX2_TN]; static float v[16][64], l[112]; u8 q1[FEC_INFO_BYTES];
+    float nv = I->nv, m = 0; int n; size_t nb = t == 1 ? FEC_INFO_BYTES : R2_INFO_BYTES;
+    for (int a = 0; a < 64; a++) m += (rx2_y[1][a].r * rx2_y[1][a].r + rx2_y[1][a].i * rx2_y[1][a].i) / 64;
+    if (nv < 1e-3f * m) nv = 1e-3f * m;
+    rx2_tap_init(nv); n = rx2_tn;
+    memcpy(rx2_th, rx2_t0, sizeof rx2_th); memcpy(rx2_tc, rx2_t0c, sizeof rx2_tc);
+    for (int s = 0; s < 16; s++) {                                   /* first pass */
+        cf32 *h = rx2_hs[s]; float a = 0, b = 0, e = 0, ve = 0;
+        for (int k = 0; k < n; k++) rx2_tc[k][k].r += RX2_TQ * rx2_tp[k];
+        rx2_to_freq(rx2_th, h);
+        for (int k = 0; k < 8; k++) { cf32 y = rx2_y[s + 2][rx2_pi[k]], c = h[rx2_pi[k]]; a += y.r * c.r + y.i * c.i; b += y.i * c.r - y.r * c.i; }
+        m = sqrtf(a * a + b * b) + 1e-20f; a /= m; b /= m;           /* common phase */
+        for (int k = 0; k < n; k++) { cf32 c = rx2_th[k]; rx2_th[k].r = c.r * a - c.i * b; rx2_th[k].i = c.r * b + c.i * a; ve += rx2_tc[k][k].r; }
+        for (int k = 0; k < 64; k++) { cf32 c = h[k]; h[k].r = c.r * a - c.i * b; h[k].i = c.r * b + c.i * a; }
+        for (int k = 0; k < 8; k++) { cf32 y = rx2_y[s + 2][rx2_pi[k]], c = h[rx2_pi[k]]; e += ((y.r - c.r) * (y.r - c.r) + (y.i - c.i) * (y.i - c.i)) / 8; }
+        m = 2.82842712f / ((e > nv ? e : nv) + ve);
+        for (int k = 0; k < 56; k++) { cf32 y = rx2_y[s + 2][rx2_di[k]], c = h[rx2_di[k]]; l[2 * k] = m * (y.r * c.r + y.i * c.i); l[2 * k + 1] = m * (y.i * c.r - y.r * c.i); }
+        rx2_soft_sym(l, x[0], v[0]);
+        rx2_tap_update(s, h, x[0], v[0], nv);
+    }
+    for (int k = 0; ; k++) {
+        rx2_soft(nv); I->ntry++;
+        if (rx2_map(t, q)) { I->how = 6 + k; return 1; }
+        if (k == RX2_TR || (k && !memcmp(q, q1, nb))) return 0;      /* same bits as in the round before: no progress */
+        memcpy(q1, q, nb);
+        for (int s = 0; s < 16; s++) rx2_soft_sym(rx2_post + 112 * s, x[s], v[s]);
+        memcpy(rx2_th, rx2_t0, sizeof rx2_th); memcpy(rx2_tc, rx2_t0c, sizeof rx2_tc);
+        for (int s = 0; s < 16; s++) {                               /* forward: state before symbol s kept */
+            for (int a = 0; a < n; a++) rx2_tc[a][a].r += RX2_TQ * rx2_tp[a];
+            memcpy(rx2_tf[s], rx2_th, sizeof rx2_th); memcpy(rx2_tfc[s], rx2_tc, sizeof rx2_tc);
+            rx2_to_freq(rx2_th, H); rx2_tap_update(s, H, x[s], v[s], nv);
+        }
+        memset(rx2_th, 0, sizeof rx2_th); memset(rx2_tc, 0, sizeof rx2_tc);
+        for (int a = 0; a < n; a++) rx2_tc[a][a].r = 4 * rx2_tp[a];
+        for (int s = 15; s >= 0; s--) {                              /* backward: h = hf + Cf (Cf + Cb)^-1 (hb - hf) */
+            for (int a = 0; a < n; a++) rx2_tc[a][a].r += RX2_TQ * rx2_tp[a];
+            for (int a = 0; a < n; a++) {
+                for (int b = 0; b <= a; b++) { S[a][b].r = rx2_tfc[s][a][b].r + rx2_tc[a][b].r; S[a][b].i = rx2_tfc[s][a][b].i + rx2_tc[a][b].i; }
+                d[a].r = rx2_th[a].r - rx2_tf[s][a].r; d[a].i = rx2_th[a].i - rx2_tf[s][a].i;
+            }
+            rx2_chol(&S[0][0], n, RX2_TN); rx2_chol_solve(&S[0][0], n, RX2_TN, d);
+            for (int a = 0; a < n; a++) for (int b = 0; b < n; b++) { cf32 p = rx2_tfc[s][a][b]; rx2_tf[s][a].r += p.r * d[b].r - p.i * d[b].i; rx2_tf[s][a].i += p.r * d[b].i + p.i * d[b].r; }
+            rx2_to_freq(rx2_tf[s], rx2_hs[s]);
+            if (s) { rx2_to_freq(rx2_th, H); rx2_tap_update(s, H, x[s], v[s], nv); }
+        }
+    }
+}
 /* one frame starting at x (2880 samples). t = coded type tried in every step (1 FEC, 2 REP2), t2 = other type, step A
- * only (0 = none), nstep = 1..6. q: 111 bytes. Returns CRC ok. When all steps fail rx2_llr holds step A (for combining). */
+ * only (0 = none), nstep = 1..7 (7 = all, with channel tracking). q: 111 bytes. Returns CRC ok. When all steps fail
+ * rx2_llr holds step A (for combining). */
 static int rx2_frame(const cf32 *x, int t, int t2, int nstep, u8 *q, rx2_info *I)
 {
     static float keep[1792]; static u8 c[1792]; static cf32 h0[64];
     u8 q0[FEC_INFO_BYTES];
     I->ntry = 0; I->how = -1; I->type = t; I->ncomb = 1;
     rx2_front(x, I);
-    for (int k = 0; k < nstep; k++) {
+    for (int k = 0; k < nstep && k < 6; k++) {
         if (k == 0) rx2_chan_phase();                                /* A */
         else if (k <= 2) rx2_chan_interp(2 - k);                     /* B: pilots of 3 symbols, then of 1 */
         else {
@@ -1545,6 +1813,7 @@ static int rx2_frame(const cf32 *x, int t, int t2, int nstep, u8 *q, rx2_info *I
         }
         if (ok) { I->how = k; return 1; }
     }
+    if (nstep > 6 && rx2_track(t, q, I)) return 1;                   /* C */
     memcpy(rx2_llr, keep, sizeof keep);
     return 0;
 }
@@ -1663,7 +1932,7 @@ static void text_frame(const u8 *p, int len)
 
 /* ---------------- RX2 in 'g' (rev 4.1) --------------------------------------
  * The raw DMA fills a ring of RXQ_NSLOT packets in raw_buf. rxq_packet() is called for every packet that is
- * complete, rxq_step() whenever both DMAs have nothing to read: it does one rx2_next (10 .. 100 ms), so
+ * complete, rxq_step() whenever both DMAs have nothing to read: it does one rx2_next (10 .. 150 ms), so
  * the PL frames and the raw packets never wait longer than that.
  * Times are ms after the start of 'g'. Packet n since the last restart ends at t0 + 512 n: t0 follows the
  * smallest delay seen (the loop may notice a packet late, never early) and may rise 1 ms per packet, which
@@ -1729,7 +1998,7 @@ static int rxq_step(void)
     memset(&I, 0, sizeof I); memset(q, 0, sizeof q);
     XTime_GetTime(&a);
     /* test frames differ only in seq: adding them up would mix different frames */
-    int ok = rx2_next(t1, 3 - t1, 6, S.comb && !S.test, q, &I, &st);
+    int ok = rx2_next(t1, 3 - t1, 7, S.comb && !S.test, q, &I, &st);
     XTime_GetTime(&b);
     Q.cur += b - a;
     if (ok < 0) { rxq_time(); return 0; }
@@ -1995,7 +2264,7 @@ static void agc_manual(const char *cmd)
 int main(void)
 {
     Xil_DCacheEnable();
-    printf("\r\n\r\nOFDM33 RX app rev 4.3 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
+    printf("\r\n\r\nOFDM33 RX app rev 4.4 (" __DATE__ " " __TIME__ ")  (I2S 0x%08lx, DMA bits 0x%08lx raw 0x%08lx, GPIO 0x%08lx/0x%08lx)\r\n",
            (unsigned long)I2S_BASE, (unsigned long)DMA_BITS, (unsigned long)DMA_RAW,
            (unsigned long)GPIO_CFG, (unsigned long)GPIO_STAT);
     make_whiten();

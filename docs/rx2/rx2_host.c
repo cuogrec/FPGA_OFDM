@@ -4,9 +4,10 @@
  *   fec_block.inc = crc16() + the block FEC_BEGIN..FEC_END,   rx2_block.inc = the block RX2_BEGIN..RX2_END
  * into the build folder and compile with a host C compiler:   gcc -O2 -o rx2_host rx2_host.c -lm
  *
- * Usage : rx2_host <file> [type 1|2] [comb 0|1] [nstep 1..6]
+ * Usage : rx2_host <file> [type 1|2] [comb 0|1] [nstep 1..7]
  *   file : *.bin = int16 I,Q (command D + XSCT), else text with RAW_BEGIN <n> / "I,Q" lines / RAW_END (command d)
  *   type : coded type tried first (1 FEC, 2 REP2; default 1), comb: combine repeated frames (default 1)
+ *   nstep: steps of rx2_frame (default 7 = all; 6 = without channel tracking, as app 4.1 .. 4.3)
  * Output: one line per frame   R <start> <M> <cfo Hz> <snr dB> <type> <how> <ncomb> <ok> <seq> <total> <len> <chan_err>
  *         then                 T <samples> <frames> <ok> <time ms> */
 #include <stdio.h>
@@ -59,7 +60,7 @@ static u32 *load(const char *path, int *n)
 int main(int argc, char **argv)
 {
     if (argc < 2) { fprintf(stderr, "usage: %s file [type 1|2] [comb 0|1] [nstep]\n", argv[0]); return 2; }
-    int t = argc > 2 ? atoi(argv[2]) : 1, comb = argc > 3 ? atoi(argv[3]) : 1, ns = argc > 4 ? atoi(argv[4]) : 6, n, nf = 0, nok = 0;
+    int t = argc > 2 ? atoi(argv[2]) : 1, comb = argc > 3 ? atoi(argv[3]) : 1, ns = argc > 4 ? atoi(argv[4]) : 7, n, nf = 0, nok = 0;
     u32 *w = load(argv[1], &n);
     make_whiten(); fec_init(); rep2_init(); rx2_init(); rx2_reset();
     clock_t c0 = clock();

@@ -6,12 +6,13 @@ function R = rx2_offline(file, type, comb, opt)
 %   type : loai ma thu truoc o moi buoc, 1 = FEC, 2 = REP2 (loai kia chi thu o buoc dau)
 %   comb : 0 = tung khung mot (mac dinh), 1 = cong cac lan phat lai cua khung hong (chi dung cho van ban).
 %          Khung thu (lenh k) phai de 0: cac khung chi khac nhau byte seq nen se bi cong nham.
-%   opt.nstep (6)  opt.quiet (false)  opt.cc (''), opt.block ('auto'): xem rx2_host_build
+%   opt.nstep (7; 6 = khong bam kenh, nhu app 4.1 ... 4.3)  opt.quiet (false)  opt.cc (''), opt.block ('auto'): xem rx2_host_build
 %
 %   R = bang, moi dong mot khung tim duoc:
-%     start  mau dau khung (8 kHz)     t_s    = start / 8000   (khoi RX2 ban 3, app 4.3: tinh sau bo loc, tre 12 mau)
+%     start  mau dau khung (8 kHz)     t_s    = start / 8000   (tu khoi RX2 ban 3, app 4.3: tinh sau bo loc, tre 12 mau)
 %     M      bo loc phoi hop 0..1      cfo_hz, snr_db (SNR moi song mang)
-%     type   1 FEC / 2 REP2            how    buoc giai dung (0 A, 1-2 B, 3-5 huong quyet dinh, -1 khong buoc nao)
+%     type   1 FEC / 2 REP2            how    buoc giai dung (0 A, 1-2 B, 3-5 huong quyet dinh,
+%                                           6 bam kenh, luot dau; 7-14 bam kenh, vong lap; -1 khong buoc nao)
 %     ncomb  so lan phat da cong       ok     CRC va phan dau khung dung
 %     seq, total, len                  tu phan dau khung (NaN neu khung sai; total = 229 la khung thu)
 %     chan_err, ber                    so bit kenh sai / 1792 truoc giai ma (NaN neu khung sai)
@@ -19,12 +20,12 @@ function R = rx2_offline(file, type, comb, opt)
 if nargin < 2 || isempty(type), type = 1; end
 if nargin < 3 || isempty(comb), comb = 0; end
 if nargin < 4, opt = struct(); end
-d = struct('nstep', 6, 'quiet', false, 'cc', '', 'block', 'auto');
+d = struct('nstep', 7, 'quiet', false, 'cc', '', 'block', 'auto');
 f = fieldnames(d);
 for i = 1:numel(f), if ~isfield(opt, f{i}), opt.(f{i}) = d.(f{i}); end, end
 assert(ismember(type, [1 2]), 'type: 1 (FEC) hoac 2 (REP2)');
 assert(ismember(double(comb), [0 1]), 'comb: 0 hoac 1');
-assert(ismember(opt.nstep, 1:6), 'opt.nstep: 1..6');
+assert(ismember(opt.nstep, 1:7), 'opt.nstep: 1..7');
 file = char(file);
 assert(exist(file, 'file') == 2, 'Khong thay file %s', file);
 

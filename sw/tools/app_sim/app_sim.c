@@ -11,13 +11,15 @@
  * Simulated time: 5 us per register read, 87 us per printed character (115200 baud), decoder / RX2 cost: app_sim_cost.h.
  *
  * Usage: app_sim [-v] [test]          -v prints the UART output;  exit code = number of failed tests
- *        app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms 150] [seed 1] [v 0] [tone 0]
+ *        app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms 150] [seed 1] [v 0] [tone 0] [a2 0.2] [dop 0] [d2 1]
  *            one run of the app, prints only the UART output (as a terminal log). <keys> is typed 0.2 s after power-on
  *            ('~' = Enter) and must end with g; the first frame starts at 8.0 s, the run stops 2 s after the last one.
  *            test: n known frames (seq 0..49, 0..49, ...); text: a message of 551 bytes sent n times.
  *            A: amplitude of the transmitter as in the tank on 22/12/2026, in-band SNR = 7 dB + 20 log10(A / 0.025);
  *            v: speed towards the receiver in m/s (time scale 1 + v / 1500 and CFO 22 Hz per m/s).
  *            tone: 30 kHz tone beside the band, amplitude in LSB at gain 7 (tank 24/12: up to about 10).
+ *            a2, dop, d2: second path, amplitude (first = 1), Doppler against the first (Hz), delay (1 .. 15 samples of 1/8 ms):
+ *            0.7 2 12 = a moving transducer, most frames need the channel tracking of app 4.4.
  *            A = 0: nothing is sent.   Example: app_sim -run akr6000~eg test rep2 0.0125 100
  */
 #include <stdio.h>
@@ -86,6 +88,7 @@ static txf  tx[NEV]; static int ntx, itx;
 static cf32 txw[2880 + 16]; static int txw_i = -1;       /* waveform of frame txw_i after the channel */
 static double sim_ppm, sim_cfo = 1.3;                    /* ADC clock against CPU clock, CFO */
 static double sim_a2 = 0.2, sim_dop;                     /* second path: amplitude, Doppler against the first (Hz) */
+static int    sim_d2 = 1;                                /* its delay in samples (1 .. 15) */
 static double sim_mps;                                   /* m/s towards the receiver: time scale and CFO */
 static double sim_tone;                                  /* 30 kHz tone beside the band (tank 24/12): amplitude in LSB at gain 7 */
 typedef struct { double t0, t1, gain; } burst;           /* noise x gain (amplitude) between two times (s) */
@@ -123,7 +126,7 @@ static void tx_wave(const txf *f)
     for (int n = 0; n < 2880; n++) {                     /* three paths: 1, sim_a2, 0.1 */
         txw[n].r += (float)(g * v[n].r); txw[n].i += (float)(g * v[n].i);
         double q = 6.283185307179586 * (0.25 + sim_dop * (f->start + n) / 8000.0), c = sim_a2 * cos(q), d = sim_a2 * sin(q);
-        txw[n + 1].r += (float)(g * (c * v[n].r - d * v[n].i)); txw[n + 1].i += (float)(g * (c * v[n].i + d * v[n].r));
+        txw[n + sim_d2].r += (float)(g * (c * v[n].r - d * v[n].i)); txw[n + sim_d2].i += (float)(g * (c * v[n].i + d * v[n].r));
         txw[n + 5].r += (float)(-0.1 * g * v[n].r); txw[n + 5].i += (float)(-0.1 * g * v[n].i);
     }
 }
@@ -365,8 +368,11 @@ static void summary(void)
 #include "app_sim_tests.h"
 static int one_run(int n, char **v)                      /* app_sim -run ... */
 {
-    if (n < 5) { printf("usage: app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms] [seed] [v] [tone]\n"); return 99; }
+    if (n < 5) { printf("usage: app_sim -run <keys> test|text fec|rep2 <A> <n> [gap_ms] [seed] [v] [tone] [a2] [dop] [d2]\n"); return 99; }
     sim_mps = n > 7 ? atof(v[7]) : 0; sim_tone = n > 8 ? atof(v[8]) : 0;
+    if (n > 9) sim_a2 = atof(v[9]);
+    if (n > 10) sim_dop = atof(v[10]);
+    if (n > 11 && atoi(v[11]) >= 1 && atoi(v[11]) <= 15) sim_d2 = atoi(v[11]);
     int text = !strcmp(v[1], "text"), type = !strcmp(v[2], "rep2") ? 2 : 1, cnt = atoi(v[4]); char k[256];
     double A = atof(v[3]), gap = n > 5 ? atof(v[5]) : 150, rms = A > 0 ? snr2rms(7 + 20 * log10(A / 0.025)) : 0, e;
     for (unsigned i = 0, c = n > 6 ? (unsigned)atoi(v[6]) : 1u; i < 20 * c; i++) rnd();
