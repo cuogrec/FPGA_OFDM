@@ -10,6 +10,10 @@
  *     transmitter: envelope clipped 7 dB above its rms value. Test frames (seq 0 .. 249), text 1: UTF-8 text frames.
  * rx2_mc rec <dump.txt | dump.bin> <snr dB> <repeats> <seed> <type>
  *     recorded frames + Gaussian noise (snr >= 90: no noise added); test frames only.
+ * rx2_mc spd <repeats> <seed> <type> <cfo0 Hz> <snr,snr,...> <dump.bin> [dump.bin ...]
+ *     recorded frames of a moving probe + noise, sorted by the real speed of the probe in that frame: |cfo - cfo0| / 22 Hz
+ *     per m/s, cfo0 = CFO with both probes at rest. Here the SNR counts the noise that is already in the recording (measured
+ *     in the pauses between the frames). Used for docs/MEAS_20261229_RX2.md.
  * SNR = signal / noise per subcarrier = in the 4 kHz band. Output: right frames without (nstep 6, app 4.3) and with channel
  * tracking (nstep 7), frames that passed the CRC but are wrong, and how many frames needed 0, 1, 2 ... tracking rounds. */
 #include <stdio.h>
@@ -108,10 +112,46 @@ static void score(int r, const rx2_info *I, const u8 *q, const u8 *m, int t)
     if (I->how < 6) { if (ok) nold++; else nbad_old++; }
     else if (ok) { ntrk++; hist[I->how - 6]++; } else nbad_trk++;
 }
+/* ---- recorded frames */
+static cf32 x[1 << 20], y[RX2_FRAME]; static int fs[1000]; static float fc[1000];
+static int load(const char *path)                        /* finds the frames once, on the filtered samples; returns how many */
+{
+    static u32 w[1 << 20]; char l[256]; int n = 0, nx = 0, nf = 0, on = 0, i, j; rx2_info I;
+    const char *ext = strrchr(path, '.'); FILE *f = fopen(path, "rb");
+    if (!f) { fprintf(stderr, "cannot open %s\n", path); exit(2); }
+    if (ext && !strcmp(ext, ".bin")) n = (int)fread(w, 4, 1 << 20, f);
+    else while (fgets(l, sizeof l, f)) {
+        if (!strncmp(l, "RAW_BEGIN", 9)) { on = 1; n = 0; } else if (!strncmp(l, "RAW_END", 7)) on = 0;
+        else if (on && n < 1 << 20 && sscanf(l, "%d,%d", &i, &j) == 2) w[n++] = (u32)(u16)(s16)i | (u32)(u16)(s16)j << 16;
+    }
+    fclose(f); rx2_reset();
+    for (int p = 0; p < n; p += RAW_PKT) {
+        int c = n - p < RAW_PKT ? n - p : RAW_PKT; rx2_push(w + p, c);
+        memcpy(x + nx, rx2_x + rx2_nx - c, (size_t)c * sizeof *x); nx += c;
+        for (;;) {
+            int d1 = rx2_nx - RX2_FRAME, r = rx2_search(rx2_x, rx2_pos, d1, &I);
+            if (r == 0) { if (d1 > rx2_pos) rx2_pos = d1; break; }
+            if (r == 2) { rx2_pos = I.t0; break; }
+            if (nf < 1000) { fs[nf] = (int)rx2_base + I.t0; fc[nf++] = I.cfo; }
+            rx2_pos = I.t0 + RX2_FRAME - RX2_PEAK; if (rx2_pos > rx2_nx) rx2_pos = rx2_nx;
+        }
+    }
+    return nf;
+}
+static double power(const cf32 *a, int n) { double p = 0; for (int k = 0; k < n; k++) p += (a[k].r * a[k].r + a[k].i * a[k].i) / n; return p; }
+static double pause_noise(int nf)                        /* median power of the pauses, without the first 63 ms (echoes) */
+{
+    static double g[1000]; int n = 0;
+    for (int k = 0; k + 1 < nf; k++) {
+        int a = fs[k] + RX2_FRAME + 500, b = fs[k + 1] - 60; if (b - a < 100 || b - a > 2000) continue;
+        double p = power(x + a, b - a); int j = n++; while (j > 0 && g[j - 1] > p) { g[j] = g[j - 1]; j--; } g[j] = p;
+    }
+    return n ? g[n / 2] : 0;
+}
 int main(int argc, char **argv)
 {
-    static u32 w[1 << 20]; u8 q[FEC_INFO_BYTES], m[FEC_INFO_BYTES]; rx2_info I;
-    if (argc < 7 || (!strcmp(argv[1], "sim") && argc < 8)) { fprintf(stderr, "usage: see the head of rx2_mc.c\n"); return 2; }
+    static u32 w[4096]; u8 q[FEC_INFO_BYTES], m[FEC_INFO_BYTES]; rx2_info I;
+    if (argc < 7 || ((!strcmp(argv[1], "sim") || !strcmp(argv[1], "spd")) && argc < 8)) { fprintf(stderr, "usage: see the head of rx2_mc.c\n"); return 2; }
     make_whiten(); fec_init(); rep2_init(); rx2_init(); rx2_reset();
     for (int k = 0; k < 128 * UP; k++) { et[k].r = (float)cos(PI2 * k / (128 * UP)); et[k].i = (float)sin(PI2 * k / (128 * UP)); }
     if (!strcmp(argv[1], "sim")) {
@@ -135,28 +175,48 @@ int main(int argc, char **argv)
             int r = rx2_next(t, 3 - t, 7, 0, q, &I, &st);
             if (r >= 0) score(r, &I, q, m, t);
         }
-    } else {
-        static cf32 x[1 << 20], y[RX2_FRAME]; static int fs[1000]; static float fc[1000]; char l[256]; int n = 0, nx = 0, nf = 0, on = 0, i, j;
-        double snr = atof(argv[3]); int reps = atoi(argv[4]), t = atoi(argv[6]); const char *ext = strrchr(argv[2], '.'); FILE *f = fopen(argv[2], "rb");
-        if (!f) { fprintf(stderr, "cannot open %s\n", argv[2]); return 2; }
-        seed(atoi(argv[5]));
-        if (ext && !strcmp(ext, ".bin")) n = (int)fread(w, 4, 1 << 20, f);
-        else while (fgets(l, sizeof l, f)) {
-            if (!strncmp(l, "RAW_BEGIN", 9)) { on = 1; n = 0; } else if (!strncmp(l, "RAW_END", 7)) on = 0;
-            else if (on && n < 1 << 20 && sscanf(l, "%d,%d", &i, &j) == 2) w[n++] = (u32)(u16)(s16)i | (u32)(u16)(s16)j << 16;
-        }
-        fclose(f);
-        for (int p = 0; p < n; p += RAW_PKT) {           /* find the frames once, on the filtered samples */
-            int c = n - p < RAW_PKT ? n - p : RAW_PKT; rx2_push(w + p, c);
-            memcpy(x + nx, rx2_x + rx2_nx - c, (size_t)c * sizeof *x); nx += c;
-            for (;;) {
-                int d1 = rx2_nx - RX2_FRAME, r = rx2_search(rx2_x, rx2_pos, d1, &I);
-                if (r == 0) { if (d1 > rx2_pos) rx2_pos = d1; break; }
-                if (r == 2) { rx2_pos = I.t0; break; }
-                if (nf < 1000) { fs[nf] = (int)rx2_base + I.t0; fc[nf++] = I.cfo; }
-                rx2_pos = I.t0 + RX2_FRAME - RX2_PEAK; if (rx2_pos > rx2_nx) rx2_pos = rx2_nx;
+    } else if (!strcmp(argv[1], "spd")) {
+        enum { NB = 5, NS = 12 }; static const int lim[NB + 1] = { 0, 10, 20, 30, 45, 1000 };     /* cm/s */
+        static long nt[NB + 1][NS], no[NB + 1][NS], nr[NB + 1][NS]; int cnt[NB + 1] = { 0 }, ns = 0, reps = atoi(argv[2]), t = atoi(argv[4]);
+        double sn[NS], cfo0 = atof(argv[5]), h2 = rx2_lpf[0] * rx2_lpf[0]; long bad = 0;
+        for (int k = 1; k <= RX2_LP; k++) h2 += 2 * rx2_lpf[k] * rx2_lpf[k];                      /* noise bandwidth of the low-pass */
+        for (char *p = strtok(argv[6], ","); p && ns < NS; p = strtok(NULL, ",")) sn[ns++] = atof(p);
+        seed(atoi(argv[3]));
+        for (int a = 7; a < argc; a++) {
+            int nf = load(argv[a]), o0 = 0, k0 = 0; double nx = pause_noise(nf), nb = nx / h2 / 2, sv = 0, mv = 0, sd = 0;
+            for (int g = 0; g < nf; g++) {
+                const cf32 *f = x + fs[g]; double S = power(f, RX2_FRAME) - nx;
+                memset(&I, 0, sizeof I); I.cfo = fc[g];
+                if (rx2_frame(f, t, 3 - t, 7, q, &I)) { k0++; o0 += I.how < 6; }
+                double v = fabs(I.cfo - cfo0) / (33000 / 1500.0) * 100; int c = 0; while (v >= lim[c + 1]) c++;
+                cnt[c]++; cnt[NB]++; sv += v / nf; if (v > mv) mv = v; sd += 10 * log10(S / nb) / nf;
+                for (int z = 0; z < ns; z++) {
+                    double s2 = S * pow(10, -sn[z] / 10) - nb; if (s2 < 0) continue;              /* recording noisier than this SNR */
+                    double sg = sqrt(s2); nt[c][z] += reps; nt[NB][z] += reps;
+                    for (int e = 0; e < reps; e++) {
+                        for (int k = 0; k < RX2_FRAME; k++) { y[k].r = f[k].r + (float)(sg * gauss()); y[k].i = f[k].i + (float)(sg * gauss()); }
+                        memset(&I, 0, sizeof I); I.cfo = fc[g];
+                        if (!rx2_frame(y, t, 3 - t, 7, q, &I)) continue;
+                        info(q[0], t, 0, m);
+                        if (I.type != t || memcmp(q, m, t == 1 ? FEC_INFO_BYTES : R2_INFO_BYTES)) { bad++; continue; }
+                        nr[c][z]++; nr[NB][z]++; if (I.how < 6) { no[c][z]++; no[NB][z]++; }
+                    }
+                }
             }
+            const char *b = strrchr(argv[a], '/'); if (!b) b = strrchr(argv[a], '\\');
+            printf("%s: %d frames, speed mean %.0f, max %.0f cm/s, S/N %.1f dB, right %d -> %d\n", b ? b + 1 : argv[a], nf, sv, mv, sd, o0, k0);
         }
+        printf("right %%, old steps -> with tracking\n  cm/s  frames"); for (int z = 0; z < ns; z++) printf(" | %6.0f dB ", sn[z]);
+        for (int c = 0; c <= NB; c++) if (cnt[c]) {
+            if (c == NB) printf("\n   all "); else if (c == NB - 1) printf("\n  %3d- ", lim[c]); else printf("\n%3d-%-3d", lim[c], lim[c + 1]);
+            printf(" %6d", cnt[c]);
+            for (int z = 0; z < ns; z++) if (nt[c][z]) printf(" | %3.0f -> %3.0f", 100.0 * no[c][z] / nt[c][z], 100.0 * nr[c][z] / nt[c][z]); else printf(" |     -     ");
+        }
+        printf("\nwrong but CRC ok: %ld\n", bad);
+        return 0;
+    } else {
+        double snr = atof(argv[3]); int reps = atoi(argv[4]), t = atoi(argv[6]), nf = load(argv[2]);
+        seed(atoi(argv[5]));
         for (int g = 0; g < nf; g++) for (int e = 0; e < reps; e++) {
             const cf32 *a = x + fs[g]; double ps = 0;
             for (int k = 0; k < RX2_FRAME; k++) ps += (a[k].r * a[k].r + a[k].i * a[k].i) / RX2_FRAME;
