@@ -4,7 +4,7 @@ Kế hoạch đo cho pha C của `docs/CLAUDE_TASK_RX2.md`, `docs/CLAUDE_TASK_RX
 
 Bản demo bảo vệ (bitstream rev 4 + app 3.9, `C:\vitis_ws2` / `C:\vitis_ws3`) **không bị đụng**. Thời gian ở bể: khoảng 45–50 phút, trong đó `test_rx2.m` khoảng 32 phút (đo mức, 14 lượt bảng biên độ, 6 lượt phần tốc độ, 5 lượt di chuyển đầu thu, 2 file thô). Khoảng 10 phút cuối cần người đứng ở bể đưa đầu thu bằng tay. Đo trong xô (`T.place = 'xo'`): khoảng 8 phút.
 
-App 4.2 đã chạy ổn trên board ngày 24/12 (`docs/MEAS_20261224_RX2.md`: RX2 lớn nhất 27 ms mỗi gói, không bỏ gói nào), nhưng buổi đó chưa có số lợi vì tín hiệu yếu hơn 22/12 khoảng 7 dB và có tone nhiễu 30 kHz. Từ app 4.3 RX2 lọc bỏ tone này trước khi tìm khung, và `test_rx2.m` tự bù mức tín hiệu. App 4.4 thêm bước bám kênh khi đầu dò chuyển động (`docs/rx2/SIM_RX2.md`, khối bản 4). App 4.3 và 4.4 chưa chạy trên board.
+App 4.2 đã chạy ổn trên board ngày 24/12 (`docs/MEAS_20261224_RX2.md`: RX2 lớn nhất 27 ms mỗi gói, không bỏ gói nào), nhưng buổi đó chưa có số lợi vì tín hiệu yếu hơn 22/12 khoảng 7 dB và có tone nhiễu 30 kHz. Từ app 4.3 RX2 lọc bỏ tone này trước khi tìm khung, và `test_rx2.m` tự bù mức tín hiệu. App 4.4 thêm bước bám kênh khi đầu dò chuyển động (`docs/rx2/SIM_RX2.md`, khối bản 4). App 4.4 đã đo ở bể ngày 29/12 và đạt mọi tiêu chí (`docs/MEAS_20261229_RX2.md`).
 
 ## 1. Nạp bitstream rev 5 + app 4.4
 
@@ -97,14 +97,15 @@ Chuẩn bị: máy đếm nhịp 60 nhịp/phút (ứng dụng điện thoại),
 
 - Trước mỗi lượt script in hướng dẫn và **chờ Enter**. Sau Enter có 3 giây im lặng rồi mới tới khung đầu.
   - *Đứng yên*: giữ hai đầu dò đứng yên, không chạm vào dây.
-  - *Đưa tay*: đưa đầu **thu** ra xa rồi lại gần đầu phát, quãng 20 cm (xô 10 cm), theo máy đếm nhịp. Ở bể, mỗi chiều 4 nhịp là 5 cm/s, 2 nhịp là 10 cm/s, 1 nhịp là 20 cm/s; ở xô, 1 nhịp là 10 cm/s. Bấm Enter rồi đưa ngay, đều tay tới khi script in `XONG`. Không chạm thành.
+  - *Đưa tay*: đưa đầu **thu** ra xa rồi lại gần đầu phát, quãng 20 cm (xô 10 cm), theo máy đếm nhịp. Ở bể, mỗi chiều 4 nhịp là 5 cm/s, 2 nhịp là 10 cm/s, 1 nhịp là 20 cm/s; ở xô, 1 nhịp là 10 cm/s. Bấm Enter rồi đưa ngay, đều tay tới khi script in `XONG`. Không chạm thành. Không cần đúng tốc độ: tốc độ thật của từng khung tính được từ `cfo_hz` (22 Hz mỗi m/s), và khi đọc kết quả thì dùng tốc độ này, không dùng số trong tên lượt.
   - *Khuấy*: khuấy nước đều bằng que tới khi in `XONG`, không chạm đầu dò.
 - Tên lượt có đuôi `_yen`, `_di5`, `_di10`, `_di20`, `_khuay`.
 - Bảng riêng: `RX2 buoc cu` là khung đúng ở `how` 0–5 (bằng app 4.3), `co bam kenh` là tổng khi thêm các khung chỉ đúng nhờ bám kênh (`how` từ 6).
 - Cột `CFO sd` (độ lệch chuẩn của `cfo_hz` ở các khung RX2 đúng) kiểm tốc độ tay: 5 / 10 / 20 cm/s cho khoảng 1,1 / 2,2 / 4,5 Hz. Nhiễu đã cho sẵn khoảng 0,7 Hz ở FEC A 0,022 và 1,2 Hz ở REP2 A 0,014 (đo trên bộ giả lập), nên phải so với lượt đứng yên; ở 5 cm/s chênh lệch này nhỏ, chỉ đọc được gần đúng.
 - **Không có tiêu chí đạt/không đạt** cho phần này, vì tốc độ tay mỗi lần một khác. Script vẫn cảnh báo nếu bỏ gói (`tran`), I2S drops hoặc `ms max` từ 300 ms.
 - `T.rec_move = true` (mặc định): sau các lượt trên, ghi 2 file thô 32,8 s khi đang đưa tay hoặc khuấy, tên file có `tho_di10`, `tho_di20`, `tho_khuay`. Tiếp tục đưa tay cả lúc máy đang tải file qua JTAG, tới khi in `XONG`. Script giải thử ngay và in số khung tìm được, số đúng ở các bước cũ và số đúng khi có bám kênh. Không có cáp JTAG hoặc XSCT lỗi thì chỉ cảnh báo rồi chạy tiếp.
-- `T.only_move = true`: bỏ bảng biên độ và phần tốc độ, chỉ đo lại phần này (vẫn tự chỉnh mức), khoảng 10 phút.
+- `T.only_move = true`: bỏ bảng biên độ và phần tốc độ, chỉ đo lại phần này (vẫn tự chỉnh mức), khoảng 10 phút. Lúc script đo mức, giữ đầu thu ở **giữa quãng đưa tay**: ngày 29/12 đo mức ở chỗ tín hiệu mạnh, khi di chuyển SNR trung vị chỉ còn khoảng 1 dB và hai lượt đó không dùng được.
+- Phân tích file thô khi di chuyển: `rx2_mc spd 40 1 1 0.1 4,5,6,7,8,10,12 <file_raw.bin> ...` cộng nhiễu vào từng khung rồi chia nhóm theo tốc độ thật (cách dùng ở đầu `sw/tools/rx2_mc.c`).
 
 **Đo trong xô** (`T.place = 'xo'`): chỉ chạy phần di chuyển. Trong xô tín hiệu mạnh hơn bể khoảng 25 dB, nên script đo mức ở biên độ phát 0,003; `att` khoảng −25 dB là đúng và không bị cảnh báo. Đừng tăng `T.level_amp`: đo ở mức cao thì SNR bị vang của xô chặn trên và tự chỉnh mức sẽ sai.
 

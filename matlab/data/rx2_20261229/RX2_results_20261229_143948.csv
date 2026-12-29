@@ -1,0 +1,3 @@
+mode,amp,amp_tx,snr_set,speed_mps,sent,pl_seen,pl_ok,pl_pct,junk,rx_seen,rx_ok,rx_pct,pl_only,rx_only,chber,snr_db,cfo_hz,ms_avg,ms_max,overrun,i2s_drops,f_before,f_after,x_junk,file,rx_old,rx_track,move_cms,cfo_sd
+fec,0.022,0.018627,5.8897,NaN,100,16,0,0,1,99,11,11,0,11,0.090351,0.6,-4.27,73,204,0,0,0,0,0,20261229_144054_g_RX2_fec_A0220_di5,10,1,5,2.4905
+fec,0.022,0.018627,5.8897,NaN,100,23,0,0,0,95,2,2,0,2,0.089286,0.5,-9.22,77,163,0,0,0,0,0,20261229_144228_g_RX2_fec_A0220_di10,1,1,10,3.38

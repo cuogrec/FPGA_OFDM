@@ -1,0 +1,132 @@
+l
+Tone: |bb| 57 LSB (peak 69), ADC ~ -73.3 dBFS (+/-3 dB), offset -0.09 Hz (-3 ppm)
+  MATLAB scales the OFDM peak to S.amp exactly like the tone: the OFDM peak will
+  sit at this level. Use the SAME S.amp for 'text'. Aim: -10 .. -2 dBFS.
+  -> weak: raise Focusrite level / S.amp or '+' gain_shift
+> l
+Tone: |bb| 28 LSB (peak 47), ADC ~ -79.5 dBFS (+/-3 dB), offset -1.47 Hz (-45 ppm)
+  MATLAB scales the OFDM peak to S.amp exactly like the tone: the OFDM peak will
+  sit at this level. Use the SAME S.amp for 'text'. Aim: -10 .. -2 dBFS.
+  -> weak: raise Focusrite level / S.amp or '+' gain_shift
+> a
+auto level ON (AGC + rmin from the measured level while 'g' runs)
+> e
+FEC REP2 (MATLAB run_tx.m: S.fec = 'rep2')
+> g
+Receiving... (any key = stop)  rmin 23340  gain_shift 7
+FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)
+SOFT ON (8-bit lambda, soft Viterbi, clamp 4 x median, hard fallback)
+RX2 ON (second receiver on the raw baseband, repeats combined)
+(compact display: 'v' in the menu shows text per frame and AGC info)
+[OK ] t 5257 ms seq 0/12 len 50 CFO +0.31 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 5667 ms seq 1/12 len 50 CFO +0.50 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 6077 ms seq 2/12 len 50 CFO -0.10 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 6487 ms seq 3/12 len 50 CFO +0.40 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 6897 ms seq 4/12 len 50 CFO +0.66 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 7307 ms seq 5/12 len 50 CFO +0.55 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 7717 ms seq 6/12 len 50 CFO +0.82 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 8127 ms seq 7/12 len 50 CFO +0.37 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 8537 ms seq 8/12 len 50 CFO +0.24 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 8947 ms seq 9/12 len 50 CFO +0.17 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 9357 ms seq 10/12 len 50 CFO +0.21 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 9767 ms seq 11/12 len 1 CFO +0.03 Hz bytes 1792  fixed 0  erased 0  soft
+------------------------------------------------------------
+>>> message complete (12 frames): Hello ZCU104! Thu nghiem OFDM thuy am 33khz, WICOMLAB E715 NGAY 18/11/2026. Có những mối quan hệ kết thúc không phải vì hết yêu, mà vì yêu đến đâu cũng không thể có 1 cái kết. Đau nhất là lúc phải tự tay buông người mình vẫn còn thương trong khi trái tim mình van xin được ở lại. Mình biết chấm dứt là đúng nhưng trong lòng chẳng có gì là nhẹ nhõm cả. Chỉ là từ hôm đó mỗi ngày đều phải học cách sống tiếp với 1 người mình vẫn còn yêu
+------------------------------------------------------------
+[OK ] t 10177 ms seq 0/12 len 50 CFO +0.19 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 10587 ms seq 1/12 len 50 CFO -0.05 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 10997 ms seq 2/12 len 50 CFO -0.42 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 11407 ms seq 3/12 len 50 CFO +0.36 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 11817 ms seq 4/12 len 50 CFO +0.54 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 12227 ms seq 5/12 len 50 CFO -0.32 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 12637 ms seq 6/12 len 50 CFO +0.14 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 13047 ms seq 7/12 len 50 CFO -0.50 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 13457 ms seq 8/12 len 50 CFO -0.22 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 13867 ms seq 9/12 len 50 CFO -0.34 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 14277 ms seq 10/12 len 50 CFO -0.20 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 14687 ms seq 11/12 len 1 CFO -0.08 Hz bytes 1792  fixed 0  erased 0  soft
+>>> message repeated (2), same as above
+[OK ] t 15097 ms seq 0/12 len 50 CFO -0.34 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 15507 ms seq 1/12 len 50 CFO +0.08 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 15917 ms seq 2/12 len 50 CFO +0.21 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 16327 ms seq 3/12 len 50 CFO +0.19 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 16737 ms seq 4/12 len 50 CFO +0.33 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 17147 ms seq 5/12 len 50 CFO -0.23 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 17557 ms seq 6/12 len 50 CFO -0.21 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 17967 ms seq 7/12 len 50 CFO +0.34 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 18377 ms seq 8/12 len 50 CFO +0.52 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 18787 ms seq 9/12 len 50 CFO +0.39 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 19197 ms seq 10/12 len 50 CFO +0.31 Hz bytes 1792  fixed 0  erased 0  soft
+[OK ] t 19607 ms seq 11/12 len 1 CFO +0.29 Hz bytes 1792  fixed 0  erased 0  soft
+>>> message repeated (3), same as above
+stopped: 36 OK, 0 CRC errors | detected 36, demapped 36, I2S drops 0 | soft 36, hard 0 | decode avg 0.70 ms, max 0.71 ms
+level: last peak 20, max 178 of 2048, crest 2.0 | gain_shift 7, rmin 52736, auto on, 0 gain change(s)
+rx2: 36 frames, 36 OK (0 missed by the PL path, 0 by combining) | packet avg 9 ms, max 11 ms | overrun 0
+> g
+Receiving... (any key = stop)  rmin 52736  gain_shift 7
+FEC REP2 (rate 1/2 + x2 frequency repetition, erasure Viterbi)
+SOFT ON (8-bit lambda, soft Viterbi, clamp 4 x median, hard fallback)
+RX2 ON (second receiver on the raw baseband, repeats combined)
+(compact display: 'v' in the menu shows text per frame and AGC info)
+[OK ] t 5059 ms seq 1/12 len 50 CFO -1.40 Hz bytes 0  fixed 402  rx2
+[OK ] t 7109 ms seq 6/12 len 50 CFO +0.94 Hz bytes 0  fixed 403  rx2
+[OK ] t 8749 ms seq 10/12 len 50 CFO -1.56 Hz bytes 0  fixed 455  rx2
+[OK ] t 9159 ms seq 11/12 len 1 CFO -2.92 Hz bytes 0  fixed 448  rx2
+[OK ] t 9569 ms seq 0/12 len 50 CFO +3.11 Hz bytes 0  fixed 469  rx2 x2
+[OK ] t 10799 ms seq 3/12 len 50 CFO +1.63 Hz bytes 0  fixed 420  rx2
+[OK ] t 11209 ms seq 4/12 len 50 CFO +3.17 Hz bytes 0  fixed 466  rx2 x2
+[OK ] t 11619 ms seq 5/12 len 50 CFO -0.88 Hz bytes 0  fixed 432  rx2
+[OK ] t 12439 ms seq 7/12 len 50 CFO -0.74 Hz bytes 0  fixed 454  rx2 x2
+[OK ] t 12849 ms seq 8/12 len 50 CFO +1.99 Hz bytes 0  fixed 444  rx2 x2
+[OK ] t 13259 ms seq 9/12 len 50 CFO +1.04 Hz bytes 0  fixed 431  rx2 x2
+[OK ] t 14899 ms seq 1/12 len 50 CFO -1.37 Hz bytes 0  fixed 446  rx2 x2
+[OK ] t 15309 ms seq 2/12 len 50 CFO -3.48 Hz bytes 0  fixed 469  rx2 x3
+------------------------------------------------------------
+>>> message complete (12 frames): Hello ZCU104! Thu nghiem OFDM thuy am 33khz, WICOMLAB E715 NGAY 18/11/2026. Có những mối quan hệ kết thúc không phải vì hết yêu, mà vì yêu đến đâu cũng không thể có 1 cái kết. Đau nhất là lúc phải tự tay buông người mình vẫn còn thương trong khi trái tim mình van xin được ở lại. Mình biết chấm dứt là đúng nhưng trong lòng chẳng có gì là nhẹ nhõm cả. Chỉ là từ hôm đó mỗi ngày đều phải học cách sống tiếp với 1 người mình vẫn còn yêu
+------------------------------------------------------------
+[OK ] t 15719 ms seq 3/12 len 50 CFO +0.48 Hz bytes 0  fixed 434  rx2
+[OK ] t 16129 ms seq 4/12 len 50 CFO -0.97 Hz bytes 0  fixed 435  rx2
+[OK ] t 16539 ms seq 5/12 len 50 CFO +1.33 Hz bytes 0  fixed 462  rx2 x2
+[OK ] t 16949 ms seq 6/12 len 50 CFO +1.60 Hz bytes 0  fixed 442  rx2
+[OK ] t 18179 ms seq 9/12 len 50 CFO -1.76 Hz bytes 0  fixed 408  rx2
+[OK ] t 18589 ms seq 10/12 len 50 CFO +1.33 Hz bytes 0  fixed 441  rx2
+[OK ] t 18999 ms seq 11/12 len 1 CFO +0.36 Hz bytes 0  fixed 405  rx2 x2
+[OK ] t 41429 ms seq 0/12 len 50 CFO +0.52 Hz bytes 0  fixed 170  rx2
+[OK ] t 41839 ms seq 1/12 len 50 CFO +0.50 Hz bytes 0  fixed 213  rx2
+[OK ] t 42249 ms seq 2/12 len 50 CFO +0.33 Hz bytes 0  fixed 207  rx2
+[OK ] t 42659 ms seq 3/12 len 50 CFO +0.11 Hz bytes 0  fixed 185  rx2
+[OK ] t 43069 ms seq 4/12 len 50 CFO +1.48 Hz bytes 0  fixed 166  rx2
+[OK ] t 43479 ms seq 5/12 len 50 CFO +0.29 Hz bytes 0  fixed 196  rx2
+[OK ] t 43889 ms seq 6/12 len 50 CFO +2.07 Hz bytes 0  fixed 183  rx2
+[OK ] t 44299 ms seq 7/12 len 50 CFO +0.09 Hz bytes 0  fixed 183  rx2
+[OK ] t 44709 ms seq 8/12 len 50 CFO -0.04 Hz bytes 0  fixed 174  rx2
+>>> message repeated (2), same as above
+[OK ] t 45119 ms seq 9/12 len 50 CFO -0.16 Hz bytes 0  fixed 196  rx2
+[OK ] t 45529 ms seq 10/12 len 50 CFO -0.16 Hz bytes 0  fixed 194  rx2
+[OK ] t 45939 ms seq 11/12 len 1 CFO -0.67 Hz bytes 0  fixed 180  rx2
+[OK ] t 46349 ms seq 0/12 len 50 CFO +0.41 Hz bytes 0  fixed 207  rx2
+[OK ] t 46759 ms seq 1/12 len 50 CFO +0.45 Hz bytes 0  fixed 186  rx2
+[OK ] t 47169 ms seq 2/12 len 50 CFO -0.61 Hz bytes 0  fixed 181  rx2
+[OK ] t 47579 ms seq 3/12 len 50 CFO -0.58 Hz bytes 0  fixed 195  rx2
+[OK ] t 47989 ms seq 4/12 len 50 CFO +0.02 Hz bytes 0  fixed 178  rx2
+[OK ] t 48399 ms seq 5/12 len 50 CFO -0.41 Hz bytes 0  fixed 184  rx2
+[OK ] t 48809 ms seq 6/12 len 50 CFO +0.05 Hz bytes 0  fixed 175  rx2
+[OK ] t 49219 ms seq 7/12 len 50 CFO +0.40 Hz bytes 0  fixed 174  rx2
+[OK ] t 49629 ms seq 8/12 len 50 CFO +0.14 Hz bytes 0  fixed 227  rx2
+>>> message repeated (3), same as above
+[OK ] t 50039 ms seq 9/12 len 50 CFO -0.91 Hz bytes 0  fixed 186  rx2
+[OK ] t 50449 ms seq 10/12 len 50 CFO +0.25 Hz bytes 0  fixed 185  rx2
+[OK ] t 50859 ms seq 11/12 len 1 CFO -1.18 Hz bytes 0  fixed 180  rx2
+[OK ] t 51269 ms seq 0/12 len 50 CFO +1.28 Hz bytes 0  fixed 168  rx2
+[OK ] t 51679 ms seq 1/12 len 50 CFO -0.28 Hz bytes 0  fixed 186  rx2
+[OK ] t 52089 ms seq 2/12 len 50 CFO +1.06 Hz bytes 0  fixed 182  rx2
+[OK ] t 52499 ms seq 3/12 len 50 CFO -1.05 Hz bytes 0  fixed 180  rx2
+[OK ] t 52909 ms seq 4/12 len 50 CFO -0.36 Hz bytes 0  fixed 190  rx2
+[OK ] t 53319 ms seq 5/12 len 50 CFO +0.20 Hz bytes 0  fixed 213  rx2
+[OK ] t 53729 ms seq 6/12 len 50 CFO +0.70 Hz bytes 0  fixed 192  rx2
+[OK ] t 54139 ms seq 7/12 len 50 CFO +0.44 Hz bytes 0  fixed 198  rx2
+[OK ] t 54549 ms seq 8/12 len 50 CFO -0.54 Hz bytes 0  fixed 200  rx2
+>>> message repeated (4), same as above
+[OK ] t 54959 ms seq 9/12 len 50 CFO -0.18 Hz bytes 0  fixed 204  rx2
+[OK ] t 55369 ms seq 10/12 len 50 CFO -0.95 Hz bytes 0  fixed 201  rx2
+[OK ] t 55779 ms seq 11/12 len 1 CFO +0.36 Hz bytes 0  fixed 220  rx2

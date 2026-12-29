@@ -1,0 +1,61 @@
+Thiet lap: bitstream rev 5 + app 4.4, AGC tat, gain_shift 7, thr 180, rmin 6000, nb bat, ltf 0, soft 1, rx2 1, cat dinh 7 dB, 100 khung/luot, chu ky 510 ms
+Tu chinh muc: phat 0.0600 do duoc SNR 7.5 dB, theo 22/12 phai la 14.6 dB -> att +7.1 dB: bien do phat = A x 2.253
+
+File tho FEC, dua dau thu 10 cm/s A 0.2000 (phat 0.4505): C:\Users\npcuo\Documents\ofdm33\matlab\data\rx2_20261229\20261229_142442_d_RX2_tho_di10_A2000_raw.bin
+  rx2_offline: 63 khung tim duoc, 63 dung (buoc cu, how <= 5: 63; co bam kenh, moi how: 63)
+File tho FEC, dua dau thu 20 cm/s A 0.2000 (phat 0.4505): C:\Users\npcuo\Documents\ofdm33\matlab\data\rx2_20261229\20261229_142554_d_RX2_tho_di20_A2000_raw.bin
+  rx2_offline: 63 khung tim duoc, 63 dung (buoc cu, how <= 5: 63; co bam kenh, moi how: 63)
+
+loai       A A phat SNRdat  phat |     PL thay     PL dung batnham |    RX2 thay    RX2 dung | PL>RX2 RX2>PL |  BER kenh    SNR |   ms max  tran I2Smat
+REP2  0.0360 0.0811   10.2   100 | 100 (100 %)   93 (93 %)       0 | 100 (100 %) 100 (100 %) |      0      7 |     2.7 %    9.6 |       11     0      0
+REP2  0.0290 0.0653    8.3   100 |   94 (94 %)   83 (83 %)       2 | 100 (100 %) 100 (100 %) |      0     17 |     5.3 %    7.8 |       11     0      0
+REP2  0.0250 0.0563    7.0   100 |   99 (99 %)   86 (86 %)       0 | 100 (100 %) 100 (100 %) |      0     14 |     7.1 %    6.7 |       11     0      0
+REP2  0.0145 0.0327    2.3   100 |     3 (3 %)     0 (0 %)       0 | 100 (100 %) 100 (100 %) |      0    100 |    17.4 %    2.1 |       29     0      0
+REP2  0.0125 0.0282    1.0   100 |     5 (5 %)     0 (0 %)       2 | 100 (100 %)   98 (98 %) |      0     98 |    20.1 %    1.1 |       39     0      0
+REP2  0.0110 0.0248   -0.1   100 |     3 (3 %)     0 (0 %)       0 | 100 (100 %)   73 (73 %) |      0     73 |    22.3 %   -0.2 |       90     0      0
+REP2  0.0100 0.0225   -1.0   100 |     0 (0 %)     0 (0 %)       1 | 100 (100 %)   11 (11 %) |      0     11 |    23.9 %   -1.0 |      128     0      0
+FEC   0.0500 0.1126   13.0   100 |   99 (99 %)   96 (96 %)       1 | 100 (100 %) 100 (100 %) |      0      4 |     0.8 %   12.8 |       11     0      0
+FEC   0.0400 0.0901   11.1   100 |   98 (98 %)   76 (76 %)       2 | 100 (100 %) 100 (100 %) |      0     24 |     1.8 %   10.7 |       11     0      0
+FEC   0.0340 0.0766    9.7   100 | 100 (100 %)   29 (29 %)       0 | 100 (100 %) 100 (100 %) |      0     71 |     3.2 %    9.5 |       11     0      0
+FEC   0.0290 0.0653    8.3   100 |   96 (96 %)     4 (4 %)       2 | 100 (100 %) 100 (100 %) |      0     96 |     4.6 %    8.0 |       11     0      0
+FEC   0.0200 0.0451    5.1   100 |   62 (62 %)     0 (0 %)       3 | 100 (100 %)   99 (99 %) |      0     99 |     9.8 %    5.1 |       56     0      0
+FEC   0.0180 0.0405    4.1   100 |   33 (33 %)     0 (0 %)       2 | 100 (100 %)   79 (79 %) |      0     79 |    11.3 %    4.0 |       90     0      0
+FEC   0.0160 0.0360    3.1   100 |   12 (12 %)     0 (0 %)       3 | 100 (100 %)   10 (10 %) |      0     10 |    13.2 %    2.9 |      116     0      0
+  A: thang 22/12; A phat: bien do phat that; SNRdat = 7 + 20 log10(A / 0,025) dB (thap hon neu A phat bi chan 0,9)
+  phat: so o nhip tu dong X dau toi dong X cuoi cua luot; dung % = so o co khung dung / phat
+  bat nham: dong F nam ngoai moi o nhip (-60 ... +250 ms); PL>RX2: khung PL dung ma RX2 sai; RX2>PL: nguoc lai
+  BER kenh: tren khung RX2 dung (truoc giai ma); SNR: trung vi theo RX2 (dB, moi song mang, moi khung RX2 thay)
+  ms max: thoi gian RX2 lon nhat cho mot goi 512 ms; tran: goi baseband bi bo vi RX2 khong kip; I2Smat: I2S drops
+
+TOC DO (gia lap bang co gian tin hieu phat, hai dau do dung yen; 22 Hz moi m/s; PL o hai bien do nay gan 0 la binh thuong):
+loai       A A phat SNRdat   m/s  phat |     PL thay     PL dung |    RX2 thay    RX2 dung |  lech Hz    SNR | ms max  tran I2Smat
+REP2  0.0145 0.0327    2.3    +1   100 |     8 (8 %)     0 (0 %) | 100 (100 %) 100 (100 %) |    +21.6    1.4 |     11     0      0
+REP2  0.0145 0.0327    2.3    +2   100 |     1 (1 %)     0 (0 %) | 100 (100 %) 100 (100 %) |    +42.7    1.4 |     11     0      0
+REP2  0.0145 0.0327    2.3    -2   100 |     2 (2 %)     0 (0 %) | 100 (100 %) 100 (100 %) |    -42.6    2.1 |     11     0      0
+FEC   0.0230 0.0518    6.3    +1   100 |   73 (73 %)     0 (0 %) | 100 (100 %) 100 (100 %) |    +21.4    5.7 |     11     0      0
+FEC   0.0230 0.0518    6.3    +2   100 |   25 (25 %)     0 (0 %) | 100 (100 %) 100 (100 %) |    +42.8    5.6 |     35     0      0
+FEC   0.0230 0.0518    6.3    -2   100 |   29 (29 %)     0 (0 %) | 100 (100 %) 100 (100 %) |    -42.8    5.7 |     31     0      0
+
+DI CHUYEN DAU THU, BE (that, dua bang tay; khong co tieu chi dat vi toc do tay moi lan mot khac):
+loai       A A phat   cm/s  phat |     PL dung | RX2 buoc cu  co bam kenh |    SNR CFO sd | ms max  tran
+FEC   0.0220 0.0496    yen   100 |     0 (0 %) |   99 (99 %)    99 (99 %) |    5.8   0.70 |     41     0
+FEC   0.0220 0.0496      5   100 |     0 (0 %) | 100 (100 %)  100 (100 %) |    5.7   0.63 |     12     0
+FEC   0.0220 0.0496     10   100 |     0 (0 %) |   99 (99 %)  100 (100 %) |    5.5   0.61 |     23     0
+FEC   0.0220 0.0496     20   100 |   10 (10 %) |   66 (66 %)    72 (72 %) |    6.4   5.17 |    117     0
+REP2  0.0140 0.0315     10   100 |   26 (26 %) |   93 (93 %)    97 (97 %) |    5.2   3.94 |     38     0
+  A: thang 22/12; RX2 buoc cu: khung dung o how 0..5 (= app 4.3); co bam kenh: them cac khung chi dung nho bam kenh (how >= 6)
+  CFO sd: do lech chuan cua cfo_hz o cac khung RX2 dung (Hz), de kiem toc do tay: 5 / 10 / 20 cm/s cho khoang 1,1 / 2,2 / 4,5 Hz
+    (dung yen da co san do nhieu: khoang 0,7 Hz o FEC A 0,022, 1,2 Hz o REP2 A 0,014, 0,2 Hz o xo)
+
+DANH GIA (docs/TEST_RX2.md: RX2 khong kem PL; loi >= 4 dB o muc 90 %; toc do >= 95 %; < 300 ms moi goi; I2S drops 0):
+  REP2: A90 PL 0.0337, RX2 0.0120 -> loi 9.0 dB : DAT
+  FEC : A90 PL 0.0468, RX2 0.0191 -> loi 7.8 dB : DAT
+  RX2 khong kem PL o moi bien do: DAT
+  RX2 dung >= 95 % o moi toc do: DAT
+  Khung PL dung ma RX2 sai: 0 (ca bang)
+  Thoi gian RX2 lon nhat moi goi: 128 ms : DAT
+  I2S drops: 0 : DAT;  goi bi bo (overrun): 0
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! CANH BAO !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!! tin hieu yeu hon 22/12 7.1 dB (da bu bang bien do phat, van do tiep): nen kiem day dau do thu, num Focusrite, am luong Windows, vi tri dau do
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!

@@ -291,3 +291,10 @@ Phần này ghi tiếp cho nhánh `soft`; bản nộp là tag `datn-2026-12` (bi
 - Chạy khô `test_rx2.m` (200 khung mỗi ô, **không phải số đo**), RX2 app 4.3 → 4.4: REP2 A 0,011 86 → 95 %, A 0,01 47 → 70 %; FEC A 0,016 83 → 93 %. Các mức mạnh hơn vẫn 99–100 %; PL không đổi.
 - `test_rx2.m` có thêm phần di chuyển đầu thu thật (hai lượt, đưa bằng tay), tách khung đúng nhờ các bước cũ và nhờ bám kênh. `sw/tools/rx2_mc.c`: mô phỏng Monte Carlo của RX2.
 - Còn lại: app 4.3 và 4.4 chưa chạy trên board. Phải đo thời gian thật của bước bám kênh trên A53 và số khung cứu được khi đưa đầu thu ở bể.
+
+### 15. App 4.4 ở bể (29/12/2026)
+- App 4.4 chạy lần đầu trên board và đạt mọi tiêu chí (`docs/MEAS_20261229_RX2.md`): lợi ở mức 90 % khung đúng REP2 9,0 dB, FEC 7,8 dB; tốc độ giả lập ±1, ±2 m/s đúng 100 %; lớn nhất 204 ms mỗi gói 512 ms, không bỏ gói nào.
+- PL hôm đó kém đi khoảng 3 dB vì tone 30 kHz và đáp ứng nghiêng, nên so với PL ngày 22/12 thì lợi khoảng 6,0 và 5,0 dB. RX2 không bị hai thứ này ảnh hưởng.
+- Đưa đầu thu bằng tay: 252 khung ghi thô, tốc độ thật trung bình 26 cm/s, lớn nhất 78 cm/s. Cộng nhiễu trên PC: bám kênh lợi 1,0–1,6 dB, ít hơn mô phỏng (3 dB) vì các bước cũ trên dữ liệu thật tốt hơn mô phỏng.
+- Tay không giữ được đúng tốc độ dự định, nên tốc độ lấy từ lệch tần của từng khung. `sw/tools/rx2_mc.c` thêm chế độ `spd` để làm việc này trên file thô.
+- Không đo trong xô. Còn mở: nguồn tone 30 kHz, vì sao mức thu thay đổi giữa các buổi.
